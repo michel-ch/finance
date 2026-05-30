@@ -33,32 +33,44 @@
     // overrides this in its own page.js to fall back to mock data for design preview.
     var fc = window.FCStore;
     var mock = window.FCData || {};
+    var base = profile.baseCurrency || 'EUR';
 
-    // Net worth across the user's accounts in their base currency (FX 1:1 for now).
+    // Net worth in the user's base currency: account balances + holdings value
+    // - credit-card cycle spend (the only liability we currently track).
     var accounts = fc.list('accounts');
-    var netWorth = accounts.reduce(function (s, a) { return s + (a.balance || 0); }, 0);
+    var holdings = fc.list('holdings');
+    var cards = fc.list('cards');
+    var accountTotal = accounts.reduce(function (s, a) {
+      return s + (a.balance || 0) * fc.getFxRate(a.currency || base, base);
+    }, 0);
+    var holdingsTotal = holdings.reduce(function (s, h) {
+      var px = h.price != null ? h.price : (h.avgCost || h.basis || 0);
+      return s + (h.qty || 0) * px * fc.getFxRate(h.currency || base, base);
+    }, 0);
+    var creditDebt = cards.reduce(function (s, c) {
+      if (c.kind !== 'credit') return s;
+      return s + (c.cycleSpend || 0) * fc.getFxRate(c.currency || base, base);
+    }, 0);
+    var netWorth = accountTotal + holdingsTotal - creditDebt;
 
     return {
       profile: {
         name: profile.name || 'You',
         initials: profile.initials || (profile.name || 'U').slice(0, 2).toUpperCase(),
-        baseCurrency: profile.baseCurrency || 'EUR',
+        baseCurrency: base,
         activeCurrencies: profile.activeCurrencies || ['EUR'],
       },
       accounts: accounts,
-      cards: fc.list('cards'),
+      cards: cards,
       transactions: fc.list('transactions'),
       goals: fc.list('goals'),
       budgets: fc.list('budgets'),
       bills: fc.list('recurring'),
-      holdings: fc.list('holdings'),
+      holdings: holdings,
       categories: fc.list('categories'),
-      // Forecast / net-worth derived values are still placeholders until the
-      // forecasting engine lands; default to empty arrays so screens render the
-      // empty state rather than mock projection lines.
-      forecast: { history: [], projection: [], events: [] },
-      networthSpark: [],
-      netWorthBase: netWorth,
+      forecast: fc.buildForecast({ days: 30, baseCurrency: base }),
+      netWorthSpark: [],
+      netWorthBase: Math.round(netWorth * 100) / 100,
       netWorthDelta: 0,
       profiles: [],
       today: new Date(),
@@ -75,25 +87,44 @@
     var profile = loadOpts();
 
     // 2) Seed store on first run for this profile.
-    if (window.FCStore) FCStore.seedIfEmpty();
+    if (window.FCStore) {
+      FCStore.seedIfEmpty();
+      if (typeof FCStore.seedFxIfEmpty === 'function') FCStore.seedFxIfEmpty();
+      if (typeof FCStore.tickRecurring === 'function') FCStore.tickRecurring();
+    }
 
     // Idle auto-lock — re-checks profile each tick so the setting takes effect
     // without a reload. No-op unless the user set both a PIN and idleLockMinutes > 0.
+    // Tracks wall-clock lastActivityAt so a tab hidden longer than the timeout
+    // locks on return (raw setTimeout doesn't fire reliably in background tabs).
     (function setupIdleLock() {
       var idleTimer = null;
+      var lastActivityAt = Date.now();
+      function lockNow() {
+        FCAuth.setPinLocked(true);
+        var prefix = location.pathname.indexOf('/desktop/') >= 0 ? '../' : '';
+        location.replace(prefix + 'pin.html');
+      }
       function reset() {
+        lastActivityAt = Date.now();
         if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
         var p = FCAuth.currentProfile() || {};
         var mins = parseFloat(p.idleLockMinutes);
         if (!p.pin || !mins || mins <= 0) return;
-        idleTimer = setTimeout(function () {
-          FCAuth.setPinLocked(true);
-          location.replace('pin.html');
-        }, mins * 60 * 1000);
+        idleTimer = setTimeout(lockNow, mins * 60 * 1000);
+      }
+      function checkOnVisible() {
+        if (document.visibilityState !== 'visible') return;
+        var p = FCAuth.currentProfile() || {};
+        var mins = parseFloat(p.idleLockMinutes);
+        if (!p.pin || !mins || mins <= 0) return;
+        if (Date.now() - lastActivityAt >= mins * 60 * 1000) { lockNow(); return; }
+        reset();
       }
       ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(function (ev) {
         document.addEventListener(ev, reset, { passive: true });
       });
+      document.addEventListener('visibilitychange', checkOnVisible);
       reset();
     })();
 
