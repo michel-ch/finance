@@ -88,6 +88,39 @@ What ships in v1, what doesn't, and the open questions inherited from
   display field on render, so the name-based Account filter recognizes rows from any
   of the three historical write formats (modal, modern import, legacy import that
   stored an id in the `account` slot). Read-side only; no data migration.
+- **`FCStore.tickRecurring()`** — boot-time pass that rolls every recurring rule's
+  `nextDate` forward until it is in the future (daily / weekly / monthly / yearly).
+  Idempotent; safe to call again. Does not create transactions.
+
+### Currency
+- **`FCStore.getFxRate(from, to)`** — single point of truth for currency conversion.
+  Direct lookup → inverse → triangulation via EUR → fallback `1`. All screens use it
+  in place of the previously-hardcoded `0.92` / `1.17` constants. `add-transaction.jsx`
+  also uses it for `fxRateSnapshot` at write time.
+- **`FCStore.seedFxIfEmpty()`** — seeds USD / GBP / CHF / JPY / CAD / AUD → EUR on
+  first boot. Editable via DevTools; a Settings UI is on the deferred list.
+
+### Forecasting
+- **`FCStore.buildForecast({ days, accountIds, baseCurrency })`** — Layer 1
+  deterministic engine. Returns a daily projection in base currency, with each
+  recurring rule applied as an outflow on its occurrence date. Per-account toggles
+  in the Forecast screen rebuild via this engine on change.
+
+### Auth & security
+- **SHA-256 password / PIN hashing** with dual-verify migration: legacy djb2 hashes
+  are detected on login and rewritten in place on success. `signup` / `login` /
+  `setPin` / `verifyPin` are all Promise-returning.
+- **Idle auto-lock** is fully wired. `desktop/page.js` watches input events and
+  tracks `lastActivityAt`; on `visibilitychange` it also locks if a tab has been
+  hidden longer than the timeout (background `setTimeout` doesn't fire reliably).
+- **Net worth** = `Σ(account.balance · fx) + Σ(holding.qty · price · fx) - Σ(credit_card.cycleSpend · fx)`.
+  All terms converted to base currency via `getFxRate`. Computed in `buildLiveData`
+  for both shells.
+
+### Import polish
+- CSV import auto-detects DMY vs MDY date order from the date column (any
+  first-segment > 12 proves DMY; any second-segment > 12 proves MDY). Default
+  remains DMY for ambiguous EU bank exports.
 
 ### Settings
 - All 9 sections: User, Currencies, Categories, Import templates, Recurring rules, Backup,
@@ -95,10 +128,8 @@ What ships in v1, what doesn't, and the open questions inherited from
 - Backup → Export JSON / Restore JSON / **Clear all data** (wipes user-data tables, keeps
   credentials + categories).
 - **Currency-in-use warning** when removing a currency tied to one or more accounts.
-- **Idle auto-lock**. `desktop/page.js` installs an idle watcher on
-  mousemove/keydown/click/scroll/touchstart; after `profile.idleLockMinutes` of no
-  activity, it sets the PIN-lock flag and redirects to `pin.html`. No-op unless both
-  a PIN and a non-zero `idleLockMinutes` are set.
+- **Idle auto-lock** — see Auth & security above. The Settings input is the same
+  `idleLockMinutes` profile field; the watcher lives in `desktop/page.js`.
 
 ### UX polish
 - Privacy blur (header eye + Cmd/Ctrl+B), persists per profile.
@@ -152,15 +183,24 @@ None are blockers for using the app.
 
 ### Architectural
 
-- **`FxProvider`**. `fxRateSnapshot` is hardcoded to 1. Adding `frankfurter.app` per
-  spec §4 is the natural first step.
+- **`FxProvider`**. `getFxRate` reads from a manual `fxCache` table. The next step is
+  a refresh routine that pulls from `frankfurter.app` per spec §4 and stamps the
+  table on a schedule.
+- **Settings UI for FX rates**. Today the rate table is only editable via DevTools.
 - **`PriceProvider`**. No live prices yet. `yahoo-finance2` primary + Stooq fallback
   per spec §7.
-- **Credit-card settlement timing**. Cards are stored, but the forecast engine
-  doesn't yet apply purchase → settlement-date timing per spec §3 / §8.
-- **Layer 2 / Layer 3 forecasting**. Behavioral projection with variance bands and
-  goal pressure-test suggestions are stubbed in the design but not computed from real
-  rolling averages.
+- **Credit-card settlement timing**. Cards are stored and `cycleSpend` deducts from
+  net worth, but the forecast engine doesn't yet apply purchase → settlement-date
+  timing per spec §3 / §8.
+- **Layer 2 / Layer 3 forecasting**. Layer 1 (deterministic, per-account, recurring-
+  rule driven) ships. Layer 2 variance bands and Layer 3 goal pressure-test
+  suggestions are still stubbed.
+- **Recurring income** vs expenses. The form only accepts positive amounts and the
+  engine treats every occurrence as an outflow. Add an income type chip on the
+  recurring form so salary / dividends can be modeled.
+- **Forecast event markers on chart**. The events panel in the right rail lists
+  every occurrence; the matching glyphs on the chart line itself still expect the
+  old `p.event` shape. Joining `projection` to `events` by date would fix it.
 - **OCR import adapter**. Architecture supports it (everything goes through
   `ImportStaging`), but no OCR provider is wired.
 
@@ -180,10 +220,10 @@ should be resolved before the relevant feature lands.
 | # | Question | Default in this build |
 |---|---|---|
 | 1 | Default categories? | 12-category seed on every new profile (production); the seed is the only auto-data on signup. Full mock data only seeds in the **demo build** |
-| 2 | Historical FX backfill on first import — eager or lazy? | Lazy (per-tx snapshot) |
-| 3 | PIN scope — casual privacy or full encryption-at-rest? | **Casual privacy.** No encryption-at-rest |
+| 2 | Historical FX backfill on first import — eager or lazy? | Lazy (per-tx snapshot via `getFxRate` at write time) |
+| 3 | PIN scope — casual privacy or full encryption-at-rest? | **Casual privacy.** SHA-256 hashing of passwords + PINs; data at rest is not encrypted |
 | 4 | OCR target — local Tesseract or cloud? | Deferred; not yet wired |
-| 5 | FX provider — abstract from day one? | Yes (per architecture); no provider yet |
+| 5 | FX provider — abstract from day one? | Yes — `FCStore.getFxRate` is the call site; reads from `fxCache`. Live provider pending |
 | 6 | Crypto support in v1? | Schema supports it; no provider |
 | 7 | Yahoo Finance failure tolerance | Deferred until provider lands |
 | 8 | Mobile — Electron-only or Tauri/RN companion? | Web-first (no Electron); mobile responsive in-browser |
@@ -197,10 +237,15 @@ should be resolved before the relevant feature lands.
 
 When the deferred items land, watch for these:
 
-- Adding `FxProvider` changes `fxRateSnapshot` from a constant to a fetched value.
-  Existing transactions will keep their (wrong) snapshot of `1` — flag a one-shot
-  migration or accept that old rows show 1:1 conversion.
+- Adding `FxProvider` changes `fxCache` from a manually-seeded table to a
+  scheduled-refresh table. Existing rows can stay as-is — the provider just
+  overwrites them on its first run. Transactions written before this change carry
+  whatever rate `getFxRate` returned at write time, which is closer to correct than
+  the old hardcoded `1` but still snapshot-of-cache.
 - Promoting `priceCache` and `fxCache` from per-profile to install-wide is a
   localStorage key rename, not a schema change.
 - Multi-profile UI (profile picker) requires only Settings additions and a switcher;
   the schema is already namespaced by `profileId`.
+- Existing profiles still carry djb2 password / PIN hashes; the first successful
+  login or PIN unlock after the SHA-256 migration rewrites the hash in place. No
+  user action required.

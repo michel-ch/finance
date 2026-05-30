@@ -101,17 +101,25 @@ window.FCStore = {
   list(table): Row[],
   set(table, rows): void,
   get(table, id): Row | null,
-  create(table, row): Row,         // assigns id + createdAt if missing
-  update(table, id, patch): Row,   // shallow-merges, sets updatedAt
+  create(table, row): Row,                          // assigns id + createdAt if missing
+  update(table, id, patch): Row,                    // shallow-merges, sets updatedAt
   remove(table, id): void,
-  recompute(table?, id?): void,    // re-derive cached money fields; see below
-  snapshot(): { profile, exportedAt, tables },  // for Settings → Backup → Export
+  recompute(table?, id?): void,                     // re-derive cached money fields; see below
+  snapshot(): { profile, exportedAt, tables },      // for Settings → Backup → Export
   restore(blob): void,
-  seedDefaultCategoriesIfEmpty(): void,  // production: just the 12 categories
-  seedDemoData(): void,                  // demo: full mock seed
-  seedIfEmpty(): void,                   // legacy alias → seedDefaultCategoriesIfEmpty
+  seedDefaultCategoriesIfEmpty(): void,             // production: just the 12 categories
+  seedDemoData(): void,                             // demo: full mock seed
+  seedIfEmpty(): void,                              // legacy alias → seedDefaultCategoriesIfEmpty
+  seedFxIfEmpty(): void,                            // seeds a 6-currency starter rate table
+  getFxRate(from, to): number,                      // direct lookup → inverse → triangulate via EUR → fallback 1
+  tickRecurring(): number,                          // bumps past-due nextDate forward; returns rows changed
+  buildForecast({ days, accountIds, baseCurrency }): { history, projection, events }
 }
 ```
+
+`seedFxIfEmpty`, `tickRecurring`, and `buildForecast` are all called once per app
+boot from `desktop/page.js` and `mobile/page.js`. They are idempotent and safe to
+call again at any time.
 
 ## Cached fields and `recompute()`
 
@@ -191,12 +199,61 @@ active profile. A page reload immediately follows so the screens pick up the new
 
 There is no merge mode — restore is destructive.
 
+## FX rate cache (`fxCache`)
+
+`fxCache` is a flat list of `{ from, to, rate }` entries where `rate` means
+"one unit of FROM = rate units of TO". `seedFxIfEmpty()` plants six starter
+rates (USD, GBP, CHF, JPY, CAD, AUD → EUR) on first boot; everything else
+triangulates through EUR or inverts a reverse entry.
+
+`getFxRate(from, to)` is the only place screens should convert currencies:
+
+```js
+const fx = window.FCStore.getFxRate(account.currency, profile.baseCurrency);
+const inBase = account.balance * fx;
+```
+
+There is no `FxProvider` yet — rates are user-editable via DevTools today, and a
+Settings panel for editing them is on the roadmap. Per-transaction snapshots
+(`fxRateSnapshot`) come from `getFxRate` at write time in `add-transaction.jsx`.
+
+## Forecast engine
+
+`buildForecast({ days, accountIds, baseCurrency })` returns
+`{ history: [], projection: [{ d, date, v }], events: [{ date, t, n, a }] }`.
+
+- `projection[i]` has `d` (day offset 0..N), `date` (`YYYY-MM-DD`), `v` (running
+  total in base currency).
+- `events[i]` is one occurrence of a recurring rule in the window: `date`, `t`
+  (`'in'` / `'out'`), `n` (rule name), `a` (signed amount in base currency).
+- Start value = sum of selected accounts' balances at FX into base currency.
+- Recurring rules store a positive amount plus a `direction` (`in` for income,
+  otherwise an outflow). The engine signs each occurrence accordingly; rules
+  with no `direction` default to an outflow.
+- `history` is empty until balance snapshots exist; consumers (`ForecastChart`)
+  fall back to `projection[0].v` for the band anchor and TODAY dot.
+- Per-account toggles in `ForecastScreen` rebuild via `useMemo` keyed on
+  `[horizon, selectedIds, baseCurrency]` — no more uniform scalar scaling.
+
+## Recurring `tickRecurring()`
+
+Called at boot, walks the `recurring` table and rolls each rule's `nextDate`
+forward until it is in the future (daily / weekly / monthly / yearly).
+`custom` and undated rules are left alone. Does **not** create transactions —
+recurring rules in v1 are reminders + forecast inputs, not auto-postings.
+
 ## What's not implemented
 
-- **`fxRateSnapshot` is always 1.** No FX provider yet. Add via `FxProvider` interface
-  per master-spec §4 — `frankfurter.app` is the spec's recommended free source.
+- **`fxRateSnapshot` is now sourced from `getFxRate`.** That gets it off the
+  hardcoded `1` constant, but the rate table itself is a manual cache, not a
+  live provider. Add `FxProvider` per master-spec §4 (`frankfurter.app`) to
+  refresh rates on a schedule.
 - **`priceCache` is empty.** No `PriceProvider` yet. Yahoo + Stooq fallback per §7.
-- **Credit-card settlement.** Cards are stored, but the forecast engine doesn't yet
-  apply credit-purchase → settlement-date timing per master-spec §3 / §8.
+- **Credit-card settlement.** Cards are stored and `cycleSpend` deducts from
+  net worth, but the forecast engine doesn't yet apply credit-purchase →
+  settlement-date timing per master-spec §3 / §8.
 - **Categorization rules.** `Settings → Recurring rules` is a placeholder. The
   rule-engine ships with bank import.
+- **Recurring auto-posting.** Recurring rules are forecast inputs and reminders
+  only; `tickRecurring` rolls dates forward but does not create transactions.
+  Posting them to the ledger on their due date is future work.

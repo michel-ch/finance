@@ -10,9 +10,15 @@
 - **PIN lock** — `localStorage["fc.pinLocked.v1"]` is a boolean. Only meaningful when
   the active profile has a PIN set; resets to `true` on every fresh login.
 
-This is **casual privacy**, not real security. Passwords and PINs are stored as a
-non-cryptographic hash via `auth.js#hash`. The data is not encrypted at rest. See
-master-spec §29.3 ("PIN scope") for the deferred decision on real encryption.
+This is **casual privacy**, not real security. Passwords and PINs are hashed with
+SHA-256 (`crypto.subtle.digest`) and stored on the profile row. The data itself is
+not encrypted at rest. See master-spec §29.3 ("PIN scope") for the deferred decision
+on real encryption.
+
+Legacy profiles created before the SHA-256 migration carry a short djb2 hash. On
+the next successful login or PIN unlock, `auth.js` dual-verifies (SHA-256 first,
+djb2 fallback) and rewrites the stored hash to SHA-256 in place. The hash length
+(`< 16` chars) is the discriminator. No user-facing action is required.
 
 ## Public API — `FCAuth`
 
@@ -26,12 +32,13 @@ Defined in `webapp/auth.js`. Available globally as `window.FCAuth`.
 | `isLoggedIn()` | `bool` | Equivalent to `currentProfile() != null` |
 | `isPinLocked()` | `bool` | False if no PIN set |
 | `setPinLocked(b)` | — | Toggle the lock flag |
-| `signup({ name, email, password, baseCurrency, activeCurrencies })` | `Profile` | Creates a profile, signs in. Throws on duplicate email |
-| `login(email, password)` | `Profile` | Throws on bad credentials |
+| `signup({ name, email, password, baseCurrency, activeCurrencies })` | `Promise<Profile>` | Creates a profile, signs in. Rejects on duplicate email |
+| `login(email, password)` | `Promise<Profile>` | Rejects on bad credentials; SHA-256 dual-verify with djb2 fallback and in-place upgrade |
 | `logout()` | — | Clears session + PIN-lock flag |
 | `updateProfile(patch)` | `Profile \| null` | Shallow-merges into current profile |
-| `setPin(pin)` | — | Pass empty string / null to remove |
-| `verifyPin(pin)` | `bool` | True if no PIN set, or hash matches |
+| `updateProfileById(id, patch)` | `Profile \| null` | Internal — used by the legacy-hash upgrade path on login |
+| `setPin(pin)` | `Promise<string \| null>` | Pass empty string / null to remove |
+| `verifyPin(pin)` | `Promise<bool>` | True if no PIN set, or hash matches; dual-verifies and upgrades djb2 PINs |
 | `firstRoute()` | `string` | URL the splash should redirect to |
 | `requireSession({...})` | `bool` | Page guard — see below |
 
@@ -81,15 +88,22 @@ toast or alert.
 Signup creates a profile with `pin: null`. The user opts in from `Settings → User → Set up PIN`.
 
 - 4 digits, validated client-side.
-- Hashed with the same lightweight hash as passwords.
+- Hashed with SHA-256 (same as passwords); legacy djb2 PIN hashes auto-upgrade on the next successful unlock.
 - After login, if a PIN exists the user is sent to `pin.html` before any data screen.
 - The PIN pad in `pin.html` is keyboard-accessible and exits to login on "Sign out".
 
 ## Idle auto-lock
 
 `Settings → Privacy → Idle auto-lock (minutes)` writes `idleLockMinutes` on the profile.
-The value is persisted but the timer is not yet wired into the desktop shell — flagged
-as a known gap in `roadmap.md`.
+The timer is wired in `desktop/page.js#setupIdleLock` (and mirrored in
+`mobile/page.js`): it listens on
+`mousemove`/`keydown`/`click`/`scroll`/`touchstart` and tracks a wall-clock
+`lastActivityAt`. After `idleLockMinutes` of no activity it sets the PIN-lock flag and
+redirects to `pin.html`. On `visibilitychange` it also checks elapsed wall-clock time so
+a tab hidden longer than the timeout locks on return (background `setTimeout` doesn't
+fire reliably in hidden tabs).
+
+No-op unless the profile has both a PIN set and `idleLockMinutes > 0`.
 
 ## Logout
 

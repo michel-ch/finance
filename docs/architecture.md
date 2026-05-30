@@ -118,6 +118,15 @@ The seed itself also branches by build:
 - Demo: `FCStore.seedDemoData()` — full design mock (5 accounts, 13 transactions,
   goals, budgets, recurring, holdings).
 
+Both shells also call `FCStore.seedFxIfEmpty()` (seeds a 6-currency starter rate
+table the first time) and `FCStore.tickRecurring()` (rolls past-due recurring
+`nextDate` forward) at boot. Both are idempotent.
+
+`buildLiveData` also invokes `FCStore.buildForecast({ days: 30, baseCurrency })`
+inline so every screen receives a real projection in `data.forecast`. Net worth is
+computed as `Σ(account · fx) + Σ(holding · fx) − Σ(credit_card_cycle · fx)` through
+`FCStore.getFxRate`, so multi-currency users see correct totals.
+
 When a modal saves a row, it dispatches a `fc:<table>-saved` event; `page.js` listens
 for these and re-runs `buildLiveData` so the screens see the new row without a reload.
 
