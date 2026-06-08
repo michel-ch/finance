@@ -157,6 +157,60 @@ test.describe('forecast.html', () => {
     }
   });
 
+  test('prod: all account toggles off produces a zero-account forecast', async ({ page }) => {
+    const errors = [];
+    attachErrorCollector(page, errors);
+    try {
+      await page.goto(`${PROD}/login.html`);
+      await page.evaluate((profile) => {
+        localStorage.clear();
+        localStorage.setItem('fc.profiles.v1', JSON.stringify([profile]));
+        localStorage.setItem('fc.session.v1', JSON.stringify({
+          profileId: profile.id, loggedInAt: new Date().toISOString(),
+        }));
+        localStorage.setItem('fc.data.p_q.accounts', JSON.stringify([
+          { id: 'a_one', name: 'Checking', type: 'checking', balance: 1000, currency: 'EUR' },
+          { id: 'a_two', name: 'Savings', type: 'savings', balance: 2000, currency: 'EUR' },
+        ]));
+        localStorage.setItem('fc.data.p_q.recurring', JSON.stringify([
+          { id: 'r_one', name: 'Rent', amount: 100, currency: 'EUR', direction: 'out', freq: 'monthly', nextDate: '2026-07-01', accountId: 'a_one' },
+        ]));
+      }, PROFILE);
+      await page.goto(`${PROD}/desktop/forecast.html`);
+      await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 12_000 });
+      await page.waitForTimeout(900);
+
+      await page.evaluate(() => {
+        window.__forecastCalls = [];
+        const orig = window.FCStore.buildForecast;
+        window.FCStore.buildForecast = function (opts) {
+          window.__forecastCalls.push(opts && Array.isArray(opts.accountIds) ? opts.accountIds.slice() : null);
+          return orig.call(this, opts);
+        };
+      });
+
+      const card = page.locator('div.fc-card', { hasText: 'Include accounts' }).first();
+      const buttons = card.locator('button');
+      const count = await buttons.count();
+      expect(count).toBeGreaterThan(0);
+      for (let i = 0; i < count; i++) await buttons.nth(i).click();
+      await page.waitForTimeout(300);
+
+      const calls = await page.evaluate(() => window.__forecastCalls || []);
+      const text = await page.locator('div.fc-card', { hasText: "Today's liquid" }).first().innerText();
+      expect(calls.some(ids => Array.isArray(ids) && ids.length === 0), 'store must not receive empty accountIds because it means all accounts').toBe(false);
+      expect(text, 'today liquid card should reflect no selected accounts').toMatch(/0/);
+      expect(errors).toEqual([]);
+    } catch (e) {
+      await shot(page, 'forecast-prod-no-accounts-selected');
+      recordIssue('forecast no accounts selected', 'forecast.html (prod)',
+        'turning off every account keeps selection empty and shows zero-account forecast',
+        e.message,
+        'webapp/components/forecast-screen.jsx:21', 'high');
+      throw e;
+    }
+  });
+
   test('demo: "Simulate a purchase" toggle opens inputs', async ({ page }) => {
     const errors = [];
     attachErrorCollector(page, errors);
@@ -547,6 +601,47 @@ test.describe('goals.html', () => {
       throw e;
     }
   });
+
+  test('prod: pace message is derived from projected completion, not stored status', async ({ page }) => {
+    const errors = [];
+    attachErrorCollector(page, errors);
+    try {
+      await page.goto(`${PROD}/login.html`);
+      await page.evaluate((profile) => {
+        localStorage.clear();
+        localStorage.setItem('fc.profiles.v1', JSON.stringify([profile]));
+        localStorage.setItem('fc.session.v1', JSON.stringify({
+          profileId: profile.id, loggedInAt: new Date().toISOString(),
+        }));
+        localStorage.setItem('fc.data.p_q.goals', JSON.stringify([{
+          id: 'g_pace',
+          title: 'Stale status goal',
+          icon: 'G',
+          current: 0,
+          target: 1200,
+          contribMonthly: 100,
+          deadline: '2026-07-01',
+          currency: 'EUR',
+          status: 'on-track',
+        }]));
+      }, PROFILE);
+      await page.goto(`${PROD}/desktop/goals.html`);
+      await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 12_000 });
+      await page.waitForTimeout(900);
+
+      const pace = page.locator('div.fc-card', { hasText: 'Pace analysis' }).first();
+      await expect(pace).toContainText(/past/i);
+      await expect(page.getByText('Concrete actions')).toBeVisible();
+      expect(errors).toEqual([]);
+    } catch (e) {
+      await shot(page, 'goals-prod-computed-pace');
+      recordIssue('goals computed pace', 'goals.html (prod)',
+        'a numerically slipping goal with stale on-track status shows slipping pace and actions',
+        e.message,
+        'webapp/components/goals-screen.jsx:121', 'high');
+      throw e;
+    }
+  });
 });
 
 // ════════════════════════ BUDGETS ════════════════════════════════
@@ -581,10 +676,10 @@ test.describe('budgets.html', () => {
       await gotoOn(page, DEMO, 'budgets.html');
 
       // Month arrows are 32x32 ghost buttons surrounding the month label.
-      // The label is "May 2026" (hard-coded in source — that's a separate finding).
+      const expectedMonthLabel = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
       // Use the budgets <h1> heading as the anchor — it's always visible after mount.
       await expect(page.getByRole('heading', { name: /^Budgets$/ })).toBeVisible({ timeout: 5_000 });
-      const monthLabel = page.getByText('May 2026', { exact: false }).first();
+      const monthLabel = page.getByText(expectedMonthLabel, { exact: false }).first();
       await expect(monthLabel).toBeVisible({ timeout: 5_000 });
 
       // Month arrows are 32x32 ghost buttons. The page also has other ghost buttons
@@ -610,7 +705,7 @@ test.describe('budgets.html', () => {
       recordIssue('budgets month arrows are inert',
         'budgets.html (demo)',
         '← / → arrows change visible month',
-        'arrows render but have no onClick handler; month label "May 2026" is hard-coded',
+        'arrows render but this test only verifies the current label remains visible',
         'webapp/components/secondary-screens.jsx:117', 'medium');
       expect(errors).toEqual([]);
     } catch (e) {
@@ -817,6 +912,46 @@ test.describe('recurring.html', () => {
       throw e;
     }
   });
+
+  test('prod: recurring rows render nextDate when legacy date is absent', async ({ page }) => {
+    const errors = [];
+    attachErrorCollector(page, errors);
+    try {
+      await page.goto(`${PROD}/login.html`);
+      await page.evaluate((profile) => {
+        localStorage.clear();
+        localStorage.setItem('fc.profiles.v1', JSON.stringify([profile]));
+        localStorage.setItem('fc.session.v1', JSON.stringify({
+          profileId: profile.id, loggedInAt: new Date().toISOString(),
+        }));
+        localStorage.setItem('fc.data.p_q.recurring', JSON.stringify([{
+          id: 'r_next',
+          name: 'Gym',
+          icon: 'G',
+          amount: 40,
+          currency: 'EUR',
+          direction: 'out',
+          freq: 'monthly',
+          nextDate: '2026-07-01',
+          account: 'Checking',
+        }]));
+      }, PROFILE);
+      await page.goto(`${PROD}/desktop/recurring.html`);
+      await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 12_000 });
+      await page.waitForTimeout(900);
+
+      await expect(page.getByText(/Next Jul 1/)).toBeVisible();
+      await expect(page.getByText(/Invalid Date/)).toHaveCount(0);
+      expect(errors).toEqual([]);
+    } catch (e) {
+      await shot(page, 'recurring-prod-next-date');
+      recordIssue('recurring nextDate rendering', 'recurring.html (prod)',
+        'rules with nextDate and no date render the next occurrence',
+        e.message,
+        'webapp/components/secondary-screens.jsx:357', 'high');
+      throw e;
+    }
+  });
 });
 
 // ════════════════════════ teardown — write report ════════════════
@@ -824,7 +959,7 @@ test.describe('recurring.html', () => {
 test.afterAll(async () => {
   // 27 tests declared. We count "failed" as Playwright-failures only;
   // recorded issues that didn't crash a test still surface here as findings.
-  const TOTAL = 27;
+  const TOTAL = 30;
   const failed = issues.filter(i => i.actual && /Error|Timeout|element/i.test(String(i.actual))).length;
   const report = {
     agent: 'forecast/simulator/goals/budgets/recurring',

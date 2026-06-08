@@ -45,7 +45,10 @@
 <script src="auth.js"></script>
 <script>
   if (!FCAuth.isLoggedIn()) { location.replace('login.html'); }
-  else if (!FCAuth.isPinLocked()) { location.replace('desktop/home.html'); }
+  else if (!FCAuth.isPinLocked()) {
+    var prof = FCAuth.currentProfile();
+    location.replace(prof && !prof.onboarded ? 'desktop/onboarding.html' : 'desktop/home.html');
+  }
   var pin = '';
   function paint() {
     var dots = document.querySelectorAll('.dot');

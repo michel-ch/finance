@@ -69,6 +69,20 @@
     return parseFloat(s);
   }
 
+  function parseMappedAmount(row, amountIdxs, headers) {
+    for (const idx of amountIdxs) {
+      const raw = row[idx];
+      if (raw == null || String(raw).trim() === '') continue;
+      const n = parseAmount(raw);
+      if (isNaN(n)) continue;
+      const h = String((headers && headers[idx]) || '').toLowerCase();
+      if (/debit|withdraw|paid\s*out|outflow|charge/.test(h)) return -Math.abs(n);
+      if (/credit|deposit|paid\s*in|inflow/.test(h)) return Math.abs(n);
+      return n;
+    }
+    return NaN;
+  }
+
   // Try to coerce a string into ISO date YYYY-MM-DD.
   // `order` is 'DMY' (default) or 'MDY'; resolves ambiguous "01/02/2026" cases.
   // Pure DD/MM/YYYY exports (most EU bank CSVs) keep working with the default.
@@ -401,8 +415,8 @@
     const [tplName, setTplName] = React.useState(fileName.replace(/\.csv$/i, ''));
 
     const dateIdx = mapping.indexOf('date');
-    const amountIdx = mapping.indexOf('amount');
-    const canContinue = dateIdx >= 0 && amountIdx >= 0;
+    const amountIdxs = mapping.map((m, i) => m === 'amount' ? i : -1).filter(i => i >= 0);
+    const canContinue = dateIdx >= 0 && amountIdxs.length > 0;
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -814,11 +828,11 @@
                       style={{ accentColor: 'var(--accent)' }}
                     />
                     {r.duplicate && (
-                      <div title="Duplicate of an existing transaction" style={{
+                      <span title="Duplicate of an existing transaction" style={{
                         fontSize: 9, fontWeight: 700, color: 'var(--warning)',
                         padding: '1px 4px', borderRadius: 3, background: 'rgba(245,158,11,0.15)',
                         marginTop: 2, display: 'inline-block',
-                      }}>DUP</div>
+                      }}>DUP</span>
                     )}
                   </td>
                   {visibleCols.map(ci => (
@@ -944,21 +958,23 @@
 
   // ─── Container component ─────────────────────────────────────
   window.FC.ImportScreen = function ImportScreen({ data, blurred }) {
-    const [step, setStep] = React.useState(1);
+    const FCStore = window.FCStore;
+    const storedStaging = FCStore ? FCStore.list('importStaging') : [];
+    const recoveredStaging = storedStaging.length > 0;
+    const [step, setStep] = React.useState(recoveredStaging ? 3 : 1);
     const [fileName, setFileName] = React.useState('');
     const [csvRows, setCsvRows] = React.useState([]);
-    const [mapping, setMapping] = React.useState(null);
-    const [hasHeader, setHasHeader] = React.useState(true);
-    const [staging, setStaging] = React.useState([]);
+    const [mapping, setMapping] = React.useState(recoveredStaging ? (storedStaging[0]._mapping || null) : null);
+    const [hasHeader, setHasHeader] = React.useState(recoveredStaging ? storedStaging[0]._hasHeader !== false : true);
+    const [staging, setStaging] = React.useState(storedStaging);
     const [stagingMeta, setStagingMeta] = React.useState(null);
     const [savedTplName, setSavedTplName] = React.useState(null);
     const [committedMsg, setCommittedMsg] = React.useState(null);
 
-    const FCStore = window.FCStore;
     const templates = FCStore ? FCStore.list('importTemplates') : [];
     const categories = (data && data.categories) || (FCStore ? FCStore.list('categories') : []);
-    const accounts = (data && data.accounts) || [];
-    const existingTx = (data && data.transactions) || [];
+    const accounts = (data && data.accounts && data.accounts.length) ? data.accounts : (FCStore ? FCStore.list('accounts') : []);
+    const existingTx = (data && data.transactions && data.transactions.length) ? data.transactions : (FCStore ? FCStore.list('transactions') : []);
 
     // Category recommendation index built from already-categorized transactions.
     // Drives auto-prefill in buildStaging (description match) and in the per-row
@@ -985,7 +1001,7 @@
       const out = [];
       const meta = { opening: null, closing: null, skipped: 0 };
       const dateIdx = mapping.indexOf('date');
-      const amountIdx = mapping.indexOf('amount');
+      const amountIdxs = mapping.map((m, i) => m === 'amount' ? i : -1).filter(i => i >= 0);
       // Allow multiple description columns (e.g. split debit/credit labels) — concat with space.
       const descIdxs = mapping.map((m, i) => m === 'description' ? i : -1).filter(i => i >= 0);
       const catIdx = mapping.indexOf('category');
@@ -999,13 +1015,14 @@
       const skipInfo = detectSkipRows(rows, hasHeader);
       const start = hasHeader ? 1 : 0;
       const dateOrder = detectDateOrder(rows, dateIdx, start);
+      const headers = hasHeader ? (rows[0] || []) : [];
       for (let i = start; i < rows.length; i++) {
         const r = rows[i];
         if (!r || !r.length) continue;
         if (skipInfo.skip.has(i)) {
           // Capture as opening / closing balance for the banner.
           const d = parseDate(r[dateIdx], dateOrder);
-          const a = parseAmount(r[amountIdx]);
+          const a = parseMappedAmount(r, amountIdxs, headers);
           if (d && !isNaN(a)) {
             const entry = { date: d, amount: a, raw: r.slice() };
             if (!meta.opening) meta.opening = entry;
@@ -1015,7 +1032,7 @@
           continue;
         }
         const date = parseDate(r[dateIdx], dateOrder);
-        const amount = parseAmount(r[amountIdx]);
+        const amount = parseMappedAmount(r, amountIdxs, headers);
         const description = descIdxs.map(idx => (r[idx] || '').trim()).filter(Boolean).join(' ');
         const catName = catIdx >= 0 ? (r[catIdx] || '').trim() : '';
         const acctName = acctIdx >= 0 ? (r[acctIdx] || '').trim() : '';
@@ -1083,10 +1100,20 @@
       setMapping(map);
       setHasHeader(hh);
       const { staging: built, meta } = buildStaging(csvRows, map, hh);
-      setStaging(built);
+      const maxCols = csvRows.reduce((m, r) => Math.max(m, (r || []).length), 0);
+      const headerRow = csvRows[0] || [];
+      const headers = Array.from({ length: maxCols }, (_, i) =>
+        hh ? (headerRow[i] || ('Col ' + (i + 1))) : ('Col ' + (i + 1))
+      );
+      const persisted = built.map(r => Object.assign({}, r, {
+        _mapping: map.slice(),
+        _headers: headers,
+        _hasHeader: hh,
+      }));
+      setStaging(persisted);
       setStagingMeta(meta);
       // Persist to importStaging so the review survives a refresh.
-      if (FCStore) { try { FCStore.set('importStaging', built); } catch (e) {} }
+      if (FCStore) { try { FCStore.set('importStaging', persisted); } catch (e) {} }
       if (tplName && FCStore) {
         FCStore.create('importTemplates', { name: tplName, mapping: map, headers: csvRows[0] || [] });
         setSavedTplName(tplName);
@@ -1112,6 +1139,7 @@
         const txCurrency = acctCurrency;
         const fxRate = window.FCStore.getFxRate(txCurrency, baseCurrency);
         const amountBase = txCurrency === baseCurrency ? r.amount : r.amount * fxRate;
+        const cat = r.categoryId ? categories.find(c => c.id === r.categoryId) : null;
         const tx = {
           date: r.date,
           amount: r.amount,
@@ -1122,7 +1150,8 @@
           description: r.description,
           merchant: r.description,
           categoryId: r.categoryId || null,
-          category: r.categoryId ? (categories.find(c => c.id === r.categoryId) || {}).name : '',
+          category: cat ? cat.name : '',
+          cat_icon: cat ? (cat.icon || '•') : '•',
           accountId: acctId,
           // Legacy display field used by Transactions screen filters (matched by name).
           account: acct ? acct.name : '',
@@ -1197,10 +1226,14 @@
           />
         )}
         {step === 3 && (() => {
-          const maxCols = csvRows.reduce((m, r) => Math.max(m, (r || []).length), 0);
+          const maxCols = csvRows.length
+            ? csvRows.reduce((m, r) => Math.max(m, (r || []).length), 0)
+            : ((staging[0] && staging[0]._headers && staging[0]._headers.length)
+              || staging.reduce((m, r) => Math.max(m, (r._raw || []).length), 0));
           const headerRow = csvRows[0] || [];
           const csvHeaders = Array.from({ length: maxCols }, (_, i) =>
-            hasHeader ? (headerRow[i] || ('Col ' + (i + 1))) : ('Col ' + (i + 1))
+            (staging[0] && staging[0]._headers && staging[0]._headers[i])
+              || (hasHeader ? (headerRow[i] || ('Col ' + (i + 1))) : ('Col ' + (i + 1)))
           );
           return (
             <ReviewStep

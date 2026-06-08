@@ -1,15 +1,16 @@
-// Visual audit: capture impl + ref screenshots and basic render check
-import { chromium } from 'playwright';
+import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const PAGES = [
+const DESKTOP_PAGES = [
   'home', 'accounts', 'transactions', 'forecast', 'goals', 'budgets',
-  'cards', 'recurring', 'investments', 'networth', 'import', 'simulator'
+  'cards', 'recurring', 'investments', 'networth', 'import', 'simulator',
 ];
 
-const IMPL_BASE = 'http://127.0.0.1:8765';
-const REF_BASE = 'http://127.0.0.1:8766';
+const MOBILE_PAGES = ['home', 'transactions', 'forecast', 'goals', 'more', 'add'];
+
+const IMPL_BASE = process.env.FINCH_BASE_URL || 'http://127.0.0.1:8765';
+const REF_BASE = process.env.FINCH_REF_URL || 'http://127.0.0.1:8766';
 const ROOT = 'C:/Users/mtx/desktop/Finance/tests/screenshots';
 
 const SEED_LS = `
@@ -17,21 +18,43 @@ const SEED_LS = `
   localStorage.setItem('fc.session.v1', JSON.stringify({profileId:'p_t',loggedInAt:new Date().toISOString()}));
 `;
 
-async function shoot(page, url, file, isImpl) {
-  if (isImpl) {
-    // Seed LS by visiting origin first then setting before navigating to target
-    await page.goto(IMPL_BASE + '/index.html', { waitUntil: 'domcontentloaded' }).catch(() => {});
-    await page.waitForTimeout(200);
-    try { await page.evaluate(SEED_LS); } catch {}
+const results = [];
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(() => {
+  for (const dir of ['impl', 'ref', 'impl-mobile', 'ref-mobile']) {
+    fs.mkdirSync(path.join(ROOT, dir), { recursive: true });
   }
-  await page.goto(url, { waitUntil: 'domcontentloaded' }).catch(() => {});
-  // Wait for either a substantial #root render (impl, babel-mounted) or just give ref time
+});
+
+test.afterAll(() => {
+  fs.writeFileSync(path.join(ROOT, '..', 'visual-results.json'), JSON.stringify(results, null, 2));
+});
+
+async function seedImpl(page) {
+  await page.goto(IMPL_BASE + '/index.html', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(SEED_LS);
+}
+
+async function shoot(page, url, file, { isImpl = false } = {}) {
+  if (isImpl) await seedImpl(page);
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => {
     const r = document.querySelector('#root') || document.querySelector('main') || document.body;
     return r && r.querySelectorAll('*').length > 20;
-  }, { timeout: 6000 }).catch(() => {});
-  await page.waitForTimeout(600);
+  }, { timeout: 8000 });
+  await page.waitForTimeout(300);
   await page.screenshot({ path: file, fullPage: false });
+}
+
+async function tryShoot(page, url, file) {
+  try {
+    await shoot(page, url, file);
+    return await countRoot(page);
+  } catch (error) {
+    return { error: error.message };
+  }
 }
 
 async function countRoot(page) {
@@ -39,44 +62,49 @@ async function countRoot(page) {
     const root = document.querySelector('#root') || document.querySelector('main') || document.body;
     if (!root) return 0;
     return root.querySelectorAll('*').length;
-  }).catch(() => 0);
+  });
 }
 
-const results = [];
+for (const pageId of DESKTOP_PAGES) {
+  test(`desktop ${pageId} renders and captures visual audit screenshot`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
 
-(async () => {
-  const browser = await chromium.launch();
-  const ctxDesktop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const ctxMobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  const pageDesk = await ctxDesktop.newPage();
-  const pageMob = await ctxMobile.newPage();
+    await shoot(
+      page,
+      `${IMPL_BASE}/desktop/${pageId}.html`,
+      path.join(ROOT, 'impl', `${pageId}.png`),
+      { isImpl: true },
+    );
+    const implCount = await countRoot(page);
+    const ref = await tryShoot(
+      page,
+      `${REF_BASE}/desktop/${pageId}.html`,
+      path.join(ROOT, 'ref', `${pageId}.png`),
+    );
 
-  for (const p of PAGES) {
-    const implUrl = `${IMPL_BASE}/desktop/${p}.html`;
-    const refUrl = `${REF_BASE}/desktop/${p}.html`;
+    results.push({ surface: 'desktop', page: pageId, implCount, ref });
+    expect(implCount, `${pageId} desktop should mount real content`).toBeGreaterThanOrEqual(5);
+  });
+}
 
-    // Desktop impl
-    await shoot(pageDesk, implUrl, path.join(ROOT, 'impl', `${p}.png`), true);
-    const implCount = await countRoot(pageDesk);
-    // Desktop ref
-    await shoot(pageDesk, refUrl, path.join(ROOT, 'ref', `${p}.png`), false);
-    const refCount = await countRoot(pageDesk);
+for (const pageId of MOBILE_PAGES) {
+  test(`mobile ${pageId} renders from mobile route and captures screenshot`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
 
-    // Mobile impl
-    await shoot(pageMob, implUrl, path.join(ROOT, 'impl-mobile', `${p}.png`), true);
-    // Mobile ref
-    await shoot(pageMob, refUrl, path.join(ROOT, 'ref-mobile', `${p}.png`), false);
+    await shoot(
+      page,
+      `${IMPL_BASE}/mobile/${pageId}.html`,
+      path.join(ROOT, 'impl-mobile', `${pageId}.png`),
+      { isImpl: true },
+    );
+    const mobileCount = await countRoot(page);
+    const ref = await tryShoot(
+      page,
+      `${REF_BASE}/mobile/${pageId}.html`,
+      path.join(ROOT, 'ref-mobile', `${pageId}.png`),
+    );
 
-    const ok = implCount >= 5;
-    results.push({ page: p, implCount, refCount, ok });
-    console.log(`${p.padEnd(14)} impl=${implCount} ref=${refCount} ${ok ? 'OK' : 'FAIL'}`);
-  }
-
-  await browser.close();
-  fs.writeFileSync(path.join(ROOT, '..', 'visual-results.json'), JSON.stringify(results, null, 2));
-  const failures = results.filter(r => !r.ok);
-  if (failures.length) {
-    console.log('FAILURES:', failures.map(f => f.page).join(','));
-    process.exit(1);
-  }
-})();
+    results.push({ surface: 'mobile', page: pageId, mobileCount, ref });
+    expect(mobileCount, `${pageId} mobile should mount real content`).toBeGreaterThanOrEqual(5);
+  });
+}

@@ -97,7 +97,7 @@
         s.add(base);
         return s;
       });
-      setAcctCurrency(c => c || base);
+      setAcctCurrency(base);
     }, [base]);
 
     function continueStep1() {
@@ -116,13 +116,15 @@
     function finishStep3() {
       const balanceNum = parseFloat(openingBalance);
       const safeBalance = isNaN(balanceNum) ? 0 : balanceNum;
+      const parsedOpeningDate = new Date(openingDate);
+      const safeOpeningDate = isNaN(parsedOpeningDate.getTime()) ? new Date() : parsedOpeningDate;
       FCStore.create('accounts', {
         name: acctName.trim() || 'My account',
         type: acctType,
         currency: acctCurrency || base,
         balance: safeBalance,
         openingBalance: safeBalance,
-        openingDate: new Date(openingDate).toISOString(),
+        openingDate: safeOpeningDate.toISOString(),
         archived: false,
         spark: [],
       });

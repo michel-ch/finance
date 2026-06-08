@@ -205,6 +205,53 @@ test.describe('investments.html', () => {
     await expect(pill).toBeVisible();
   });
 
+  test('investments: invalid quantity or average cost is not saved as zero', async ({ page }) => {
+    await bootstrap(page, PROD, 'investments');
+    const before = await page.evaluate(() => (window.FCStore?.list('holdings') || []).length);
+    const dialogs = [];
+    page.on('dialog', async d => {
+      dialogs.push(d.message());
+      await d.accept();
+    });
+
+    await page.locator('button.fc-btn-primary', { hasText: 'Add holding' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Add holding' })).toBeVisible();
+    await page.locator('input[placeholder="VWCE"]').fill('BADLOT');
+    await page.locator('input[placeholder="Vanguard FTSE All-World"]').fill('Bad Lot');
+    await page.locator('input[type="number"]').nth(0).fill('-5');
+    await page.locator('input[type="number"]').nth(1).fill('-10');
+    await page.locator('button.fc-btn-primary', { hasText: 'Save holding' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Add holding' })).toBeVisible();
+    const after = await page.evaluate(() => {
+      const list = window.FCStore?.list('holdings') || [];
+      return { count: list.length, hasBadLot: list.some(h => h.ticker === 'BADLOT') };
+    });
+    expect(after.count).toBe(before);
+    expect(after.hasBadLot).toBe(false);
+    expect(dialogs.join('\n')).toMatch(/positive|valid/i);
+  });
+
+  test('investments: deleting one legacy id-less ticker lot preserves duplicate lots', async ({ page }) => {
+    await bootstrap(page, PROD, 'investments');
+    await page.evaluate(() => {
+      window.FCStore.set('holdings', [
+        { ticker: 'DUPL', name: 'Duplicate Lot A', qty: 1, avgCost: 10, basis: 10, currency: 'EUR' },
+        { ticker: 'DUPL', name: 'Duplicate Lot B', qty: 2, avgCost: 20, basis: 20, currency: 'EUR' },
+      ]);
+      window.dispatchEvent(new CustomEvent('fc:edit-holding', { detail: window.FCStore.list('holdings')[0] }));
+    });
+
+    page.on('dialog', async d => await d.accept());
+    await expect(page.getByRole('heading', { name: 'Edit holding' })).toBeVisible();
+    await page.locator('button.fc-btn-ghost', { hasText: 'Delete' }).click();
+    await expect(page.getByRole('heading', { name: 'Edit holding' })).toHaveCount(0, { timeout: 4000 });
+
+    const remaining = await page.evaluate(() => (window.FCStore?.list('holdings') || []).filter(h => h.ticker === 'DUPL'));
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].name).toBe('Duplicate Lot B');
+  });
+
   test('investments: Export CSV triggers download with expected filename + headers', async ({ page }) => {
     await bootstrap(page, DEMO, 'investments');
     const downloadPromise = page.waitForEvent('download', { timeout: 8000 });
@@ -242,6 +289,25 @@ test.describe('networth.html', () => {
     await expect(page.getByText('Add an account to see your net worth')).toBeVisible();
     const addLink = page.locator('a[href="accounts.html"]', { hasText: 'Add account' });
     await expect(addLink).toBeVisible();
+  });
+
+  test('prod: holdings-only portfolio does not show the account empty state', async ({ page }) => {
+    await page.goto(`${PROD}/login.html`);
+    await page.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem('fc.profiles.v1', JSON.stringify([{id:'p_q',name:'QA',email:'q@q',passwordHash:'0',initials:'Q',baseCurrency:'EUR',activeCurrencies:['EUR'],onboarded:true,theme:'dark',accent:'teal',householdId:'h'}]));
+      localStorage.setItem('fc.session.v1', JSON.stringify({profileId:'p_q',loggedInAt:new Date().toISOString()}));
+      localStorage.setItem('fc.data.p_q.holdings', JSON.stringify([
+        { id: 'h_only', ticker: 'ONLY', name: 'Only Holding', qty: 3, price: 50, avgCost: 40, basis: 40, currency: 'EUR' },
+      ]));
+    });
+    await page.goto(`${PROD}/desktop/networth.html`);
+    await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 12_000 });
+    await page.waitForTimeout(900);
+
+    await expect(page.getByText('Add an account to see your net worth')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Net worth' })).toBeVisible();
+    await expect(page.getByText(/Only Holding|ONLY/)).toBeVisible();
   });
 
   test('demo: hero shows derived net-worth amount + delta + chart', async ({ page }) => {
@@ -305,6 +371,45 @@ test.describe('networth.html', () => {
     expect(buf[1]).toBe(0x50);
     expect(buf[2]).toBe(0x4E);
     expect(buf[3]).toBe(0x47);
+  });
+
+  test('networth: Export PNG serializes the net-worth chart, not an unrelated first SVG', async ({ page }) => {
+    await page.goto(`${PROD}/login.html`);
+    await page.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem('fc.profiles.v1', JSON.stringify([{id:'p_q',name:'QA',email:'q@q',passwordHash:'0',initials:'Q',baseCurrency:'EUR',activeCurrencies:['EUR'],onboarded:true,theme:'dark',accent:'teal',householdId:'h'}]));
+      localStorage.setItem('fc.session.v1', JSON.stringify({profileId:'p_q',loggedInAt:new Date().toISOString()}));
+      localStorage.setItem('fc.data.p_q.accounts', JSON.stringify([
+        { id: 'a_export', name: 'Export Account', type: 'checking', balance: 1000, currency: 'EUR' },
+      ]));
+    });
+    await page.goto(`${PROD}/desktop/networth.html`);
+    await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 12_000 });
+    await page.waitForTimeout(900);
+    await page.evaluate(() => {
+      const fake = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      fake.setAttribute('viewBox', '0 0 1 1');
+      fake.setAttribute('data-test-fake-export-svg', 'true');
+      fake.innerHTML = '<rect width="1" height="1" fill="red"></rect>';
+      document.querySelector('main')?.prepend(fake);
+
+      const Orig = window.XMLSerializer;
+      window.XMLSerializer = function () {
+        const serializer = new Orig();
+        const origSerialize = serializer.serializeToString.bind(serializer);
+        serializer.serializeToString = function (node) {
+          window.__netWorthExportViewBox = node && node.getAttribute && node.getAttribute('viewBox');
+          return origSerialize(node);
+        };
+        return serializer;
+      };
+    });
+
+    await page.locator('button.fc-btn-secondary', { hasText: 'Export PNG' }).click();
+    await page.waitForFunction(() => window.__netWorthExportViewBox, null, { timeout: 4000 });
+    const viewBox = await page.evaluate(() => window.__netWorthExportViewBox);
+    expect(viewBox).not.toBe('0 0 1 1');
+    expect(viewBox).toBe('0 0 480 140');
   });
 });
 
@@ -371,12 +476,106 @@ test.describe('import.html', () => {
     expect(after, 'transactions count grew after commit').toBeGreaterThan(before);
   });
 
+  test('import: split debit and credit amount columns both stage and commit', async ({ page }) => {
+    await bootstrap(page, PROD, 'import');
+
+    const csv = [
+      'Date,Description,Debit,Credit',
+      '2026-05-01,QA Split Debit,12.34,',
+      '2026-05-02,QA Split Credit,,100.00',
+    ].join('\n');
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'split-amounts.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(csv, 'utf8'),
+    });
+
+    await expect(page.getByRole('heading', { name: '2. Map columns' })).toBeVisible({ timeout: 6000 });
+    await page.locator('button.fc-btn-primary', { hasText: 'Continue to review' }).click();
+    await expect(page.getByRole('heading', { name: '3. Review staging' })).toBeVisible({ timeout: 5000 });
+    const staged = await page.evaluate(() => {
+      return (window.FCStore?.list('importStaging') || [])
+        .filter((r) => /^QA Split/.test(r.description || ''))
+        .map((r) => ({ description: r.description, amount: r.amount }));
+    });
+    expect(staged).toEqual(expect.arrayContaining([
+      { description: 'QA Split Debit', amount: -12.34 },
+      { description: 'QA Split Credit', amount: 100 },
+    ]));
+
+    await page.locator('button.fc-btn-primary', { hasText: /Commit \d+ transaction/ }).click();
+    const imported = await page.evaluate(() => {
+      return (window.FCStore?.list('transactions') || [])
+        .filter((t) => /^QA Split/.test(t.description || t.merchant || ''))
+        .map((t) => ({ description: t.description, amount: t.amount }));
+    });
+    expect(imported).toEqual(expect.arrayContaining([
+      { description: 'QA Split Debit', amount: -12.34 },
+      { description: 'QA Split Credit', amount: 100 },
+    ]));
+  });
+
+  test('import: review staging survives a page refresh', async ({ page }) => {
+    await bootstrap(page, PROD, 'import');
+
+    const csv = [
+      'Date,Description,Amount',
+      '2026-05-03,QA Refresh Staging,-7.50',
+    ].join('\n');
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'refresh-staging.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(csv, 'utf8'),
+    });
+
+    await expect(page.getByRole('heading', { name: '2. Map columns' })).toBeVisible({ timeout: 6000 });
+    await page.locator('button.fc-btn-primary', { hasText: 'Continue to review' }).click();
+    await expect(page.getByRole('heading', { name: '3. Review staging' })).toBeVisible({ timeout: 5000 });
+
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 12_000 });
+    await page.waitForTimeout(900);
+
+    await expect(page.getByRole('heading', { name: '3. Review staging' })).toBeVisible();
+    await expect(page.getByText('QA Refresh Staging').first()).toBeVisible();
+  });
+
+  test('import: categorized committed transactions include category icon', async ({ page }) => {
+    await bootstrap(page, PROD, 'import');
+
+    const diningIcon = await page.evaluate(() => {
+      return (window.FCStore?.list('categories') || []).find((c) => c.name === 'Dining')?.icon;
+    });
+    expect(diningIcon).toBeTruthy();
+
+    const csv = [
+      'Date,Description,Category,Amount',
+      '2026-05-04,QA Categorized Import,Dining,-18.00',
+    ].join('\n');
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'categorized.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(csv, 'utf8'),
+    });
+
+    await expect(page.getByRole('heading', { name: '2. Map columns' })).toBeVisible({ timeout: 6000 });
+    await page.locator('button.fc-btn-primary', { hasText: 'Continue to review' }).click();
+    await expect(page.getByRole('heading', { name: '3. Review staging' })).toBeVisible({ timeout: 5000 });
+    await page.locator('button.fc-btn-primary', { hasText: /Commit \d+ transaction/ }).click();
+
+    const tx = await page.evaluate(() => {
+      return (window.FCStore?.list('transactions') || []).find((t) => t.description === 'QA Categorized Import');
+    });
+    expect(tx.category).toBe('Dining');
+    expect(tx.cat_icon).toBe(diningIcon);
+  });
+
   test('import: bulk action — exclude duplicates button works', async ({ page }) => {
     // Seed dup target via login.html FIRST so it's in the data prop when import.html renders.
-    await page.goto(`${DEMO}/login.html`);
+    await page.goto(`${PROD}/login.html`);
     await page.evaluate(seedQA);
     // Hit a desktop page so demo seedDemoData runs and FCStore is populated, then add our dup target.
-    await page.goto(`${DEMO}/desktop/home.html`);
+    await page.goto(`${PROD}/desktop/home.html`);
     await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 12_000 });
     await page.waitForTimeout(800);
     await page.evaluate(() => {
@@ -395,7 +594,7 @@ test.describe('import.html', () => {
       });
     });
     // Now navigate to import — buildLiveData will include our dup target.
-    await page.goto(`${DEMO}/desktop/import.html`);
+    await page.goto(`${PROD}/desktop/import.html`);
     await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 12_000 });
     await page.waitForTimeout(800);
 

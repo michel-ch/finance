@@ -1,12 +1,25 @@
 # Dependencies
 node_modules/
 tests/node_modules/
+vendor/
+.venv/
+venv/
 
 # Test artifacts
 test-results/
+tests/test-results/
 playwright-report/
 tests/*-report.json
 tests/playwright-report/
+tests/screenshots/
+tests/visual-results.json
+graphify-out/
+reports/
+coverage/
+.nyc_output/
+lcov.info
+*.lcov
+.cache/
 
 # Playwright MCP session logs (one-off browser-control runs)
 .playwright-mcp/
@@ -15,9 +28,12 @@ tests/playwright-report/
 __pycache__/
 *.pyc
 *.pyo
+.pytest_cache/
 
 # Claude Code local-only settings
 .claude/settings.local.json
+.codex/
+.agents/
 
 # OS / editor noise
 .DS_Store
@@ -31,3 +47,27 @@ desktop.ini
 # Local environment overrides
 .env
 .env.local
+.env.*
+.envrc
+*secret*
+*credentials*
+
+# Build / generated output
+dist/
+build/
+out/
+.next/
+.nuxt/
+.output/
+.vercel/
+.netlify/
+*.min.js
+*.min.css
+*.map
+
+# Logs / scratch
+*.log
+*.tmp
+*.temp
+*.sqlite
+*.db

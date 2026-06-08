@@ -183,7 +183,8 @@
 
     /**
      * Guard: call at the top of every protected page.
-     * Redirects to login if not authenticated, or to PIN unlock if locked.
+     * Redirects to login if not authenticated, to PIN unlock if locked,
+     * or to onboarding until the first-run flow is complete.
      */
     requireSession: function (opts) {
       opts = opts || {};
@@ -198,6 +199,11 @@
       }
       if (this.isPinLocked() && here !== 'pin.html') {
         location.replace(prefix + 'pin.html');
+        return false;
+      }
+      var p = this.currentProfile();
+      if (p && !p.onboarded && here !== 'onboarding.html') {
+        location.replace(prefix + 'desktop/onboarding.html');
         return false;
       }
       return true;

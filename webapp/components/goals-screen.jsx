@@ -4,7 +4,11 @@ const { MoneyDisplay, StatusPill, ProgressRing, Icon, formatMoney } = window.FC;
 
 window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
   const goals = data.goals || [];
-  const firstSlipping = goals.find(g => g.status === 'slipping') || goals[0];
+  const baseCurrency = (data.profile && data.profile.baseCurrency) || 'EUR';
+  const firstSlipping = goals.find(g => {
+    const a = analyzeGoal(g, data.today);
+    return a.status === 'slipping' || a.status === 'off-track';
+  }) || goals[0];
   const [activeId, setActiveId] = React.useState(firstSlipping ? firstSlipping.id : null);
 
   if (!goals.length) {
@@ -25,17 +29,14 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
   }
 
   const active = goals.find(g => g.id === activeId) || goals[0];
+  const activeAnalysis = analyzeGoal(active, data.today);
+  const activeStatus = activeAnalysis.status;
+  const activeCurrency = active.currency || baseCurrency;
   const progress = active.target ? active.current / active.target : 0;
-  const hasContrib = (active.contribMonthly || 0) > 0;
-  const monthsToTarget = hasContrib
-    ? Math.max(0, (active.target || 0) - (active.current || 0)) / active.contribMonthly
-    : Infinity;
-  const projectedDate = new Date(data.today || Date.now());
-  if (isFinite(monthsToTarget)) projectedDate.setMonth(projectedDate.getMonth() + Math.ceil(monthsToTarget));
-  const deadlineDate = new Date(active.deadline);
-  const slipMonths = isFinite(monthsToTarget)
-    ? Math.round((projectedDate - deadlineDate) / (1000 * 60 * 60 * 24 * 30))
-    : Infinity;
+  const hasContrib = activeAnalysis.hasContrib;
+  const projectedDate = activeAnalysis.projectedDate;
+  const deadlineDate = activeAnalysis.deadlineDate;
+  const slipMonths = activeAnalysis.slipMonths;
 
   const totalCommitted = goals.reduce((s, g) => s + g.current, 0);
   const totalTarget = goals.reduce((s, g) => s + g.target, 0);
@@ -46,7 +47,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
         <div>
           <h1 style={{ margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>Goals</h1>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-            {data.goals.length} active · {blurred ? '••••' : formatMoney(totalCommitted, 'EUR')} of {blurred ? '••••' : formatMoney(totalTarget, 'EUR')} committed
+            {data.goals.length} active · {blurred ? '••••' : formatMoney(totalCommitted, baseCurrency)} of {blurred ? '••••' : formatMoney(totalTarget, baseCurrency)} committed
           </div>
         </div>
         <div style={{ flex: 1 }} />
@@ -72,7 +73,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
               <div style={{ fontSize: 22 }}>{g.icon}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <StatusPill status={g.status} />
+                <StatusPill status={analyzeGoal(g, data.today).status} />
                 <span role="button" title="Edit goal"
                   onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('fc:edit-goal', { detail: { id: g.id } })); }}
                   style={{
@@ -96,14 +97,14 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
                 <div style={{
                   width: `${Math.min(100, (g.current / g.target) * 100)}%`,
                   height: '100%',
-                  background: g.status === 'off-track' ? 'var(--negative)' : g.status === 'slipping' ? 'var(--warning)' : 'var(--accent)',
+                  background: analyzeGoal(g, data.today).status === 'off-track' ? 'var(--negative)' : analyzeGoal(g, data.today).status === 'slipping' ? 'var(--warning)' : 'var(--accent)',
                   transition: 'width 600ms var(--ease)',
                 }} />
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <MoneyDisplay amount={g.current} currency="EUR" size="body" blurred={blurred} />
+                <MoneyDisplay amount={g.current} currency={g.currency || baseCurrency} size="body" blurred={blurred} />
                 <span className="tabular" style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
-                  / {blurred ? '••••' : formatMoney(g.target, 'EUR')}
+                  / {blurred ? '••••' : formatMoney(g.target, g.currency || baseCurrency)}
                 </span>
               </div>
             </div>
@@ -118,18 +119,18 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
             value={progress}
             size={180}
             stroke={14}
-            status={active.status}
+            status={activeStatus}
             label={`${Math.round(progress * 100)}%`}
           />
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: 22 }}>{active.icon}</div>
             <div style={{ fontSize: 18, fontWeight: 600, marginTop: 4, letterSpacing: '-0.01em' }}>{active.title}</div>
           </div>
-          <StatusPill status={active.status} />
+          <StatusPill status={activeStatus} />
           <div style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 8 }}>
-            <KV label="Saved" value={<MoneyDisplay amount={active.current} currency="EUR" size="body" blurred={blurred} />} />
-            <KV label="Target" value={<MoneyDisplay amount={active.target} currency="EUR" size="body" blurred={blurred} />} />
-            <KV label="Per month" value={<MoneyDisplay amount={active.contribMonthly} currency="EUR" size="body" blurred={blurred} />} />
+            <KV label="Saved" value={<MoneyDisplay amount={active.current} currency={activeCurrency} size="body" blurred={blurred} />} />
+            <KV label="Target" value={<MoneyDisplay amount={active.target} currency={activeCurrency} size="body" blurred={blurred} />} />
+            <KV label="Per month" value={<MoneyDisplay amount={active.contribMonthly} currency={activeCurrency} size="body" blurred={blurred} />} />
             <KV label="Deadline" value={
               <span style={{ fontSize: 13, fontWeight: 600 }}>
                 {deadlineDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
@@ -142,8 +143,8 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
           {/* Status explanation */}
           <div style={{
             padding: 16, borderRadius: 12,
-            background: active.status === 'off-track' ? 'var(--negative-soft)' : active.status === 'slipping' ? 'var(--warning-soft)' : 'var(--positive-soft)',
-            color: active.status === 'off-track' ? 'var(--negative)' : active.status === 'slipping' ? 'var(--warning)' : 'var(--positive)',
+            background: activeStatus === 'off-track' ? 'var(--negative-soft)' : activeStatus === 'slipping' ? 'var(--warning-soft)' : 'var(--positive-soft)',
+            color: activeStatus === 'off-track' ? 'var(--negative)' : activeStatus === 'slipping' ? 'var(--warning)' : 'var(--positive)',
             fontSize: 14, lineHeight: 1.55,
           }}>
             <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.6px', textTransform: 'uppercase', marginBottom: 4, opacity: 0.7 }}>
@@ -151,15 +152,15 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
             </div>
             {!hasContrib ? (
               <>No monthly contribution set yet — add one to see your projected completion date.</>
-            ) : active.status === 'on-track' ? (
+            ) : slipMonths <= 0 ? (
               <>
-                At your current pace of <strong>€{active.contribMonthly}/month</strong>, you'll reach this goal on{' '}
+                At your current pace of <strong>{formatMoney(active.contribMonthly, activeCurrency)}/month</strong>, you'll reach this goal on{' '}
                 <strong>{projectedDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</strong>
                 {' '} — comfortably before your deadline.
               </>
             ) : (
               <>
-                At your current pace of <strong>€{active.contribMonthly}/month</strong>, you'll reach this goal on{' '}
+                At your current pace of <strong>{formatMoney(active.contribMonthly, activeCurrency)}/month</strong>, you'll reach this goal on{' '}
                 <strong>{projectedDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</strong>
                 {slipMonths > 0 && <> — <strong>{slipMonths} {slipMonths === 1 ? 'month' : 'months'} past</strong> your {deadlineDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} deadline.</>}
               </>
@@ -168,9 +169,9 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
 
           {/* Pressure-test suggestions — derived from this goal's numbers */}
           {hasContrib && isFinite(slipMonths) && slipMonths > 0 && (() => {
-            const ccy = active.currency || 'EUR';
+            const ccy = activeCurrency;
             const remaining = Math.max(0, active.target - active.current);
-            const monthsLeft = Math.max(1, Math.round((deadlineDate - new Date()) / (1000 * 60 * 60 * 24 * 30)));
+            const monthsLeft = Math.max(1, Math.round((deadlineDate - new Date(data.today || Date.now())) / (1000 * 60 * 60 * 24 * 30)));
             const requiredMonthly = Math.ceil(remaining / monthsLeft);
             const extraMonthly = Math.max(0, requiredMonthly - (active.contribMonthly || 0));
             return (
@@ -234,6 +235,29 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
     </div>
   );
 };
+
+function analyzeGoal(g, today) {
+  const current = g.current || 0;
+  const target = g.target || 0;
+  const contrib = g.contribMonthly || 0;
+  const hasContrib = contrib > 0;
+  const remaining = Math.max(0, target - current);
+  const monthsToTarget = hasContrib ? remaining / contrib : Infinity;
+  const projectedDate = new Date(today || Date.now());
+  if (isFinite(monthsToTarget)) projectedDate.setMonth(projectedDate.getMonth() + Math.ceil(monthsToTarget));
+  const deadlineDate = new Date(g.deadline);
+  const slipMonths = isFinite(monthsToTarget)
+    ? Math.round((projectedDate - deadlineDate) / (1000 * 60 * 60 * 24 * 30))
+    : Infinity;
+  const status = remaining <= 0
+    ? 'on-track'
+    : !hasContrib
+      ? 'off-track'
+      : slipMonths > 0
+        ? (g.status === 'off-track' ? 'off-track' : 'slipping')
+        : 'on-track';
+  return { hasContrib, monthsToTarget, projectedDate, deadlineDate, slipMonths, status };
+}
 
 function KV({ label, value }) {
   return (

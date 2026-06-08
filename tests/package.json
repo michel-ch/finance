@@ -10,7 +10,13 @@
     "@playwright/test": "^1.59.1"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "playwright test",
+    "test:visual": "playwright test -c visual.config.mjs",
+    "test:width": "playwright test -c width.config.mjs",
+    "test:auth-nav": "playwright test -c playwright.config.mjs",
+    "test:qa-settings": "playwright test -c qa-settings.config.mjs",
+    "test:qa-auth": "playwright test -c qa-auth.config.mjs",
+    "test:crud": "playwright test -c crud.config.mjs"
   },
   "keywords": [],
   "author": "",

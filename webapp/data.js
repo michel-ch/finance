@@ -1,6 +1,6 @@
 // Mock data for the finance cockpit — EU user, EUR base, multi-currency.
-// All amounts are integers in minor units (cents) where shown as numbers,
-// or already-formatted strings; components handle display.
+// Numeric amounts are major-unit decimals (e.g. EUR), or already-formatted strings;
+// components handle display.
 
 window.FCData = (function () {
   const today = new Date('2026-05-06T10:00:00');

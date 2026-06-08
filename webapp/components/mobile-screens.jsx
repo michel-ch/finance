@@ -69,7 +69,7 @@ function MobileTabs({ active, onNav }) {
     { id: 'more', label: 'More', icon: 'grid' },
   ];
   return (
-    <div style={{
+    <nav aria-label="Mobile navigation" style={{
       position: 'absolute', left: 0, right: 0, bottom: 0,
       padding: '8px 12px 24px',
       background: 'color-mix(in srgb, var(--surface) 92%, transparent)',
@@ -81,7 +81,7 @@ function MobileTabs({ active, onNav }) {
       {tabs.map(t => {
         const isActive = active === t.id;
         return (
-          <button key={t.id} onClick={() => onNav(t.id)} style={{
+          <button key={t.id} type="button" aria-label={t.label} aria-current={isActive ? 'page' : undefined} onClick={() => onNav(t.id)} style={{
             flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
             padding: '6px 0',
             color: isActive ? 'var(--accent)' : 'var(--text-tertiary)',
@@ -91,7 +91,7 @@ function MobileTabs({ active, onNav }) {
           </button>
         );
       })}
-    </div>
+    </nav>
   );
 }
 
@@ -118,10 +118,10 @@ window.FC.MobileHome = function MobileHome({ blurred, data, displayFont, onNav, 
         </div>
         {chrome && (
           <>
-            <button className="fc-btn fc-btn-ghost" onClick={onTogglePrivacy} style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
+            <button type="button" aria-label={blurred ? 'Show amounts' : 'Hide amounts'} className="fc-btn fc-btn-ghost" onClick={onTogglePrivacy} style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
               <Icon name={blurred ? 'eye-off' : 'eye'} size={18} />
             </button>
-            <button className="fc-btn fc-btn-ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: 18, position: 'relative' }}>
+            <button type="button" aria-label="Notifications" className="fc-btn fc-btn-ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: 18, position: 'relative' }}>
               <Icon name="bell" size={18} />
               <span style={{ position: 'absolute', top: 8, right: 9, width: 6, height: 6, borderRadius: 3, background: 'var(--negative)' }} />
             </button>
@@ -166,7 +166,7 @@ window.FC.MobileHome = function MobileHome({ blurred, data, displayFont, onNav, 
             ? new Date((data.today || new Date()).getTime() + low.d * 86400000)
             : null;
           return (
-            <button onClick={() => onNav('forecast')} className="fc-card" style={{
+            <button type="button" aria-label="Open forecast" onClick={() => onNav('forecast')} className="fc-card" style={{
               padding: 16, borderRadius: 16, textAlign: 'left',
               display: 'flex', alignItems: 'center', gap: 14,
             }}>
@@ -352,11 +352,11 @@ window.FC.MobileForecast = function MobileForecast({ blurred, data, onNav, chrom
     <>
       {chrome && (
         <div style={{ padding: '8px 20px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button className="fc-btn fc-btn-ghost" onClick={() => onNav('home')} style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
+          <button type="button" aria-label="Back to home" className="fc-btn fc-btn-ghost" onClick={() => onNav('home')} style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
             <Icon name="chevron" size={18} style={{ transform: 'rotate(180deg)' }} />
           </button>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', flex: 1 }}>Forecast</h1>
-          <button className="fc-btn fc-btn-ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
+          <button type="button" aria-label="Filter forecast" className="fc-btn fc-btn-ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
             <Icon name="filter" size={18} />
           </button>
         </div>
@@ -367,7 +367,7 @@ window.FC.MobileForecast = function MobileForecast({ blurred, data, onNav, chrom
           {HORIZONS.map(h => {
             const isActive = h === horizon;
             return (
-              <button key={h} onClick={() => setHorizon(h)} style={{
+              <button key={h} type="button" aria-pressed={isActive} onClick={() => setHorizon(h)} style={{
                 flex: 1, height: 30, borderRadius: 8,
                 fontSize: 12, fontWeight: 600,
                 background: isActive ? 'var(--surface)' : 'transparent',
@@ -401,6 +401,7 @@ window.FC.MobileForecast = function MobileForecast({ blurred, data, onNav, chrom
         <button
           type="button"
           className="fc-card"
+          aria-label="Simulate a purchase"
           onClick={() => onNav('simulator')}
           style={{
             padding: 14, borderRadius: 16, textAlign: 'left',
@@ -516,10 +517,10 @@ window.FC.MobileTransactions = function MobileTransactions({ blurred, data, onNa
       {chrome && (
         <div style={{ padding: '8px 20px 12px', display: 'flex', alignItems: 'center', gap: 12 }}>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', flex: 1 }}>Activity</h1>
-          <button className="fc-btn fc-btn-ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
+          <button type="button" aria-label="Search transactions" className="fc-btn fc-btn-ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
             <Icon name="search" size={18} />
           </button>
-          <button className="fc-btn fc-btn-ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
+          <button type="button" aria-label="Filter transactions" className="fc-btn fc-btn-ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
             <Icon name="filter" size={18} />
           </button>
         </div>
@@ -532,6 +533,8 @@ window.FC.MobileTransactions = function MobileTransactions({ blurred, data, onNa
             return (
               <button
                 key={c.key}
+                type="button"
+                aria-pressed={isActive}
                 onClick={() => setActiveAccount(c.key)}
                 style={{
                   padding: '6px 12px', borderRadius: 999, fontSize: 12, fontWeight: 600,
@@ -614,7 +617,7 @@ window.FC.MobileTransactions = function MobileTransactions({ blurred, data, onNa
       {chrome && (
         <>
           {/* FAB pill */}
-          <button style={{
+          <button type="button" aria-label="Add transaction" style={{
             position: 'absolute', right: 20, bottom: 92,
             height: 52, padding: '0 20px',
             borderRadius: 999,
@@ -820,6 +823,7 @@ window.FC.MobileGoals = function MobileGoals({ blurred, data, onNav }) {
               key={g.id}
               type="button"
               className="fc-card"
+              aria-label={`Top up ${g.title}`}
               onClick={() => {
                 const raw = prompt(`Top-up "${g.title}" (${ccy}):`);
                 if (!raw) return;
@@ -884,7 +888,7 @@ window.FC.MobileMore = function MobileMore({ data, onNav }) {
 
       <div className="fc-card" style={{ padding: 4, borderRadius: 16, overflow: 'hidden' }}>
         {items.map((it, i) => (
-          <button key={it.id} onClick={() => onNav(it.id)} style={{
+          <button key={it.id} type="button" aria-label={it.label} onClick={() => onNav(it.id)} style={{
             width: '100%', padding: '12px 12px',
             display: 'flex', alignItems: 'center', gap: 12,
             borderBottom: i < items.length - 1 ? '1px solid var(--border)' : 'none',
@@ -907,7 +911,7 @@ window.FC.MobileMore = function MobileMore({ data, onNav }) {
         ))}
       </div>
 
-      <button onClick={() => { window.FCAuth && window.FCAuth.logout(); location.replace('../login.html'); }} style={{
+      <button type="button" onClick={() => { window.FCAuth && window.FCAuth.logout(); location.replace('../login.html'); }} style={{
         width: '100%', marginTop: 16, padding: '12px',
         borderRadius: 12, background: 'var(--surface)', border: '1px solid var(--border)',
         color: 'var(--negative)', fontSize: 14, fontWeight: 600,

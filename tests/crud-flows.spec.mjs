@@ -44,6 +44,72 @@ async function gotoFresh(page, path) {
   await page.waitForTimeout(700);
 }
 
+async function seedTransferPair(page) {
+  return await page.evaluate(() => {
+    const checking = window.FCStore.create('accounts', {
+      id: 'acct_checking',
+      name: 'Checking',
+      type: 'checking',
+      currency: 'EUR',
+      balance: 0,
+      openingBalance: 0,
+      archived: false,
+    });
+    const savings = window.FCStore.create('accounts', {
+      id: 'acct_savings',
+      name: 'Savings',
+      type: 'savings',
+      currency: 'EUR',
+      balance: 0,
+      openingBalance: 0,
+      archived: false,
+    });
+    const pairId = 'pair_test_transfer';
+    const out = window.FCStore.create('transactions', {
+      id: 'tx_transfer_out',
+      accountId: checking.id,
+      account: checking.name,
+      date: '2026-04-20',
+      amount: -75,
+      amountOriginal: -75,
+      currency: 'EUR',
+      currencyOriginal: 'EUR',
+      amountBase: -75,
+      fxRateSnapshot: 1,
+      merchant: 'Transfer → Savings',
+      description: 'Move to savings',
+      categoryId: 'cat_transfer',
+      category: 'Transfer',
+      cat_icon: '⇆',
+      transfer: true,
+      transferPairId: pairId,
+      tags: [],
+    });
+    const inn = window.FCStore.create('transactions', {
+      id: 'tx_transfer_in',
+      accountId: savings.id,
+      account: savings.name,
+      date: '2026-04-20',
+      amount: 75,
+      amountOriginal: 75,
+      currency: 'EUR',
+      currencyOriginal: 'EUR',
+      amountBase: 75,
+      fxRateSnapshot: 1,
+      merchant: 'Transfer ← Checking',
+      description: 'Move to savings',
+      categoryId: 'cat_transfer',
+      category: 'Transfer',
+      cat_icon: '⇆',
+      transfer: true,
+      transferPairId: pairId,
+      tags: [],
+    });
+    window.dispatchEvent(new CustomEvent('fc:tx-saved'));
+    return { outId: out.id, inId: inn.id, pairId, checkingId: checking.id, savingsId: savings.id };
+  });
+}
+
 const consoleErrors = [];
 test.beforeEach(async ({ page }) => {
   consoleErrors.length = 0;
@@ -57,6 +123,17 @@ test.beforeEach(async ({ page }) => {
 
 test('add transaction via Ctrl+N keyboard shortcut', async ({ page }) => {
   await gotoFresh(page, '/desktop/home.html');
+  await page.evaluate(() => {
+    window.FCStore.create('accounts', {
+      id: 'acct_keyboard',
+      name: 'Keyboard Checking',
+      type: 'checking',
+      currency: 'EUR',
+      balance: 0,
+      openingBalance: 0,
+      archived: false,
+    });
+  });
 
   // Press Ctrl+N
   await page.keyboard.press('Control+n');
@@ -76,7 +153,7 @@ test('add transaction via Ctrl+N keyboard shortcut', async ({ page }) => {
   await page.locator('textarea').fill('Test grocery');
 
   // Submit
-  await page.getByRole('button', { name: /^Add transaction$/ }).click();
+  await modal.getByRole('button', { name: /^Add transaction$/ }).click();
 
   // Modal closes
   await expect(modal).not.toBeVisible({ timeout: 5_000 });
@@ -105,6 +182,70 @@ test('add transaction via header + Add transaction button', async ({ page }) => 
   // Cancel
   await page.getByRole('button', { name: /^Cancel$/ }).click();
   await expect(modal).not.toBeVisible({ timeout: 5_000 });
+});
+
+test('edit transfer preserves destination and saves without reselecting it', async ({ page }) => {
+  await gotoFresh(page, '/desktop/transactions.html');
+  const seeded = await seedTransferPair(page);
+  await page.reload();
+  await page.waitForSelector('header');
+  await page.waitForTimeout(700);
+
+  await page.getByText('Transfer → Savings').first().click();
+  const modal = page.getByRole('dialog', { name: /edit transaction/i });
+  await expect(modal).toBeVisible({ timeout: 5_000 });
+
+  await expect(modal.locator('select').last()).toHaveValue(seeded.savingsId);
+  await modal.locator('input[inputmode="decimal"]').first().fill('125');
+  await modal.getByRole('button', { name: /^Save changes$/ }).click();
+
+  await expect(modal).not.toBeVisible({ timeout: 5_000 });
+  const txs = await page.evaluate(() => window.FCStore.list('transactions'));
+  const out = txs.find((t) => t.id === 'tx_transfer_out');
+  const inn = txs.find((t) => t.id === 'tx_transfer_in');
+  expect(out.amountOriginal).toBe(-125);
+  expect(inn.amountOriginal).toBe(125);
+  expect(inn.accountId).toBe(seeded.savingsId);
+});
+
+test('changing a transfer to a normal transaction removes the paired leg', async ({ page }) => {
+  await gotoFresh(page, '/desktop/transactions.html');
+  const seeded = await seedTransferPair(page);
+  await page.reload();
+  await page.waitForSelector('header');
+  await page.waitForTimeout(700);
+
+  await page.getByText('Transfer → Savings').first().click();
+  const modal = page.getByRole('dialog', { name: /edit transaction/i });
+  await expect(modal).toBeVisible({ timeout: 5_000 });
+
+  await modal.locator('label', { hasText: 'Mark as transfer' }).locator('span').first().click();
+  await expect(modal.getByText('Transfer to')).toHaveCount(0);
+  await modal.getByRole('button', { name: /^Save changes$/ }).click();
+
+  await expect(modal).not.toBeVisible({ timeout: 5_000 });
+  const remaining = await page.evaluate(() => window.FCStore.list('transactions'));
+  expect(remaining.find((t) => t.id === seeded.inId), 'paired transfer leg should be removed').toBeFalsy();
+  const edited = remaining.find((t) => t.id === seeded.outId);
+  expect(edited.transfer).toBeFalsy();
+  expect(edited.transferPairId).toBeFalsy();
+});
+
+test('manual transaction rejects malformed amount strings and missing dates', async ({ page }) => {
+  await gotoFresh(page, '/desktop/home.html');
+  await page.keyboard.press('Control+n');
+
+  const modal = page.getByRole('dialog', { name: /transaction/i });
+  await expect(modal).toBeVisible({ timeout: 5_000 });
+
+  await modal.locator('input[inputmode="decimal"]').first().fill('12abc');
+  await modal.getByRole('button', { name: /^Add transaction$/ }).click();
+  await expect(modal.getByText('Amount must be a positive number.')).toBeVisible();
+
+  await modal.locator('input[inputmode="decimal"]').first().fill('12');
+  await modal.locator('input[type="date"]').fill('');
+  await modal.getByRole('button', { name: /^Add transaction$/ }).click();
+  await expect(modal.getByText('Pick a date.')).toBeVisible();
 });
 
 // ─── 3) Add account ────────────────────────────────────────────────────
@@ -289,8 +430,7 @@ test('add holding', async ({ page }) => {
   await numInputs.nth(0).fill('10');
   await numInputs.nth(1).fill('100');
 
-  // The modal's submit button is the last "Add holding" on the page.
-  await modal.getByRole('button', { name: /^Add holding$/ }).click();
+  await modal.getByRole('button', { name: /^Save holding$/ }).click();
 
   // After save, modal closes and holding lands in the store.
   await expect(ticker).not.toBeVisible({ timeout: 5_000 });

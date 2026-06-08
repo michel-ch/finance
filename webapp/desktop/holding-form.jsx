@@ -67,14 +67,22 @@
       if (!ticker) return;
       const qty = parseFloat(form.quantity);
       const avg = parseFloat(form.avgCost);
+      if (!isFinite(qty) || qty <= 0) {
+        alert('Enter a positive quantity.');
+        return;
+      }
+      if (!isFinite(avg) || avg < 0) {
+        alert('Enter a valid average cost.');
+        return;
+      }
       const payload = {
         ticker,
         name: (form.name || '').trim() || ticker,
         currency: form.currency || 'EUR',
-        qty: isNaN(qty) ? 0 : qty,
-        quantity: isNaN(qty) ? 0 : qty,
-        avgCost: isNaN(avg) ? 0 : avg,
-        basis: isNaN(avg) ? 0 : avg,
+        qty,
+        quantity: qty,
+        avgCost: avg,
+        basis: avg,
         accountId: form.accountId || null,
       };
       if (FCStore) {
@@ -84,7 +92,9 @@
           // Legacy seed holding with no id — match by ticker, replace in place
           // and assign a fresh id so future edits/deletes use the fast path.
           const list = FCStore.list('holdings');
-          const idx = list.findIndex(h => h.ticker === editing.ticker);
+          const idx = Number.isInteger(editing._legacyIndex)
+            ? editing._legacyIndex
+            : list.findIndex(h => h.ticker === editing.ticker);
           if (idx >= 0) {
             const newId = list[idx].id || ('h_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4));
             list[idx] = Object.assign({}, list[idx], payload, { id: newId });
@@ -107,9 +117,15 @@
       if (editing.id) {
         FCStore.remove('holdings', editing.id);
       } else if (editing.ticker) {
-        // Legacy seed holding without an id — match by ticker.
-        const remaining = FCStore.list('holdings').filter(h => h.ticker !== editing.ticker);
-        FCStore.set('holdings', remaining);
+        // Legacy seed holding without an id — remove only the selected row.
+        const list = FCStore.list('holdings');
+        const idx = Number.isInteger(editing._legacyIndex)
+          ? editing._legacyIndex
+          : list.findIndex(h => h.ticker === editing.ticker);
+        if (idx >= 0) {
+          list.splice(idx, 1);
+          FCStore.set('holdings', list);
+        }
       } else {
         return close();
       }

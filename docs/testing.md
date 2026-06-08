@@ -1,7 +1,7 @@
 # Testing
 
-Three Playwright suites live in `tests/`. They share a single Chromium install but
-have separate configs so each can run in isolation.
+Playwright suites live in `tests/`. They share a single Chromium install but have
+separate configs so each can run in isolation.
 
 ## Layout
 
@@ -53,6 +53,13 @@ a top-level `package.json`). Browsers are installed once via Playwright's CLI.
 ```sh
 # From the project root:
 cd tests
+
+# Common focused scripts
+npm test
+npm run test:visual
+npm run test:width
+npm run test:auth-nav
+npm run test:qa-settings
 
 # Original suites
 ./node_modules/.bin/playwright.cmd test --config=playwright.config.mjs    # auth-nav (8)

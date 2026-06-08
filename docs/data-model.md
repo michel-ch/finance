@@ -171,7 +171,7 @@ each build picks one:
 | Function | What it seeds | Used by |
 |---|---|---|
 | `seedDefaultCategoriesIfEmpty()` | The 12 default categories only | **Production** build |
-| `seedDemoData()` | Categories + 5 accounts + 4 cards + 13 transactions + 4 goals + 7 budgets + 11 recurring rules (5 bills + 6 extras: Netflix / iCloud+ / NYT / GitHub Pro / Amazon Prime / Carte Visa Premier) + 4 holdings + DCA plans | **Demo** build |
+| `seedDemoData()` | Categories + 5 accounts + 4 cards + 13 transactions + 4 goals + 7 budgets + 5 recurring bill rules + 4 holdings; DCA plans are seeded only if `FCData.dcaPlans` exists | **Demo** build |
 
 The legacy `seedIfEmpty()` is kept as a backwards-compatible alias to
 `seedDefaultCategoriesIfEmpty()` so any caller that doesn't know about the split

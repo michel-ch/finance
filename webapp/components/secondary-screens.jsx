@@ -291,7 +291,8 @@ window.FC.RecurringScreen = function RecurringScreen({ blurred, data }) {
                : r.freq === 'weekly' ? 52
                : r.freq === 'yearly' ? 1
                : 12; // monthly + custom + anything else
-    return s + (r.direction === 'in' ? -1 : 1) * (r.amount || 0) * mult;
+    const fx = window.FCStore ? window.FCStore.getFxRate(r.currency || baseCurrency, baseCurrency) : 1;
+    return s + (r.direction === 'in' ? -1 : 1) * (r.amount || 0) * mult * fx;
   }, 0);
 
   // Group by frequency; anything we don't have a dedicated bucket for
@@ -330,12 +331,13 @@ window.FC.RecurringScreen = function RecurringScreen({ blurred, data }) {
           </div>
           <div className="fc-card" style={{ padding: 0, overflow: 'hidden' }}>
             {rules.map((r, i) => {
-              const fx = window.FCStore.getFxRate(r.currency, baseCurrency);
+              const fx = window.FCStore ? window.FCStore.getFxRate(r.currency || baseCurrency, baseCurrency) : 1;
               const annMult = r.freq === 'daily' ? 365
                             : r.freq === 'weekly' ? 52
                             : r.freq === 'yearly' ? 1
                             : 12;
               const annual = r.amount * annMult * fx;
+              const nextDate = r.nextDate || r.date;
               return (
                 <div key={r.id} style={{
                   padding: '12px 16px',
@@ -354,13 +356,13 @@ window.FC.RecurringScreen = function RecurringScreen({ blurred, data }) {
                     <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{r.account}</div>
                   </div>
                   <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    Next {new Date(r.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    Next {nextDate ? new Date(nextDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'not scheduled'}
                   </span>
                   <span className="tabular" style={{
                     fontSize: 11, color: 'var(--accent)', fontWeight: 600,
                     background: 'var(--accent-tint)', padding: '3px 8px', borderRadius: 999,
                     justifySelf: 'start',
-                  }}>≈ {blurred ? '••••' : formatMoney(annual, 'EUR')}/yr</span>
+                  }}>≈ {blurred ? '••••' : formatMoney(annual, baseCurrency)}/yr</span>
                   <div style={{ textAlign: 'right' }}>
                     <MoneyDisplay amount={(r.direction === 'in' ? 1 : -1) * r.amount} currency={r.currency} size="body" colorize blurred={blurred} />
                   </div>
@@ -419,7 +421,7 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({ blurred, data, displa
     price: h.price != null ? h.price : (h.avgCost || h.basis || 0),
     basis: h.basis != null ? h.basis : (h.avgCost || 0),
     currency: h.currency || baseCurrency,
-    _raw: h,
+    _raw: h.id ? h : Object.assign({}, h, { _legacyIndex: i }),
   }));
 
   const totalValue = holdings.reduce((s, h) => {
@@ -588,7 +590,7 @@ function exportHoldings(holdings, baseCurrency) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
 }
 
-function FakeChart({ blurred, compare }) {
+function FakeChart({ blurred, compare, exportId }) {
   const w = 480, h = 140;
   const a = [], b = [];
   for (let i = 0; i < 60; i++) {
@@ -599,7 +601,7 @@ function FakeChart({ blurred, compare }) {
   const range = max - min;
   const path = (vals) => vals.map((v, i) => `${i === 0 ? 'M' : 'L'}${(i/(vals.length-1))*w} ${h - ((v - min)/range)*(h-8) - 4}`).join(' ');
   return (
-    <svg width="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ filter: blurred ? 'blur(6px)' : undefined }}>
+    <svg width="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" data-export-id={exportId || undefined} style={{ filter: blurred ? 'blur(6px)' : undefined }}>
       <path d={path(a)} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" />
       {compare && <path d={path(b)} fill="none" stroke="var(--text-tertiary)" strokeWidth="2" strokeDasharray="3 3" strokeLinecap="round" />}
     </svg>
@@ -612,7 +614,20 @@ function FakeChart({ blurred, compare }) {
 window.FC.NetWorthScreen = function NetWorthScreen({ blurred, data, displayFont }) {
   const accounts = data.accounts || [];
   const cards = data.cards || [];
+  const holdings = data.holdings || [];
   const baseCurrency = (data.profile && data.profile.baseCurrency) || 'EUR';
+  const holdingAssets = holdings.map(h => {
+    const qty = h.qty != null ? h.qty : (h.quantity || 0);
+    const price = h.price != null ? h.price : (h.avgCost || h.basis || 0);
+    const currency = h.currency || baseCurrency;
+    return {
+      id: h.id || h.ticker,
+      name: h.name || h.ticker || 'Holding',
+      balance: qty * price,
+      currency,
+    };
+  });
+  const allocationAssets = accounts.concat(holdingAssets);
 
   // Liabilities: credit-card cycle balances. Loans not yet modeled.
   const cycleSpend = cards
@@ -620,7 +635,7 @@ window.FC.NetWorthScreen = function NetWorthScreen({ blurred, data, displayFont 
     .reduce((s, c) => s + (c.cycleSpend || 0), 0);
   const liabilities = -cycleSpend;
 
-  if (!accounts.length) {
+  if (!allocationAssets.length) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <h1 style={{ margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>Net worth</h1>
@@ -641,7 +656,7 @@ window.FC.NetWorthScreen = function NetWorthScreen({ blurred, data, displayFont 
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 24 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>Net worth</h1>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>Auto-derived from your accounts</div>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>Auto-derived from your accounts and holdings</div>
         </div>
         <div style={{ flex: 1 }} />
         <button className="fc-btn fc-btn-secondary" style={{ height: 34 }}
@@ -664,13 +679,13 @@ window.FC.NetWorthScreen = function NetWorthScreen({ blurred, data, displayFont 
             </span>
           )}
         </div>
-        <FakeChart blurred={blurred} />
+        <FakeChart blurred={blurred} exportId="networth-chart" />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
         <div className="fc-card" style={{ padding: 20 }}>
           <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 12 }}>Allocation</div>
-          <Treemap accounts={accounts} baseCurrency={baseCurrency} blurred={blurred} />
+          <Treemap accounts={allocationAssets} baseCurrency={baseCurrency} blurred={blurred} />
         </div>
         <div className="fc-card" style={{ padding: 20 }}>
           <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 12 }}>Liabilities</div>
@@ -695,7 +710,7 @@ window.FC.NetWorthScreen = function NetWorthScreen({ blurred, data, displayFont 
 };
 
 function exportNetWorthPng() {
-  const svg = document.querySelector('main svg');
+  const svg = document.querySelector('main svg[data-export-id="networth-chart"]') || document.querySelector('main svg');
   if (!svg) return;
   // Resolve var(--…) colors from computed style on the SVG so the rasterized
   // PNG carries the actual theme colors instead of the literal "var(--accent)".
@@ -753,16 +768,19 @@ function LiabRow({ label, amount, currency, blurred, dim }) {
 function Treemap({ accounts, baseCurrency, blurred }) {
   // Sort by balance desc, take top 5; group the rest as "Other".
   const palette = ['var(--info)', 'var(--accent)', 'var(--positive)', 'var(--warning)', 'var(--negative)'];
-  const sorted = (accounts || []).slice().sort((a, b) => (b.balance || 0) - (a.balance || 0));
+  const sorted = (accounts || []).map(a => {
+    const fx = window.FCStore ? window.FCStore.getFxRate(a.currency || baseCurrency, baseCurrency) : 1;
+    return Object.assign({}, a, { balanceBase: (a.balance || 0) * fx });
+  }).sort((a, b) => (b.balanceBase || 0) - (a.balanceBase || 0));
   const top = sorted.slice(0, 5);
-  const total = sorted.reduce((s, a) => s + (a.balance || 0), 0) || 1;
+  const total = sorted.reduce((s, a) => s + (a.balanceBase || 0), 0) || 1;
   if (!top.length) {
     return <div style={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-tertiary)', fontSize: 13 }}>No accounts</div>;
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, filter: blurred ? 'blur(6px)' : undefined }}>
       {top.map((a, i) => {
-        const pct = ((a.balance || 0) / total) * 100;
+        const pct = ((a.balanceBase || 0) / total) * 100;
         return (
           <div key={a.id} style={{
             background: palette[i % palette.length], color: '#fff',
@@ -771,7 +789,7 @@ function Treemap({ accounts, baseCurrency, blurred }) {
             minHeight: 28 + Math.min(40, pct * 0.6),
           }}>
             <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.85 }}>{a.name} · {pct.toFixed(0)}%</div>
-            <div className="tabular" style={{ fontSize: 14, fontWeight: 600 }}>{window.FC.formatMoney(a.balance || 0, a.currency || baseCurrency)}</div>
+            <div className="tabular" style={{ fontSize: 14, fontWeight: 600 }}>{window.FC.formatMoney(a.balanceBase || 0, baseCurrency)}</div>
           </div>
         );
       })}

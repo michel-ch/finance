@@ -82,6 +82,7 @@ async function waitForRoot(page, timeout = 30_000) {
 async function signupAndOnboard(page) {
   await clearStorage(page);
   await page.goto('/signup.html');
+  await page.waitForFunction(() => !!window.FCAuth?.signup);
   await page.fill('#name', 'Test User');
   await page.fill('#email', 'test@test.com');
   await page.fill('#password', 'testpass');
@@ -99,6 +100,10 @@ async function signupAndOnboard(page) {
 
 test.afterAll(async () => {
   fs.writeFileSync(REPORT, JSON.stringify(report, null, 2));
+  const pageErrors = report.pages.flatMap((p) => p.errors.map((e) => ({ page: p.label, ...e })));
+  expect(pageErrors).toEqual([]);
+  expect(report.navIssues).toEqual([]);
+  expect(report.visualIssues).toEqual([]);
 });
 
 // ----- 1. Splash redirect -----
@@ -116,6 +121,7 @@ test('signup creates account and routes to onboarding', async ({ page }) => {
   const cap = attachConsoleCapture(page, 'signup');
   await clearStorage(page);
   await page.goto('/signup.html');
+  await page.waitForFunction(() => !!window.FCAuth?.signup);
   await page.fill('#name', 'Test User');
   await page.fill('#email', 'test@test.com');
   await page.fill('#password', 'testpass');
@@ -130,6 +136,7 @@ test('onboarding completes 3 steps and lands on home', async ({ page }) => {
   const cap = attachConsoleCapture(page, 'onboarding');
   await clearStorage(page);
   await page.goto('/signup.html');
+  await page.waitForFunction(() => !!window.FCAuth?.signup);
   await page.fill('#name', 'Test User');
   await page.fill('#email', 'test@test.com');
   await page.fill('#password', 'testpass');
@@ -175,6 +182,8 @@ const SIDEBAR = [
 
 test('sidebar navigates through every page', async ({ page }) => {
   await signupAndOnboard(page);
+  const navIssueStart = report.navIssues.length;
+  const visualIssueStart = report.visualIssues.length;
 
   for (const item of SIDEBAR) {
     const pageCap = attachConsoleCapture(page, item.id);
@@ -205,6 +214,8 @@ test('sidebar navigates through every page', async ({ page }) => {
     await page.screenshot({ path: path.join(SHOTS, `${item.id}.png`), fullPage: true }).catch(() => {});
     pageCap.snapshot(page.url());
   }
+  expect(report.navIssues.slice(navIssueStart)).toEqual([]);
+  expect(report.visualIssues.slice(visualIssueStart)).toEqual([]);
 });
 
 // ----- 6. Privacy blur toggle -----
@@ -223,6 +234,7 @@ test('privacy blur toggles values', async ({ page }) => {
   if (masked === 0) {
     report.visualIssues.push({ page: 'home', issue: 'privacy toggle: no •••• mask appeared after click' });
   }
+  expect(masked).toBeGreaterThan(0);
   // Toggle back.
   await eyeBtn.click();
   cap.snapshot(page.url());
@@ -261,11 +273,7 @@ test('logout from settings redirects to login', async ({ page }) => {
       issue: 'settings.html does not render SettingsScreen — page.js screenMap is missing "settings" key, falls back to HomeScreen. No "Sign out" button rendered.',
     });
     cap.snapshot(page.url());
-    // Try a fallback: programmatically logout to confirm the auth flow works at the JS level.
-    await page.evaluate(() => { window.FCAuth && window.FCAuth.logout(); });
-    await page.goto('/login.html');
-    expect(page.url()).toMatch(/login\.html$/);
-    return;
+    expect(signOutCount).toBeGreaterThan(0);
   }
 
   page.once('dialog', (dialog) => dialog.accept());

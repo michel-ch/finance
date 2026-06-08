@@ -44,8 +44,6 @@ Finance/
 ├── .gitignore             # Excludes node_modules, test artifacts, Playwright caches
 ├── start.bat              # Single-command launcher
 ├── down.bat               # Stops the dev server on 8765 / 8766
-├── master-spec.md         # Product source of truth
-├── expense-app-plan.md    # Earlier rough plan; superseded by master-spec
 ├── export_UI/             # Original design mockups (read-only reference)
 ├── screenshots/           # Visual gallery — every page, desktop and mobile
 ├── docs/                  # Developer reference — start at docs/README.md

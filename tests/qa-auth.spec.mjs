@@ -3,6 +3,7 @@
 // Does NOT modify webapp source. Writes a cumulative JSON report at qa-auth-report.json.
 
 import { test, expect } from '@playwright/test';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,12 +48,16 @@ function authHash(s) {
   return String(h);
 }
 
+function authSha256(s) {
+  return crypto.createHash('sha256').update(String(s)).digest('hex');
+}
+
 function makeProfile(overrides = {}) {
   return {
     id: 'p_test_' + (overrides.idSuffix || '1'),
     name: 'QA User',
     email: 'qa@finch.test',
-    passwordHash: authHash('secret123'),
+    passwordHash: authSha256('secret123'),
     initials: 'QU',
     baseCurrency: 'EUR',
     activeCurrencies: ['EUR', 'USD', 'GBP'],
@@ -237,6 +242,25 @@ track('Splash logged in not onboarded routes to onboarding', async ({ page, name
   expect(page.url()).toMatch(/desktop\/onboarding\.html$/);
 });
 
+track('Desktop protected pages redirect logged-in not-onboarded sessions to onboarding', async ({ page, name }) => {
+  attachErrorCapture(page);
+  await seedProfile(page, makeProfile({ onboarded: false }), { session: true });
+  await page.goto('/desktop/home.html');
+  try {
+    await page.waitForURL(/desktop\/onboarding\.html$/, { timeout: 10_000 });
+  } catch (e) {
+    addIssue({
+      testName: name, page: 'desktop/home.html',
+      expected: 'redirect to desktop/onboarding.html when logged in but not onboarded',
+      actual: 'landed at ' + page.url(),
+      filePath: 'webapp/auth.js:188',
+      severity: 'high',
+    });
+    throw e;
+  }
+  expect(page.url()).toMatch(/desktop\/onboarding\.html$/);
+});
+
 // ─────────────────────────────────────────────────────────────────────────
 // 2. Signup form (signup.html)
 // ─────────────────────────────────────────────────────────────────────────
@@ -367,6 +391,25 @@ track('Login correct password not onboarded routes to onboarding', async ({ page
       expected: 'route to desktop/onboarding.html when logged in but not onboarded',
       actual: 'landed at ' + page.url(),
       filePath: 'webapp/login.html:64',
+      severity: 'high',
+    });
+    throw e;
+  }
+  expect(page.url()).toMatch(/desktop\/onboarding\.html$/);
+});
+
+track('Login page redirects existing logged-in not-onboarded sessions to onboarding', async ({ page, name }) => {
+  attachErrorCapture(page);
+  await seedProfile(page, makeProfile({ onboarded: false }), { session: true });
+  await page.goto('/login.html');
+  try {
+    await page.waitForURL(/desktop\/onboarding\.html$/, { timeout: 10_000 });
+  } catch (e) {
+    addIssue({
+      testName: name, page: 'login.html',
+      expected: 'route to desktop/onboarding.html for an unlocked logged-in profile that is not onboarded',
+      actual: 'landed at ' + page.url(),
+      filePath: 'webapp/login.html:56',
       severity: 'high',
     });
     throw e;
@@ -506,6 +549,25 @@ track('PIN correct routes to home and clears pinLocked', async ({ page, name }) 
     });
   }
   expect(lock).not.toBe('true');
+});
+
+track('PIN page redirects unlocked not-onboarded sessions to onboarding', async ({ page, name }) => {
+  attachErrorCapture(page);
+  await seedProfile(page, makeProfile({ onboarded: false }), { session: true, pinLocked: false });
+  await page.goto('/pin.html');
+  try {
+    await page.waitForURL(/desktop\/onboarding\.html$/, { timeout: 10_000 });
+  } catch (e) {
+    addIssue({
+      testName: name, page: 'pin.html',
+      expected: 'route to desktop/onboarding.html when logged in, unlocked, and not onboarded',
+      actual: 'landed at ' + page.url(),
+      filePath: 'webapp/pin.html:51',
+      severity: 'high',
+    });
+    throw e;
+  }
+  expect(page.url()).toMatch(/desktop\/onboarding\.html$/);
 });
 
 track('PIN sign out link clears session and routes to login', async ({ page, name }) => {
@@ -697,6 +759,63 @@ track('Onboarding step 3 finish creates account and routes to home', async ({ pa
   expect(result.onboarded).toBe(true);
   expect(result.accountCount).toBeGreaterThanOrEqual(1);
   expect(result.firstAccount && result.firstAccount.name).toBe('My Checking');
+});
+
+track('Onboarding finish tolerates a cleared opening date', async ({ page, name }) => {
+  const errs = attachErrorCapture(page);
+  await gotoOnboarding(page);
+  await page.locator('button').filter({ has: page.locator('span', { hasText: /^EUR$/ }) }).filter({ hasText: 'Euro' }).first().click();
+  await page.getByRole('button', { name: /Continue/ }).click();
+  await expect(page.getByText(/Step 2 of 3/i)).toBeVisible();
+  await page.getByRole('button', { name: /Continue/ }).click();
+  await expect(page.getByText(/Step 3 of 3/i)).toBeVisible();
+  await page.locator('input[placeholder*="Main checking"]').fill('No Date Account');
+  await page.locator('input[type="date"]').fill('');
+  await page.getByRole('button', { name: /Finish/i }).click();
+  try {
+    await page.waitForURL(/desktop\/home\.html$/, { timeout: 10_000 });
+  } catch (e) {
+    addIssue({
+      testName: name, page: 'desktop/onboarding.html',
+      expected: 'Finish should not throw when opening date is empty',
+      actual: errs.join(' | ') || 'landed at ' + page.url(),
+      filePath: 'webapp/desktop/onboarding-flow.jsx:126',
+      severity: 'high',
+    });
+    throw e;
+  }
+  const firstAccount = await page.evaluate(() => {
+    const accts = window.FCStore ? window.FCStore.list('accounts') : [];
+    return accts[0] || null;
+  });
+  expect(firstAccount && Number.isNaN(Date.parse(firstAccount.openingDate))).toBe(false);
+});
+
+track('Onboarding first account currency defaults to the selected base currency', async ({ page, name }) => {
+  attachErrorCapture(page);
+  await gotoOnboarding(page);
+  await page.locator('button').filter({ has: page.locator('span', { hasText: /^CHF$/ }) }).filter({ hasText: 'Swiss Franc' }).first().click();
+  await page.getByRole('button', { name: /Continue/ }).click();
+  await expect(page.getByText(/Step 2 of 3/i)).toBeVisible();
+  await page.getByRole('button', { name: /Continue/ }).click();
+  await expect(page.getByText(/Step 3 of 3/i)).toBeVisible();
+  await page.locator('input[placeholder*="Main checking"]').fill('Base Currency Account');
+  await page.getByRole('button', { name: /Finish/i }).click();
+  await page.waitForURL(/desktop\/home\.html$/, { timeout: 10_000 });
+  const firstAccount = await page.evaluate(() => {
+    const accts = window.FCStore ? window.FCStore.list('accounts') : [];
+    return accts[0] || null;
+  });
+  if (!firstAccount || firstAccount.currency !== 'CHF') {
+    addIssue({
+      testName: name, page: 'desktop/onboarding.html',
+      expected: 'first account currency defaults to selected base "CHF"',
+      actual: firstAccount ? JSON.stringify(firstAccount.currency) : 'no account',
+      filePath: 'webapp/desktop/onboarding-flow.jsx:94',
+      severity: 'high',
+    });
+  }
+  expect(firstAccount && firstAccount.currency).toBe('CHF');
 });
 
 track('Onboarding progress bar has 3 segments highlighting current step', async ({ page, name }) => {

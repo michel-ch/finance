@@ -94,12 +94,14 @@
         style: { margin: 0, flex: 1, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' },
       }, title),
       R.createElement('button', {
+        type: 'button',
         className: 'fc-btn fc-btn-ghost',
         onClick: onTogglePrivacy,
         'aria-label': blurred ? 'Show amounts' : 'Hide amounts',
         style: { width: 36, height: 36, padding: 0, borderRadius: 18 },
       }, R.createElement(Icon, { name: blurred ? 'eye-off' : 'eye', size: 18 })),
       R.createElement('button', {
+        type: 'button',
         className: 'fc-btn fc-btn-ghost',
         onClick: onToggleTheme,
         'aria-label': 'Toggle theme',
@@ -119,6 +121,7 @@
       { id: 'more',         label: 'More',     icon: 'grid' },
     ];
     return R.createElement('nav', {
+      'aria-label': 'Mobile navigation',
       style: {
         position: 'fixed', bottom: 0, left: 0, right: 0,
         background: 'color-mix(in srgb, var(--surface) 92%, transparent)',
@@ -133,6 +136,7 @@
       var isActive = active === t.id;
       return R.createElement('button', {
         key: t.id,
+        type: 'button',
         onClick: function () { onNav(t.id); },
         'aria-current': isActive ? 'page' : undefined,
         'aria-label': t.label,
@@ -155,6 +159,7 @@
     var R = React;
     var Icon = window.FC.Icon;
     return R.createElement('button', {
+      type: 'button',
       onClick: onClick,
       'aria-label': 'Add transaction',
       style: {

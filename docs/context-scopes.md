@@ -1,0 +1,29 @@
+# Context scopes
+
+Use this table to choose the minimum context for common Finch tasks. Read the
+listed docs first, then inspect only the source and tests needed for that row.
+
+| Task | Read first | Source files | Tests |
+|---|---|---|---|
+| Auth, signup, login, PIN, onboarding | `docs/auth.md`, `docs/architecture.md` | `webapp/auth.js`, `webapp/login.html`, `webapp/signup.html`, `webapp/pin.html`, `webapp/desktop/onboarding-flow.jsx`, `webapp/desktop/onboarding.html` | `tests/qa-auth.spec.mjs`, `tests/auth-nav.spec.mjs` |
+| Store, data model, seed, restore, recompute | `docs/data-model.md`, `docs/demo-vs-production.md` | `webapp/store.js`, `webapp/data.js` | `tests/seed-verify.spec.mjs`, `tests/demo-seed.spec.mjs`, `tests/empty-prod.spec.mjs` |
+| Transactions and manual add/edit | `docs/data-model.md`, `docs/components.md` | `webapp/desktop/add-transaction.jsx`, `webapp/components/transactions-screen.jsx`, `webapp/desktop/bulk-delete-tx.jsx` | `tests/crud-flows.spec.mjs`, `tests/qa-pages-1.spec.mjs` |
+| CSV import flow | `docs/data-model.md`, `docs/components.md` | `webapp/desktop/import-flow.jsx`, `webapp/desktop/import.html`, `webapp/components/transactions-screen.jsx` | `tests/qa-pages-3.spec.mjs` |
+| Forecast, goals, budgets, recurring, simulator | `docs/data-model.md`, `docs/components.md` | `webapp/components/forecast-screen.jsx`, `webapp/components/goals-screen.jsx`, `webapp/components/secondary-screens.jsx`, `webapp/components/extra-screens.jsx`, `webapp/desktop/crud-modals.jsx` | `tests/qa-pages-2.spec.mjs` |
+| Accounts, cards, investments, net worth | `docs/data-model.md`, `docs/components.md` | `webapp/components/secondary-screens.jsx`, `webapp/components/extra-screens.jsx`, `webapp/desktop/holding-form.jsx`, `webapp/desktop/crud-modals.jsx` | `tests/qa-pages-1.spec.mjs`, `tests/qa-pages-3.spec.mjs` |
+| Mobile shell and mobile screens | `docs/components.md`, `docs/architecture.md` | `webapp/mobile/page.js`, `webapp/mobile/*.html`, `webapp/components/mobile-screens.jsx` | `tests/visual.spec.mjs`, `tests/width-check.spec.mjs` |
+| Shared atoms, tokens, accessibility | `docs/components.md` | `webapp/components/atoms.jsx`, `webapp/tokens.css`, relevant screen file only | `tests/visual.spec.mjs`, `tests/width-check.spec.mjs`, focused page spec |
+| Desktop page routing and shell | `docs/architecture.md`, `docs/adding-a-page.md` | `webapp/desktop/page.js`, `webapp/components/desktop-shell.jsx`, target `webapp/desktop/*.html` | `tests/auth-nav.spec.mjs`, `tests/smoke-verify.spec.mjs` |
+| Settings | `docs/auth.md`, `docs/components.md` | `webapp/desktop/settings-screen.jsx`, `webapp/desktop/settings.html`, `webapp/auth.js` | `tests/qa-settings.spec.mjs`, `tests/auth-nav.spec.mjs` |
+| Test suite maintenance | `docs/testing.md`, `docs/verification-matrix.md` | Relevant `tests/*.spec.mjs` and matching `tests/*.config.mjs` only | The config being changed |
+| Docs, launcher, static server | `docs/README.md`, `docs/architecture.md`, `docs/testing.md` | `README.md`, `docs/*.md`, `start.bat`, `down.bat`, `webapp/serve.py` | Doc/link checks; no Playwright unless behavior changed |
+
+## Scope habits
+
+- For a one-file bug, read one doc plus that file and its focused test.
+- For cross-page behavior, read `docs/architecture.md` before touching HTML.
+- For money calculations, read `docs/data-model.md` before changing components.
+- For mobile parity, compare against the desktop source only after reading the
+  mobile row above.
+- For generated or visual artifacts, inspect `export_UI/` or screenshots only
+  when the user asks about visual reference output.

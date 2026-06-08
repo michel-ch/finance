@@ -52,6 +52,7 @@
 <script>
   if (FCAuth.isLoggedIn()) {
     if (FCAuth.isPinLocked()) location.replace('pin.html');
+    else if (FCAuth.currentProfile() && !FCAuth.currentProfile().onboarded) location.replace('desktop/onboarding.html');
     else location.replace('desktop/home.html');
   }
   document.getElementById('form').addEventListener('submit', function (e) {

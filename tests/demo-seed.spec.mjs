@@ -19,6 +19,7 @@ test('demo seeds every screen-relevant table', async ({ page }) => {
     goals: JSON.parse(localStorage.getItem('fc.data.p_d.goals') || '[]').length,
     budgets: JSON.parse(localStorage.getItem('fc.data.p_d.budgets') || '[]').length,
     recurring: JSON.parse(localStorage.getItem('fc.data.p_d.recurring') || '[]').length,
+    dcaPlans: JSON.parse(localStorage.getItem('fc.data.p_d.dcaPlans') || '[]').length,
     holdings: JSON.parse(localStorage.getItem('fc.data.p_d.holdings') || '[]').length,
     categories: JSON.parse(localStorage.getItem('fc.data.p_d.categories') || '[]').length,
   }));
@@ -27,8 +28,9 @@ test('demo seeds every screen-relevant table', async ({ page }) => {
   expect(counts.transactions).toBeGreaterThan(0);
   expect(counts.goals).toBeGreaterThan(0);
   expect(counts.budgets).toBeGreaterThan(0);
-  expect(counts.recurring, 'recurring should include bills + extras').toBeGreaterThanOrEqual(10);
+  expect(counts.recurring, 'recurring should include fixture bills').toBe(5);
   expect(counts.holdings).toBeGreaterThan(0);
+  expect(counts.dcaPlans, 'fixture has no DCA plan rows yet').toBe(0);
   expect(counts.categories).toBe(12);
 });
 

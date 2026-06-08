@@ -6,21 +6,24 @@ const { MoneyDisplay, StatusPill, Icon, formatMoney } = window.FC;
 
 window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont }) {
   const [horizon, setHorizon] = React.useState(60);
+  const baseCurrency = (data.profile && data.profile.baseCurrency) || 'EUR';
   const [activeAccounts, setActiveAccounts] = React.useState(
     Object.fromEntries((data.accounts || []).map(a => [a.id, true]))
   );
-  const [sim, setSim] = React.useState({ enabled: false, amount: 450, day: 14, currency: 'EUR' });
+  const [sim, setSim] = React.useState({ enabled: false, amount: 450, day: 14, currency: baseCurrency });
 
   const horizons = [30, 60, 90, 180, 365];
 
   // Rebuild projection whenever toggles or horizon change so per-account toggles
   // actually re-aggregate from the engine instead of fake-scaling the whole line.
   const selectedIds = Object.keys(activeAccounts).filter(id => activeAccounts[id]);
-  const baseCurrency = (data.profile && data.profile.baseCurrency) || 'EUR';
   const live = React.useMemo(
-    () => (window.FCStore && typeof window.FCStore.buildForecast === 'function'
-            ? window.FCStore.buildForecast({ days: horizon, accountIds: selectedIds, baseCurrency })
-            : (data.forecast || { history: [], projection: [], events: [] })),
+    () => {
+      if (!selectedIds.length) return zeroForecast(horizon, data.today);
+      return (window.FCStore && typeof window.FCStore.buildForecast === 'function'
+        ? window.FCStore.buildForecast({ days: horizon, accountIds: selectedIds, baseCurrency })
+        : (data.forecast || { history: [], projection: [], events: [] }));
+    },
     [horizon, selectedIds.join(','), baseCurrency]
   );
   const fHistory = live.history || [];
@@ -96,13 +99,14 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
 
       {/* Stat row */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
-        <StatTile label="Today's liquid" value={projection[0]?.v} blurred={blurred} display={displayFont} />
-        <StatTile label="Projected end" value={projection[projection.length - 1]?.v} blurred={blurred} sub={`in ${horizon}d`} />
+        <StatTile label="Today's liquid" value={projection[0]?.v} currency={baseCurrency} blurred={blurred} display={displayFont} />
+        <StatTile label="Projected end" value={projection[projection.length - 1]?.v} currency={baseCurrency} blurred={blurred} sub={`in ${horizon}d`} />
         <StatTile label="Lowest point" value={lowest.v} blurred={blurred}
+          currency={baseCurrency}
           status={lowest.v < 0 ? 'off-track' : lowest.v < 1500 ? 'slipping' : 'on-track'}
           sub={lowestDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
         />
-        <StatTile label="Net flow" value={projection[projection.length - 1]?.v - projection[0]?.v} blurred={blurred} signed colorize sub="across horizon" />
+        <StatTile label="Net flow" value={projection[projection.length - 1]?.v - projection[0]?.v} currency={baseCurrency} blurred={blurred} signed colorize sub="across horizon" />
       </div>
 
       {/* Chart + side panel */}
@@ -120,7 +124,7 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
             horizon={horizon}
           />
           {/* Simulator */}
-          <SimulatorBar sim={sim} setSim={setSim} lowest={lowest} lowestSim={lowestSim} blurred={blurred} horizon={horizon} />
+          <SimulatorBar sim={sim} setSim={setSim} lowest={lowest} lowestSim={lowestSim} blurred={blurred} horizon={horizon} currency={baseCurrency} />
         </div>
 
         {/* Right rail: per-account toggles + event list */}
@@ -199,7 +203,24 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
   );
 };
 
-function StatTile({ label, value = 0, sub, blurred, signed, colorize, status, display }) {
+function zeroForecast(days, today) {
+  function ymd(d) {
+    return d.getFullYear() + '-' +
+      String(d.getMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getDate()).padStart(2, '0');
+  }
+  const start = today ? new Date(today) : new Date();
+  start.setHours(0, 0, 0, 0);
+  const projection = [];
+  for (let i = 0; i <= days; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    projection.push({ d: i, date: ymd(d), v: 0 });
+  }
+  return { history: [], projection, events: [] };
+}
+
+function StatTile({ label, value = 0, currency = 'EUR', sub, blurred, signed, colorize, status, display }) {
   return (
     <div className="fc-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -208,7 +229,7 @@ function StatTile({ label, value = 0, sub, blurred, signed, colorize, status, di
         </div>
         {status && <StatusPill status={status} />}
       </div>
-      <MoneyDisplay amount={value} currency="EUR" size="h1" colorize={colorize} signed={signed} blurred={blurred} display={display} />
+      <MoneyDisplay amount={value} currency={currency} size="h1" colorize={colorize} signed={signed} blurred={blurred} display={display} />
       {sub && <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{sub}</div>}
     </div>
   );
@@ -413,7 +434,7 @@ function ForecastChart({ history, projection, events, simProjection, sim, blurre
 // ──────────────────────────────────────────────────────────
 // Simulator bar
 
-function SimulatorBar({ sim, setSim, lowest, lowestSim, blurred, horizon }) {
+function SimulatorBar({ sim, setSim, lowest, lowestSim, blurred, horizon, currency }) {
   return (
     <div style={{
       borderTop: '1px solid var(--border)',
@@ -437,7 +458,7 @@ function SimulatorBar({ sim, setSim, lowest, lowestSim, blurred, horizon }) {
       {sim.enabled && (
         <>
           <SimField label="Amount">
-            <span className="tabular" style={{ fontSize: 14, fontWeight: 600 }}>€</span>
+            <span className="tabular" style={{ fontSize: 14, fontWeight: 600 }}>{currency}</span>
             <input
               type="number" value={sim.amount}
               onChange={e => setSim(s => ({ ...s, amount: +e.target.value }))}
@@ -462,9 +483,9 @@ function SimulatorBar({ sim, setSim, lowest, lowestSim, blurred, horizon }) {
               Impact on lowest point
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-              <MoneyDisplay amount={lowest.v} currency="EUR" size="small" blurred={blurred} />
+              <MoneyDisplay amount={lowest.v} currency={currency} size="small" blurred={blurred} />
               <Icon name="arrow" size={14} color="var(--text-tertiary)" />
-              <MoneyDisplay amount={lowestSim?.v ?? lowest.v} currency="EUR" size="small" colorize={(lowestSim?.v ?? lowest.v) < 0} blurred={blurred} />
+              <MoneyDisplay amount={lowestSim?.v ?? lowest.v} currency={currency} size="small" colorize={(lowestSim?.v ?? lowest.v) < 0} blurred={blurred} />
               <StatusPill
                 status={(lowestSim?.v ?? lowest.v) < 0 ? 'off-track' : (lowestSim?.v ?? lowest.v) < 1500 ? 'slipping' : 'on-track'}
               />

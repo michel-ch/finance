@@ -53,7 +53,7 @@
 
   function txMatchesAccount(t, a) {
     if (t.accountId && t.accountId === a.id) return true;
-    if (!t.accountId && t.account && a.name && t.account === a.name) return true;
+    if (!t.accountId && t.account && (t.account === a.id || (a.name && t.account === a.name))) return true;
     return false;
   }
 
@@ -96,11 +96,13 @@
     },
 
     create: function (table, row) {
+      var pid = this.profileId();
+      if (!pid) return null;
       var rows = this.list(table);
       if (!row.id) row.id = uid(table.slice(0, 1) + '_');
       row.createdAt = row.createdAt || new Date().toISOString();
       rows.unshift(row);
-      save(key(this.profileId(), table), rows);
+      save(key(pid, table), rows);
       if (affectsCache(table)) this.recompute(table, row.id);
       return row;
     },
@@ -116,8 +118,10 @@
     },
 
     remove: function (table, id) {
+      var pid = this.profileId();
+      if (!pid) return;
       var rows = this.list(table).filter(function (r) { return r.id !== id; });
-      save(key(this.profileId(), table), rows);
+      save(key(pid, table), rows);
       if (affectsCache(table)) this.recompute(table, id);
     },
 
@@ -265,8 +269,8 @@
       if (!blob || !blob.tables) throw new Error('Invalid backup file.');
       var pid = this.profileId();
       if (!pid) throw new Error('No active profile.');
-      Object.keys(blob.tables).forEach(function (t) {
-        save(key(pid, t), blob.tables[t]);
+      TABLES.forEach(function (t) {
+        save(key(pid, t), blob.tables[t] || []);
       });
       this.recompute();
     },
@@ -297,13 +301,14 @@
 
       var nowIso = new Date().toISOString();
       var cats = defaultCategories();
-      this.set('categories', cats);
+      save(key(pid, 'categories'), cats);
 
-      this.set('accounts', (data.accounts || []).map(function (a) {
+      save(key(pid, 'accounts'), (data.accounts || []).map(function (a) {
         return Object.assign({}, a, { archived: false, openingBalance: a.balance, openingDate: nowIso });
       }));
+      save(key(pid, 'cards'), data.cards || []);
 
-      this.set('transactions', (data.transactions || []).map(function (t) {
+      save(key(pid, 'transactions'), (data.transactions || []).map(function (t) {
         var catId = (cats.find(function (c) { return c.name.toLowerCase() === (t.category || '').toLowerCase(); }) || {}).id;
         return Object.assign({}, t, {
           amountOriginal: t.amount,
@@ -314,22 +319,22 @@
         });
       }));
 
-      this.set('goals', data.goals || []);
-      this.set('budgets', (data.budgets || []).map(function (b) {
+      save(key(pid, 'goals'), data.goals || []);
+      save(key(pid, 'budgets'), (data.budgets || []).map(function (b) {
         var catId = (cats.find(function (c) { return c.name.toLowerCase() === (b.cat || '').toLowerCase(); }) || {}).id;
         return Object.assign({}, b, { categoryId: catId, month: new Date().toISOString().slice(0, 7), currency: 'EUR', rollover: false });
       }));
-      this.set('recurring', (data.bills || []).map(function (b) {
+      save(key(pid, 'recurring'), (data.bills || []).map(function (b) {
         return {
           id: b.id, name: b.name, amount: b.amount, currency: b.currency,
           freq: 'monthly', nextDate: b.date, account: b.account, icon: b.icon, canSkip: true,
         };
       }));
 
-      if (data.holdings) this.set('holdings', data.holdings.map(function (h, i) {
+      if (data.holdings) save(key(pid, 'holdings'), data.holdings.map(function (h, i) {
         return Object.assign({}, h, { id: h.id || ('h_seed_' + i) });
       }));
-      if (data.dcaPlans) this.set('dcaPlans', data.dcaPlans);
+      if (data.dcaPlans) save(key(pid, 'dcaPlans'), data.dcaPlans);
 
       // Backfill openingBalance + derive every cached money field from the seeded
       // transactions. Uses the legacy-detection path (no _recomputed flag yet)

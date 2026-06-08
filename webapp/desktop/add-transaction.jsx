@@ -110,7 +110,7 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
       setDescription(tx.description || '');
       setMerchant(tx.merchant || '');
       setIsTransfer(!!tx.transfer || !!tx.transferPairId);
-      setTransferToAccountId('');
+      setTransferToAccountId(resolveTransferToAccountId(accts, txs, tx));
       setIsRecurring(!!tx.recurringId);
       setRecurringFreq('monthly');
     } else {
@@ -156,8 +156,9 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
   function handleSubmit(e) {
     if (e && e.preventDefault) e.preventDefault();
 
-    const numeric = parseFloat(String(amount).replace(',', '.'));
+    const numeric = parseManualAmount(amount);
     if (!isFinite(numeric) || numeric <= 0) { setError('Amount must be a positive number.'); return; }
+    if (!isValidIsoDate(date)) { setError('Pick a date.'); return; }
     if (!accountId) { setError('Pick an account.'); return; }
     if (isTransfer && !transferToAccountId) { setError('Pick the destination account for the transfer.'); return; }
     if (isTransfer && transferToAccountId === accountId) { setError('Transfer source and destination must differ.'); return; }
@@ -242,7 +243,19 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
         FC.create('transactions', inn);
       }
     } else {
-      if (editId) FC.update('transactions', editId, baseSnapshot);
+      if (editId) {
+        const previous = FC.get('transactions', editId);
+        const pairId = previous && previous.transferPairId;
+        if (pairId) {
+          FC.list('transactions').forEach(function (t) {
+            if (t.transferPairId === pairId && t.id !== editId) FC.remove('transactions', t.id);
+          });
+        }
+        FC.update('transactions', editId, Object.assign({}, baseSnapshot, {
+          transfer: false,
+          transferPairId: null,
+        }));
+      }
       else FC.create('transactions', baseSnapshot);
     }
 
@@ -805,4 +818,27 @@ function resolveCardId(cards, tx) {
     if (byName) return byName.id;
   }
   return '';
+}
+
+function resolveTransferToAccountId(accts, txs, tx) {
+  if (!tx || !tx.transferPairId) return '';
+  const mate = (txs || []).find(function (t) {
+    return t.transferPairId === tx.transferPairId && t.id !== tx.id;
+  });
+  return resolveAccountId(accts, mate);
+}
+
+function parseManualAmount(raw) {
+  const s = String(raw == null ? '' : raw).trim().replace(',', '.');
+  if (!/^\d+(?:\.\d+)?$/.test(s)) return NaN;
+  return Number(s);
+}
+
+function isValidIsoDate(raw) {
+  const s = String(raw || '').trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return false;
+  const y = Number(m[1]), mo = Number(m[2]), day = Number(m[3]);
+  const d = new Date(y, mo - 1, day);
+  return d.getFullYear() === y && d.getMonth() === mo - 1 && d.getDate() === day;
 }

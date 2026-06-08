@@ -201,7 +201,10 @@ window.FC.CardsScreen = function CardsScreen({ blurred, data }) {
   const baseCurrency = (data.profile && data.profile.baseCurrency) || 'EUR';
   const credit = cards.filter(c => c.kind === 'credit');
   const debit  = cards.filter(c => c.kind === 'debit');
-  const totalLiab = credit.reduce((s, c) => s + (c.cycleSpend || 0), 0);
+  const totalLiab = credit.reduce((s, c) => {
+    const fx = window.FCStore ? window.FCStore.getFxRate(c.currency || baseCurrency, baseCurrency) : 1;
+    return s + (c.cycleSpend || 0) * fx;
+  }, 0);
 
   if (!cards.length) {
     return (
@@ -275,7 +278,7 @@ window.FC.CardsScreen = function CardsScreen({ blurred, data }) {
                     {c.statementDate ? ' · cycle ends ' + new Date(c.statementDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}
                   </div>
                 </div>
-                <MoneyDisplay amount={-(c.cycleSpend || 0)} currency={baseCurrency} size="body" colorize blurred={blurred} />
+                <MoneyDisplay amount={-(c.cycleSpend || 0) * (window.FCStore ? window.FCStore.getFxRate(c.currency || baseCurrency, baseCurrency) : 1)} currency={baseCurrency} size="body" colorize blurred={blurred} />
               </div>
             ))}
           </div>
@@ -285,14 +288,14 @@ window.FC.CardsScreen = function CardsScreen({ blurred, data }) {
       {credit.length > 0 && <h2 style={{ margin: '4px 0 -8px', fontSize: 16, fontWeight: 600 }}>Credit cards</h2>}
       {credit.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16 }}>
-          {credit.map(c => <CreditCardTile key={c.id} card={c} blurred={blurred} />)}
+          {credit.map(c => <CreditCardTile key={c.id} card={c} blurred={blurred} baseCurrency={baseCurrency} />)}
         </div>
       )}
 
       {debit.length > 0 && <h2 style={{ margin: '4px 0 -8px', fontSize: 16, fontWeight: 600 }}>Debit cards</h2>}
       {debit.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16 }}>
-          {debit.map(c => <DebitCardTile key={c.id} card={c} blurred={blurred} />)}
+          {debit.map(c => <DebitCardTile key={c.id} card={c} blurred={blurred} baseCurrency={baseCurrency} />)}
         </div>
       )}
     </div>
@@ -313,7 +316,8 @@ function CardChip({ kind, small }) {
   );
 }
 
-function CreditCardTile({ card, blurred }) {
+function CreditCardTile({ card, blurred, baseCurrency }) {
+  const currency = card.currency || baseCurrency || 'EUR';
   return (
     <div onClick={() => window.dispatchEvent(new CustomEvent('fc:edit-card', { detail: { id: card.id } }))}
       style={{
@@ -344,9 +348,9 @@ function CreditCardTile({ card, blurred }) {
         <div>
           <div style={{ fontSize: 9, opacity: 0.55, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>Cycle spend</div>
           <div className="tabular" style={{ fontSize: 18, fontWeight: 600, filter: blurred ? 'blur(6px)' : undefined }}>
-            {formatMoney(card.cycleSpend || 0, 'EUR')}
+            {formatMoney(card.cycleSpend || 0, currency)}
           </div>
-          <div style={{ fontSize: 10, opacity: 0.6 }}>of {formatMoney(card.limit || card.creditLimit || 0, 'EUR')} limit</div>
+          <div style={{ fontSize: 10, opacity: 0.6 }}>of {formatMoney(card.limit || card.creditLimit || 0, currency)} limit</div>
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: 9, opacity: 0.55, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>Settles</div>
@@ -371,7 +375,8 @@ function CreditCardTile({ card, blurred }) {
   );
 }
 
-function DebitCardTile({ card, blurred }) {
+function DebitCardTile({ card, blurred, baseCurrency }) {
+  const currency = card.currency || baseCurrency || 'EUR';
   return (
     <div className="fc-card" style={{ padding: 18, display: 'flex', alignItems: 'center', gap: 16, cursor: 'pointer' }}
       onClick={() => window.dispatchEvent(new CustomEvent('fc:edit-card', { detail: { id: card.id } }))}>
@@ -382,7 +387,7 @@ function DebitCardTile({ card, blurred }) {
       </div>
       <div style={{ textAlign: 'right' }}>
         <div style={{ fontSize: 10, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase' }}>This month</div>
-        <MoneyDisplay amount={-(card.cycleSpend || 0)} currency="EUR" size="body" colorize blurred={blurred} />
+        <MoneyDisplay amount={-(card.cycleSpend || 0)} currency={currency} size="body" colorize blurred={blurred} />
       </div>
     </div>
   );
