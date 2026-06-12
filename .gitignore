@@ -35,6 +35,9 @@ __pycache__/
 .codex/
 .agents/
 
+# CI workflows kept local until the GitHub token has the `workflow` scope
+.github/
+
 # OS / editor noise
 .DS_Store
 Thumbs.db
