@@ -15,7 +15,7 @@ listed docs first, then inspect only the source and tests needed for that row.
 | Shared atoms, tokens, accessibility | `docs/components.md` | `webapp/components/atoms.jsx`, `webapp/tokens.css`, relevant screen file only | `tests/visual.spec.mjs`, `tests/width-check.spec.mjs`, focused page spec |
 | Desktop page routing and shell | `docs/architecture.md`, `docs/adding-a-page.md` | `webapp/desktop/page.js`, `webapp/components/desktop-shell.jsx`, target `webapp/desktop/*.html` | `tests/auth-nav.spec.mjs`, `tests/smoke-verify.spec.mjs` |
 | Settings | `docs/auth.md`, `docs/components.md` | `webapp/desktop/settings-screen.jsx`, `webapp/desktop/settings.html`, `webapp/auth.js` | `tests/qa-settings.spec.mjs`, `tests/auth-nav.spec.mjs` |
-| Test suite maintenance | `docs/testing.md`, `docs/verification-matrix.md` | Relevant `tests/*.spec.mjs` and matching `tests/*.config.mjs` only | The config being changed |
+| Test suite maintenance | `docs/testing.md`, `docs/verification-matrix.md` | Relevant `tests/*.spec.mjs`, `tests/unit/*`, and `tests/playwright.config.mjs` | The project/spec being changed |
 | Docs, launcher, static server | `docs/README.md`, `docs/architecture.md`, `docs/testing.md` | `README.md`, `docs/*.md`, `start.bat`, `down.bat`, `webapp/serve.py` | Doc/link checks; no Playwright unless behavior changed |
 
 ## Scope habits

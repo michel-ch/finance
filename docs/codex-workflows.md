@@ -59,7 +59,7 @@ Useful examples:
 ```powershell
 rtk git status --short
 rtk rg "buildForecast" webapp docs tests
-rtk npx playwright test -c qa-auth.config.mjs
+rtk npx playwright test --project=qa-auth
 rtk npm run test:visual
 ```
 

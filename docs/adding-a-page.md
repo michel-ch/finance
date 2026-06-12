@@ -104,7 +104,7 @@ auto-discovers from a list of pages, just add `reports` to the array).
 
 ```sh
 cd tests
-./node_modules/.bin/playwright.cmd test --config=smoke.config.mjs
+npx playwright test --project=smoke-verify
 ```
 
 If the new page shows up in the spec output as "renders without crash", you're done.

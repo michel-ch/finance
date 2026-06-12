@@ -149,11 +149,14 @@ What ships in v1, what doesn't, and the open questions inherited from
   PIN), and the multi-step Onboarding flow keep their narrow widths intentionally.
 
 ### Tests
-- 6 Playwright suites: `qa-auth`, `qa-pages-1` (home/accounts/cards/transactions),
-  `qa-pages-2` (forecast/simulator/goals/budgets/recurring), `qa-pages-3`
-  (investments/networth/import), `qa-settings` (settings + chrome + shortcuts),
-  `empty-prod` (every page renders cleanly with zero user data).
-- 143 tests, all green.
+- Unit layer (`npm run test:unit`): 21 tests for the store engine — FX, forecast,
+  `addMonths`, `recompute`, `tickRecurring` — no browser or server.
+- Consolidated Playwright config (one project per spec): `auth-nav`, `qa-auth`,
+  `qa-pages-1/2/3`, `qa-settings`, `crud-flows`, `smoke-verify`, `seed-verify`,
+  `demo-seed`, `empty-prod`, `width-check`, `mobile-flows`. `qa-pages-*` fail on any
+  uncaught page error.
+- 220 functional tests passing (1 skipped) + 21 unit tests. CI in
+  `.github/workflows/test.yml`.
 
 ## Deferred — known gaps
 
