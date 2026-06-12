@@ -2,7 +2,7 @@
 // Tests every interactive element on the four screens against the demo build (port 8766)
 // for populated data, and a thin empty-state pass against production (port 8765).
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './no-page-errors.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -614,16 +614,12 @@ test.describe('transactions.html (demo)', () => {
       });
     });
     // Click the merchant cell of the first row (avoid the checkbox).
-    const firstRowMerchantCell = page.locator('main div >> nth=0').locator('span', { hasText: /\w/ }).nth(0);
-    // Better: the TxRow grid has columns; click the merchant text-area child (3rd grid cell).
-    // Find first row by checkbox parent, then click somewhere away from checkbox.
-    const firstRow = page.locator('main >> input[type="checkbox"]').first().locator('xpath=..');
-    // Click the "merchant" span area: third grid cell. Use the row's first non-checkbox grid cell area.
-    const box = await firstRow.boundingBox();
-    if (box) {
-      // Click roughly in the middle (text area)
-      await page.mouse.click(box.x + 400, box.y + box.height / 2);
-    }
+    // Click the first TxRow body. nth(0) is the toolbar "select all" checkbox (wrapped
+    // in a <label>), so nth(1) is the first row's checkbox; its parent is the row grid
+    // div whose onClick dispatches the edit event. A center click lands on the merchant
+    // cell, clear of the 20px checkbox column (the old fixed-pixel click was brittle).
+    const firstRow = page.locator('main >> input[type="checkbox"]').nth(1).locator('xpath=..');
+    await firstRow.click();
     await page.waitForTimeout(250);
     const events = await page.evaluate(() => window.__editEvents || []);
     const dlg = await page.locator('[role="dialog"]').count();

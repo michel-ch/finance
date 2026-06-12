@@ -11,12 +11,15 @@
   },
   "scripts": {
     "test": "playwright test",
+    "test:unit": "node --test \"unit/*.test.mjs\"",
+    "test:all": "node --test \"unit/*.test.mjs\" && playwright test",
     "test:visual": "playwright test -c visual.config.mjs",
-    "test:width": "playwright test -c width.config.mjs",
-    "test:auth-nav": "playwright test -c playwright.config.mjs",
-    "test:qa-settings": "playwright test -c qa-settings.config.mjs",
-    "test:qa-auth": "playwright test -c qa-auth.config.mjs",
-    "test:crud": "playwright test -c crud.config.mjs"
+    "test:auth-nav": "playwright test --project=auth-nav",
+    "test:qa-auth": "playwright test --project=qa-auth",
+    "test:qa-settings": "playwright test --project=qa-settings",
+    "test:crud": "playwright test --project=crud-flows",
+    "test:width": "playwright test --project=width-check",
+    "test:mobile": "playwright test --project=mobile-flows"
   },
   "keywords": [],
   "author": "",

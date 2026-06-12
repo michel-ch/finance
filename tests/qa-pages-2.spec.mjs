@@ -6,7 +6,7 @@
 // Run from C:\Users\mtx\desktop\Finance\tests:
 //   npx playwright test --config qa-pages-2.config.mjs
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './no-page-errors.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 

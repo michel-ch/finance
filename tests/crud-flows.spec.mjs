@@ -404,6 +404,29 @@ test('add recurring rule', async ({ page }) => {
   expect(r.freq).toBe('monthly');
 });
 
+test('add recurring rule honors the Income direction chip', async ({ page }) => {
+  await gotoFresh(page, '/desktop/recurring.html');
+
+  const addBtn = page.getByRole('button', { name: /Add recurring|New recurring|Add rule|New rule/i }).first();
+  await addBtn.click();
+
+  const modal = page.locator('div[role="dialog"]').last();
+  await expect(modal).toBeVisible({ timeout: 5_000 });
+
+  await modal.locator('input').first().fill('Paycheck');
+  const tabularInputs = modal.locator('input.tabular, input[inputmode="decimal"]');
+  await tabularInputs.first().fill('3000');
+  await modal.getByRole('button', { name: /^Income$/ }).click();
+
+  await modal.getByRole('button', { name: /Create rule/i }).click();
+  await expect(modal).not.toBeVisible({ timeout: 5_000 });
+
+  const recs = await page.evaluate(() => JSON.parse(localStorage.getItem('fc.data.p_test.recurring') || '[]'));
+  const r = recs.find((x) => x.name === 'Paycheck');
+  expect(r, 'recurring "Paycheck" should be persisted').toBeTruthy();
+  expect(r.direction, 'Income chip should persist direction:in').toBe('in');
+});
+
 // ─── 8) Add holding ────────────────────────────────────────────────────
 
 test('add holding', async ({ page }) => {
