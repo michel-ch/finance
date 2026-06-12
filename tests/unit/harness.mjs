@@ -1,0 +1,77 @@
+// Dependency-free unit harness for webapp/store.js.
+//
+// store.js is a browser IIFE that reads `window`, `localStorage`, `console`, and
+// `Date` as free globals and assigns `window.FCStore`. We load it into an isolated
+// node:vm context so each test gets its own clean store + localStorage, and so we
+// can override `Date` (a fixed "now") WITHOUT touching the real Date the test
+// runner relies on. No bundler, no new dependencies — runs under `node --test`.
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import vm from 'node:vm';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const STORE_SRC = readFileSync(join(HERE, '..', '..', 'webapp', 'store.js'), 'utf8');
+
+// A Date whose no-arg constructor and .now() report a fixed instant, while every
+// parsing form (new Date(str), new Date(y,m,d), copy) stays real. Lets engine code
+// that calls `new Date()` internally (today, thisMonth, createdAt) run determin>.
+function makeFixedDate(nowSpec) {
+  const RealDate = Date;
+  const fixedMs = nowSpec == null
+    ? null
+    : (nowSpec instanceof RealDate ? nowSpec.getTime() : RealDate.parse(nowSpec));
+  function FixedDate(...args) {
+    if (args.length === 0 && fixedMs != null) return new RealDate(fixedMs);
+    return new RealDate(...args);
+  }
+  FixedDate.prototype = RealDate.prototype;
+  FixedDate.now = () => (fixedMs != null ? fixedMs : RealDate.now());
+  FixedDate.parse = (...a) => RealDate.parse(...a);
+  FixedDate.UTC = (...a) => RealDate.UTC(...a);
+  return FixedDate;
+}
+
+// Build a fresh FCStore bound to its own in-memory localStorage.
+//   profile : the "logged in" profile (set null to test the no-profile guards)
+//   now     : pinned wall clock, parsed as LOCAL time (mirrors how the app treats dates)
+//   fcData  : value of window.FCData, used only by seedDemoData()
+// Returns { FCStore, mem, warnings, localStorage }. `warnings` collects console.warn.
+export function makeStore({
+  profile = { id: 'p_test', baseCurrency: 'EUR' },
+  now = '2026-06-10T12:00:00',
+  fcData = null,
+} = {}) {
+  const mem = new Map();
+  const localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => { mem.set(k, String(v)); },
+    removeItem: (k) => { mem.delete(k); },
+    clear: () => mem.clear(),
+  };
+  const warnings = [];
+  const sandboxConsole = {
+    log: () => {},
+    warn: (...a) => warnings.push(a.join(' ')),
+    error: (...a) => warnings.push(a.join(' ')),
+  };
+  // In a browser, `window` IS the global object, so `window.FCAuth` and bare
+  // `FCAuth` are the same binding. store.js relies on that (e.g. buildForecast
+  // reads bare `FCAuth`). Make the sandbox self-referential so both resolve.
+  const sandbox = {
+    localStorage,
+    console: sandboxConsole,
+    Date: makeFixedDate(now),
+    FCAuth: { currentProfile: () => (profile ? { ...profile } : null) },
+    FCData: fcData,
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(STORE_SRC, sandbox, { filename: 'webapp/store.js' });
+  return { FCStore: sandbox.FCStore, mem, warnings, localStorage };
+}
+
+export function approx(actual, expected, eps = 1e-9) {
+  return Math.abs(actual - expected) <= eps;
+}
