@@ -413,7 +413,7 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({ blurred, data, displa
     );
   }
 
-  const holdings = stored.map(h => ({
+  const holdings = stored.map((h, i) => ({
     id: h.id,
     ticker: h.ticker,
     name: h.name || h.ticker,
