@@ -6,7 +6,7 @@ two intentional differences.
 | | Production | Demo |
 |---|---|---|
 | Folder | `C:\Users\mtx\desktop\Finance\` | `C:\Users\mtx\desktop\Finance-demo\` |
-| Launcher | `start.bat` → port **8765** | `start.bat` → port **8766** |
+| Launcher | `start.bat` / `start.command` → port **8765** | `start.bat` / `start.command` → port **8766** |
 | Browser title | `Finch — Home` | `Finch Demo — Home` |
 | Sidebar brand | `Cabinet · Personal · EUR` | `Cabinet · DEMO · Sample data · EUR` |
 | First-run seed | 12 default categories only | 12 categories + 5 accounts + 13 transactions + goals + budgets + recurring + holdings |
@@ -37,9 +37,9 @@ robocopy webapp ..\Finance-demo\webapp /MIR /XF page.js /XD node_modules
 
 Then re-apply the demo's two intentional differences:
 
-1. In `Finance-demo/webapp/desktop/page.js`, replace `FCStore.seedIfEmpty()` with
+1. In `Finance-demo/webapp/desktop/page.js`, replace `FCStore.seedDefaultCategoriesIfEmpty()` with
    `FCStore.seedDemoData()`.
-2. In `Finance-demo/webapp/mobile/page.js`, replace `FCStore.seedIfEmpty()` with
+2. In `Finance-demo/webapp/mobile/page.js`, replace `FCStore.seedDefaultCategoriesIfEmpty()` with
    `FCStore.seedDemoData()`.
 3. In `Finance-demo/webapp/components/desktop-shell.jsx`, the brand block reads
    "Cabinet · DEMO · Sample data" instead of "Cabinet · Personal".

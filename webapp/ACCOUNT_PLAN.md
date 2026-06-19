@@ -17,7 +17,7 @@
 | Settings (all 9 sections) | `webapp/desktop/settings.html` + `settings-screen.jsx` | Implemented |
 | Auth-guard + nav routing for every page | `webapp/desktop/page.js` | Implemented |
 | Per-page bootstrap | `webapp/desktop/_template.html` → all pages | Implemented |
-| Single-command launcher | `start.bat` | Implemented |
+| Single-command launcher | `start.bat` (Windows) · `start.command` (macOS / Linux) | Implemented |
 
 ## Auth model
 

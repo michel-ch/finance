@@ -4,7 +4,7 @@
 
 Either of:
 
-- **Python 3** (any 3.x) — already shipped with most Windows installs as `py` or `python`.
+- **Python 3** (any 3.x) — shipped with most Windows installs as `py` or `python`, and on macOS as `python3`.
 - **Node.js** with `npx` — falls back to `npx http-server` if Python is missing.
 
 That's it. There is no build step, no `npm install`, no compiler. The browser does the
@@ -12,30 +12,40 @@ JSX transform via Babel-standalone at load time.
 
 ## Run
 
-There are two builds that can run side by side:
+There are two builds that can run side by side. Use `start.bat` on Windows or
+`start.command` on macOS / Linux (double-click in Finder, or run `./start.command`):
 
 | Build | Folder | Launcher | URL |
 |---|---|---|---|
-| Production | `C:\Users\mtx\desktop\Finance\` | `start.bat` | `http://localhost:8765/` |
-| Demo | `C:\Users\mtx\desktop\Finance-demo\` | `start.bat` | `http://localhost:8766/` |
+| Production | `Finance/` | `start.bat` · `start.command` | `http://localhost:8765/` |
+| Demo | `Finance-demo/` | `start.bat` · `start.command` | `http://localhost:8766/` |
 
-Each `start.bat`:
+Each launcher:
 
 1. Detects Python (or falls back to Node).
 2. Starts `webapp/serve.py` — a static file host with `Cache-Control: no-store` so JSX
    edits land on a normal refresh.
 3. Opens the splash page in your default browser.
 
-If a port is already in use, edit the relevant `start.bat` and change `set PORT=...`.
+If a port is already in use, edit the relevant launcher and change the port (`set PORT=...`
+in `start.bat`, or `PORT=...` in `start.command`).
+
+> **macOS first run:** Gatekeeper may warn that `start.command` is from an unidentified
+> developer. Right-click → **Open** once to whitelist it, or run `./start.command` from a
+> terminal where the prompt doesn't appear.
 
 ## Stop
 
-Run `down.bat` from the project root. It looks up the PID listening on **8765**
-(production) and **8766** (demo) via `netstat -ano` and kills each one with
+**Windows:** run `down.bat` from the project root. It looks up the PID listening on
+**8765** (production) and **8766** (demo) via `netstat -ano` and kills each one with
 `taskkill /PID <pid> /F`. Safe to run when nothing is up — it just prints
 `No dev server was running on ports 8765 or 8766` and exits cleanly. The Finch
 folder and Finance-demo folder each carry an identical copy; running either one
 stops both builds.
+
+**macOS / Linux:** `start.command` runs the server in the foreground, so press
+`Ctrl+C` in its terminal window to stop it (or close the window). To free a port
+manually: `kill $(lsof -ti tcp:8765)`.
 
 The **production build is for your real data** — new profiles start empty (just 12
 default categories so the first transaction has something to pick from).
@@ -104,5 +114,5 @@ the UI; the shortcuts themselves still work):
   but the screen registered after the broken file won't load.
 - **"Wrong email or password" after signup** — passwords are case-sensitive and there is
   no recovery flow in v1. Use the reset block above to start over.
-- **Server starts but browser opens to a 404** — confirm you ran `start.bat` from the
-  project root, not from inside `webapp/`.
+- **Server starts but browser opens to a 404** — confirm you ran the launcher
+  (`start.bat` / `start.command`) from the project root, not from inside `webapp/`.
