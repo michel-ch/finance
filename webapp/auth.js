@@ -135,13 +135,7 @@
 
     updateProfile: function (patch) {
       var s = load(KEY_SESSION, null);
-      if (!s) return null;
-      var profiles = this.listProfiles();
-      var i = profiles.findIndex(function (p) { return p.id === s.profileId; });
-      if (i < 0) return null;
-      profiles[i] = Object.assign({}, profiles[i], patch);
-      save(KEY_PROFILES, profiles);
-      return profiles[i];
+      return s ? this.updateProfileById(s.profileId, patch) : null;
     },
 
     setPin: function (pin) {

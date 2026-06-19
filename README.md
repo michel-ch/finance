@@ -12,12 +12,20 @@ Babel-standalone, and all data lives in `localStorage`, namespaced per profile.
 ## Quick start
 
 ```bat
+:: Windows
 start.bat   :: launches the dev server on http://localhost:8765/
 down.bat    :: stops whatever is listening on 8765 (production) / 8766 (demo)
 ```
 
+```bash
+# macOS / Linux
+./start.command   # launches the dev server on http://localhost:8765/
+                  # (or double-click start.command in Finder)
+```
+
 Requirements: **Python 3** (already present on most Windows installs as `py` or
-`python`). If Python is missing, `start.bat` falls back to `npx http-server`.
+`python`, and on macOS as `python3`). If Python is missing, the launcher falls
+back to `npx http-server`.
 
 See [`docs/getting-started.md`](docs/getting-started.md) for the full setup,
 first-launch flow, keyboard shortcuts, and reset paths.
@@ -140,9 +148,9 @@ Source: [architecture-data.drawio](docs/diagrams/architecture-data.drawio) -
 Finance/
 ├── README.md              # You are here
 ├── .gitignore             # Excludes node_modules, test artifacts, Playwright caches
-├── start.bat              # Single-command launcher
+├── start.bat              # Single-command launcher (Windows)
+├── start.command          # Single-command launcher (macOS / Linux)
 ├── down.bat               # Stops the dev server on 8765 / 8766
-├── export_UI/             # Original design mockups (read-only reference)
 ├── screenshots/           # Visual gallery — every page, desktop and mobile
 ├── docs/                  # Developer reference — start at docs/README.md
 ├── tests/                 # Playwright suites
@@ -230,9 +238,10 @@ The complete developer reference lives in [`docs/`](docs/README.md):
 ## Tech choices, briefly
 
 - **Why no build step?** Trades a one-time ~250 ms Babel parse for zero
-  toolchain — no `npm install`, no TypeScript compile. `start.bat` works on a
-  fresh Windows install with just Python. Replacing Babel-standalone with a Vite
-  build is a 1-day refactor when needed.
+  toolchain — no `npm install`, no TypeScript compile. The launcher works on a
+  fresh Windows (`start.bat`) or macOS (`start.command`) install with just
+  Python. Replacing Babel-standalone with a Vite build is a 1-day refactor when
+  needed.
 - **Why static HTML pages?** Each "page" is a real `.html` file that loads the
   same React shell with a different active screen. Browser back/forward and
   bookmarks work; each reload re-runs the auth guard. No SPA router needed.

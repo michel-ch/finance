@@ -19,10 +19,11 @@ bundler, and no network access at runtime. Do not describe or add a backend.
   a different active screen.
 - **Package manager:** npm, used ONLY for the test tooling under `tests/` (Playwright +
   `node --test`). The app itself ships no `package.json` and needs no `npm install`.
-- **Run locally:** `start.bat` from the repo root serves `webapp/` on
-  `http://localhost:8765` (the static server binds `127.0.0.1`). Equivalent manual
-  command: `py -3 webapp/serve.py 8765` (run from `webapp/`). The demo twin runs on
-  `8766`. Stop both with `down.bat`.
+- **Run locally:** `start.bat` (Windows) or `start.command` (macOS / Linux) from the
+  repo root serves `webapp/` on `http://localhost:8765` (the static server binds
+  `127.0.0.1`). Equivalent manual command: `py -3 webapp/serve.py 8765` (Windows) or
+  `python3 webapp/serve.py 8765` (macOS), run from `webapp/`. The demo twin runs on
+  `8766`. Stop with `down.bat` (Windows) or `Ctrl+C` in the launcher terminal (macOS).
 - **Lint:** None configured. There is no ESLint/Biome/Prettier config in the repo. Do
   not introduce one unless explicitly asked; match the existing code style by hand.
 - **Test:** From `C:\Users\mtx\desktop\Finance\tests`:
@@ -62,9 +63,8 @@ webapp/          the shipped app (HTML pages, JSX components, JS data/auth/store
   serve.py       no-cache static dev server
 docs/            architecture, data model, testing, agent-routing docs
 tests/           Playwright suites + unit tests (the only place npm is used)
-export_UI/       design mockups (read-only reference)
 screenshots/     captured page screenshots
-start.bat down.bat   launch / stop the dev server(s)
+start.bat start.command down.bat   launch (Win / mac) / stop the dev server(s)
 ```
 
 Agent-routing docs to read first for a given task:
@@ -83,7 +83,7 @@ Keep these out of wide searches; open a specific file only when the task needs i
 - **Generated / minified:** anything pulled from a CDN at runtime (React, Babel) is not
   in the repo; do not look for it locally.
 - **Lock files:** `tests/package-lock.json` (open to check a version; never scan in bulk).
-- **Binary & media:** images under `screenshots/` and `export_UI/`, fonts, archives.
+- **Binary & media:** images under `screenshots/`, fonts, archives.
 - **Tooling / CI:** `.github/` (only when the task is about CI).
 
 ## Architecture diagram (Mermaid -> draw.io)

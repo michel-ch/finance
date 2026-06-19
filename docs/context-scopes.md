@@ -16,7 +16,7 @@ listed docs first, then inspect only the source and tests needed for that row.
 | Desktop page routing and shell | `docs/architecture.md`, `docs/adding-a-page.md` | `webapp/desktop/page.js`, `webapp/components/desktop-shell.jsx`, target `webapp/desktop/*.html` | `tests/auth-nav.spec.mjs`, `tests/smoke-verify.spec.mjs` |
 | Settings | `docs/auth.md`, `docs/components.md` | `webapp/desktop/settings-screen.jsx`, `webapp/desktop/settings.html`, `webapp/auth.js` | `tests/qa-settings.spec.mjs`, `tests/auth-nav.spec.mjs` |
 | Test suite maintenance | `docs/testing.md`, `docs/verification-matrix.md` | Relevant `tests/*.spec.mjs`, `tests/unit/*`, and `tests/playwright.config.mjs` | The project/spec being changed |
-| Docs, launcher, static server | `docs/README.md`, `docs/architecture.md`, `docs/testing.md` | `README.md`, `docs/*.md`, `start.bat`, `down.bat`, `webapp/serve.py` | Doc/link checks; no Playwright unless behavior changed |
+| Docs, launcher, static server | `docs/README.md`, `docs/architecture.md`, `docs/testing.md` | `README.md`, `docs/*.md`, `start.bat`, `start.command`, `down.bat`, `webapp/serve.py` | Doc/link checks; no Playwright unless behavior changed |
 
 ## Scope habits
 
@@ -25,5 +25,5 @@ listed docs first, then inspect only the source and tests needed for that row.
 - For money calculations, read `docs/data-model.md` before changing components.
 - For mobile parity, compare against the desktop source only after reading the
   mobile row above.
-- For generated or visual artifacts, inspect `export_UI/` or screenshots only
+- For generated or visual artifacts, inspect `screenshots/` only
   when the user asks about visual reference output.

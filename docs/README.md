@@ -2,8 +2,7 @@
 
 Finch is a local-first personal finance cockpit. Multi-account, multi-currency,
 with a forecasting engine and a privacy-blur toggle. The checked-in developer
-reference lives in `docs/`; the running implementation lives in `webapp/`, and
-design mockups live in `export_UI/`.
+reference lives in `docs/`; the running implementation lives in `webapp/`.
 
 This folder is the developer reference. Start with `getting-started.md`, then
 jump to whichever topic you need.
@@ -68,14 +67,15 @@ HTML that pull React + Babel from a CDN, then evaluate the JSX components in
 `webapp/components/` and `webapp/desktop/*.jsx`. Persistence is `localStorage`
 only, namespaced per profile. The schema is multi-user-ready (every row has
 `profileId` + `householdId`) but the v1 UX is single-profile; there is no
-profile picker. Run `start.bat` from the project root and you'll land on the
-signup screen on first launch, then the dashboard from then on.
+profile picker. Run `start.bat` (Windows) or `start.command` (macOS / Linux) from
+the project root and you'll land on the signup screen on first launch, then the
+dashboard from then on.
 
 ## When in doubt
 
 - Product contradiction -> treat `docs/` plus the current `webapp/` behavior as
   the source of truth. If docs disagree with shipped behavior, update the stale
   doc or open a tracked implementation gap.
-- Visual contradiction -> `export_UI/` shows the intended look. Implementation
-  matches it closely; differences are noted in `roadmap.md`.
+- Visual contradiction -> `screenshots/` shows the captured look; differences
+  from intended design are noted in `roadmap.md`.
 - Anything else -> `architecture.md` is the map.

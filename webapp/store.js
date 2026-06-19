@@ -4,7 +4,7 @@
 // Schema follows master-spec §9: accounts, cards, transactions, categories,
 // recurring, goals, budgets, holdings, dca plans, import staging, etc.
 //
-// API: window.FCStore.{ get, set, list, create, update, remove, snapshot, restore, seedIfEmpty }
+// API: window.FCStore.{ get, set, list, create, update, remove, snapshot, restore, seedDefaultCategoriesIfEmpty }
 
 (function () {
   function key(profileId, table) { return 'fc.data.' + profileId + '.' + table; }
@@ -26,6 +26,13 @@
     d.setMonth(d.getMonth() + n);
     var lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
     d.setDate(Math.min(day, lastDay));
+  }
+
+  function bumpFreq(d, freq) {
+    if (freq === 'daily')       d.setDate(d.getDate() + 1);
+    else if (freq === 'weekly') d.setDate(d.getDate() + 7);
+    else if (freq === 'yearly') d.setFullYear(d.getFullYear() + 1);
+    else                        addMonths(d, 1);
   }
 
   function ymdLocal(d) {
@@ -346,12 +353,6 @@
     },
 
     /**
-     * Backwards-compatible alias. Production callers should use
-     * seedDefaultCategoriesIfEmpty; demo callers should use seedDemoData.
-     */
-    seedIfEmpty: function () { this.seedDefaultCategoriesIfEmpty(); },
-
-    /**
      * Seed a starter FX rate table if `fxCache` is empty. Rates are expressed as
      * `1 unit of FROM = rate units of TO`. Users can edit via DevTools today;
      * a Settings UI is a separate task.
@@ -434,12 +435,6 @@
       });
 
       function ymd(d) { return ymdLocal(d); }
-      function bumpFreq(d, freq) {
-        if (freq === 'daily')      d.setDate(d.getDate() + 1);
-        else if (freq === 'weekly')d.setDate(d.getDate() + 7);
-        else if (freq === 'yearly')d.setFullYear(d.getFullYear() + 1);
-        else                       addMonths(d, 1);
-      }
 
       var today = new Date(); today.setHours(0, 0, 0, 0);
       var events = [];
@@ -498,10 +493,7 @@
         var bumped = false;
         var guard = 0;
         while (d < today && guard++ < 600) {
-          if (r.freq === 'daily')      d.setDate(d.getDate() + 1);
-          else if (r.freq === 'weekly')d.setDate(d.getDate() + 7);
-          else if (r.freq === 'yearly')d.setFullYear(d.getFullYear() + 1);
-          else                         addMonths(d, 1);
+          bumpFreq(d, r.freq);
           bumped = true;
         }
         if (!bumped) return r;

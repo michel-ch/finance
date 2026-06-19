@@ -18,7 +18,6 @@ smallest useful context window before opening code.
 | `webapp/mobile/` | Mobile HTML pages and mobile shell | Mobile navigation/layout work |
 | `tests/` | Playwright suites and configs | Verification or regression tests |
 | `docs/` | Architecture, contracts, testing, Codex routing | Read before source |
-| `export_UI/` | Original/reference mockups | Visual-reference tasks only |
 
 ## First docs to read
 
@@ -42,7 +41,6 @@ normal coding tasks:
 - `screenshots/**`
 - `tests/screenshots/**`
 - `graphify-out/**`
-- `export_UI/**` except visual-reference tasks
 - `*.png`, `*.jpg`, `*.jpeg`, `*.gif`, `*.webp`
 - `*.mp4`, `*.mp3`, `*.wav`, `*.pdf`, archives
 - `tests/package-lock.json`
@@ -54,7 +52,6 @@ normal coding tasks:
 - Do not infer business rules from screenshots.
 - Do not scan all `webapp/components/` if one screen file is enough.
 - Treat `webapp/` as the shipped source of truth.
-- Treat `export_UI/` as reference material, not implementation source.
 - If production and demo disagree, read `docs/demo-vs-production.md` before editing.
 - If docs and shipped behavior disagree, fix the stale doc or make a tracked
   implementation gap explicit.

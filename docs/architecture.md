@@ -14,9 +14,9 @@ build with mock-seeded data) — that share 99% of the source. See
 Finance/
 ├── README.md                   # Top-level entrypoint with screenshot highlights
 ├── .gitignore                  # Excludes node_modules, test artifacts, Playwright caches
-├── start.bat                   # Single-command launcher
+├── start.bat                   # Single-command launcher (Windows)
+├── start.command               # Single-command launcher (macOS / Linux)
 ├── down.bat                    # Stops the dev server(s) on ports 8765 / 8766
-├── export_UI/                  # Original design mockups (read-only reference)
 ├── screenshots/                # Captured page screenshots — see screenshots/README.md
 ├── docs/                       # You are here
 ├── tests/                      # Playwright suites + reports
@@ -141,7 +141,8 @@ that one row, while a tx mutation cascades across every dependent row. See
 
 The choice trades runtime cost (Babel parses JSX in the browser, ~250ms cold) for zero
 toolchain. There is no `package.json` for the app itself, no `npm install`, no
-TypeScript compile. `start.bat` works on a fresh Windows install with just Python.
+TypeScript compile. The launcher works on a fresh Windows (`start.bat`) or macOS
+(`start.command`) install with just Python.
 
 This is appropriate because:
 
@@ -149,11 +150,16 @@ This is appropriate because:
 - The screen surface is small; the Babel cost is paid once per page load.
 - Replacing Babel-standalone with a Vite build is a 1-day refactor when needed.
 
-## What `start.bat` does
+## What the launcher does
+
+`start.bat` (Windows) and `start.command` (macOS / Linux) are equivalents:
 
 1. `cd webapp/`
-2. Tries `py -3 serve.py 8765`, then `python serve.py 8765`, then `npx http-server -c-1`.
-3. Opens `http://localhost:8765/index.html` in the default browser.
+2. Tries Python, then Node as a fallback:
+   - `start.bat`: `py -3 serve.py 8765` → `python serve.py 8765` → `npx http-server -c-1`.
+   - `start.command`: `python3 serve.py 8765` → `python serve.py 8765` → `npx http-server -c-1`.
+3. Opens `http://localhost:8765/index.html` in the default browser (`start` on Windows,
+   `open` on macOS).
 
 `webapp/serve.py` wraps Python's `http.server` with `Cache-Control: no-store` headers
 so JSX edits show up on a normal refresh — you don't have to hard-reload after every

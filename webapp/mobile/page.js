@@ -195,7 +195,7 @@
 
     var profile = loadOpts();
     if (window.FCStore) {
-      FCStore.seedIfEmpty();
+      FCStore.seedDefaultCategoriesIfEmpty();
       if (typeof FCStore.seedFxIfEmpty === 'function') FCStore.seedFxIfEmpty();
       if (typeof FCStore.tickRecurring === 'function') FCStore.tickRecurring();
     }
