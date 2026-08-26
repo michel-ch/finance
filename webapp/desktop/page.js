@@ -78,8 +78,29 @@
     };
   }
 
+  // Screen registry. Module scope so the boot guard can wait for the screen this
+  // page actually wants, not just any screen.
+  var screenMap = {
+    home:'HomeScreen', forecast:'ForecastScreen', transactions:'TransactionsScreen',
+    goals:'GoalsScreen', accounts:'AccountsScreen', budgets:'BudgetsScreen',
+    recurring:'RecurringScreen', investments:'InvestmentsScreen', networth:'NetWorthScreen',
+    cards:'CardsScreen', import:'ImportScreen', simulator:'SimulatorScreen',
+    rentbuy:'RentBuyScreen', insights:'InsightsScreen',
+    profiles:'ProfilePickerScreen', onboarding:'OnboardingScreen',
+    settings:'SettingsScreen',
+  };
+
+  var bootWaits = 0;
+  var MAX_BOOT_WAITS = 200;   // ~6s at 30ms, then render whatever we have
+
   function boot() {
-    if (!window.FC || !window.FC.DesktopShell || !window.FC.HomeScreen) {
+    // Wait for the ACTIVE screen, not just HomeScreen. Babel transpiles the
+    // JSX files in order, so a screen defined in a late file (rentbuy,
+    // insights) would otherwise lose the race and silently fall back to Home.
+    var wanted = screenMap[window.FC_ACTIVE || 'home'];
+    var ready = window.FC && window.FC.DesktopShell && window.FC.HomeScreen
+      && (!wanted || window.FC[wanted]);
+    if (!ready && bootWaits++ < MAX_BOOT_WAITS) {
       setTimeout(boot, 30);
       return;
     }
@@ -173,16 +194,6 @@
       }, []);
 
       var mapKey = window.FC_ACTIVE || 'home';
-      var screenMap = {
-        home:'HomeScreen', forecast:'ForecastScreen', transactions:'TransactionsScreen',
-        goals:'GoalsScreen', accounts:'AccountsScreen', budgets:'BudgetsScreen',
-        recurring:'RecurringScreen', investments:'InvestmentsScreen', networth:'NetWorthScreen',
-        cards:'CardsScreen', import:'ImportScreen', simulator:'SimulatorScreen',
-        rentbuy:'RentBuyScreen',
-        insights:'InsightsScreen',
-        profiles:'ProfilePickerScreen', onboarding:'OnboardingScreen',
-        settings:'SettingsScreen',
-      };
       var Screen = window.FC[screenMap[mapKey]] || window.FC.HomeScreen;
 
       return R.createElement(R.Fragment, null,

@@ -22,6 +22,13 @@ class ThreadedServer(socketserver.ThreadingTCPServer):
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    # HTTP/1.1 keeps the connection alive between requests. The default 1.0
+    # closes after each one, so a page with ~20 script tags burns ~20 sockets
+    # every load; across a test run that piles up TIME_WAIT sockets until new
+    # connections start getting reset. SimpleHTTPRequestHandler always sends a
+    # Content-Length for files, so keep-alive is safe here.
+    protocol_version = "HTTP/1.1"
+
     def handle_one_request(self):
         # Reloading cancels in-flight requests; that is normal, not an error.
         try:

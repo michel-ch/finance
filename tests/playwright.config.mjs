@@ -64,6 +64,7 @@ export default defineConfig({
     { name: 'qa-pages-1',   testMatch: 'qa-pages-1.spec.mjs',   timeout: 45_000, use: { viewport: wide } },
     { name: 'qa-pages-2',   testMatch: 'qa-pages-2.spec.mjs',   timeout: 30_000, use: { viewport: wide } },
     { name: 'qa-pages-3',   testMatch: 'qa-pages-3.spec.mjs',   timeout: 30_000, use: { viewport: wide } },
+    { name: 'insights-rentbuy', testMatch: 'insights-rentbuy.spec.mjs', timeout: 60_000, use: { viewport: desktop } },
     { name: 'smoke-verify', testMatch: 'smoke-verify.spec.mjs', timeout: 30_000, use: { viewport: wide } },
     { name: 'seed-verify',  testMatch: 'seed-verify.spec.mjs',  timeout: 30_000, use: { viewport: wide } },
     { name: 'demo-seed',    testMatch: 'demo-seed.spec.mjs',    timeout: 30_000, use: { viewport: wide } },
