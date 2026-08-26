@@ -130,7 +130,7 @@ window.FC.RentBuyScreen = function RentBuyScreen({ data, blurred, displayFont })
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>Rent vs. buy</h1>
+        <h1 style={{ margin: 0, fontSize: 'clamp(22px, 4vw, 28px)', lineHeight: 1.25, fontWeight: 600, letterSpacing: '-0.02em' }}>Rent vs. buy</h1>
         <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
           Buy a home, or rent and invest the difference? Compare where you land after {inputs.horizonYears} years.
         </div>
@@ -141,9 +141,15 @@ window.FC.RentBuyScreen = function RentBuyScreen({ data, blurred, displayFont })
         <PresetTab active={preset === 'france'} onClick={() => switchPreset('france')} label="France (2026)" />
       </div>
 
-      <div className="fc-rentbuy-grid" style={{ display: 'grid', gridTemplateColumns: '380px 1fr', gap: 20, alignItems: 'flex-start' }}>
+      {/* Wrapping flex rather than a fixed two-column grid: the inputs card keeps
+          its natural width until the viewport can no longer hold both columns,
+          then the results stack underneath. No media query needed. */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
         {/* ── Inputs ─────────────────────────────────────────── */}
-        <div className="fc-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="fc-card" style={{
+          flex: '1 1 300px', maxWidth: 420, minWidth: 0,
+          padding: 'clamp(16px, 3vw, 24px)', display: 'flex', flexDirection: 'column', gap: 14,
+        }}>
           {fields.map((f) => (
             <SliderRow key={f.key} field={f} value={inputs[f.key]} currency={currency}
               onChange={(v) => set(f.key, v)} />
@@ -169,11 +175,11 @@ window.FC.RentBuyScreen = function RentBuyScreen({ data, blurred, displayFont })
         </div>
 
         {/* ── Results ────────────────────────────────────────── */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div style={{ flex: '3 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
           <Verdict result={result} money={money} years={inputs.horizonYears}
             blurred={blurred} displayFont={displayFont} />
 
-          <div className="fc-card" style={{ padding: 24 }}>
+          <div className="fc-card" style={{ padding: 'clamp(16px, 3vw, 24px)', minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 14 }}>Net position by year</div>
             <TrajectoryChart result={result} currency={currency} blurred={blurred} />
             <div style={{ display: 'flex', gap: 16, marginTop: 12, flexWrap: 'wrap' }}>
@@ -182,7 +188,7 @@ window.FC.RentBuyScreen = function RentBuyScreen({ data, blurred, displayFont })
             </div>
           </div>
 
-          <div className="fc-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="fc-card" style={{ padding: 'clamp(16px, 3vw, 24px)', display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
             <Line label="Monthly mortgage payment" value={money(result.monthlyPayment)} />
             <Line label="Loan principal" value={money(result.loan)} />
             <Line label="Cash needed up front" value={money(result.upfront)} strong />
@@ -198,7 +204,7 @@ window.FC.RentBuyScreen = function RentBuyScreen({ data, blurred, displayFont })
             </div>
           </div>
 
-          <div className="fc-card" style={{ padding: 24 }}>
+          <div className="fc-card" style={{ padding: 'clamp(16px, 3vw, 24px)' }}>
             <button onClick={() => setShowExclusions((s) => !s)}
               style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
               <Icon name="info" size={14} />
@@ -255,11 +261,11 @@ function Verdict({ result, money, years, blurred, displayFont }) {
   const rentNW = result.rent.length ? result.rent[result.rent.length - 1].netWorth : 0;
 
   return (
-    <div className="fc-card" style={{ padding: 24, filter: blurred ? 'blur(6px)' : undefined }}>
+    <div className="fc-card" style={{ padding: 'clamp(16px, 3vw, 24px)', minWidth: 0, filter: blurred ? 'blur(6px)' : undefined }}>
       <div style={{ fontSize: 11, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--text-tertiary)', fontWeight: 600 }}>
         After {years} years
       </div>
-      <div style={{ fontSize: 24, fontWeight: 600, color: tone, marginTop: 6, fontFamily: displayFont ? 'var(--font-display)' : undefined }}>
+      <div style={{ fontSize: 'clamp(19px, 3.2vw, 24px)', lineHeight: 1.25, fontWeight: 600, color: tone, marginTop: 6, fontFamily: displayFont ? 'var(--font-display)' : undefined }}>
         {headline}
       </div>
       <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
@@ -267,7 +273,7 @@ function Verdict({ result, money, years, blurred, displayFont }) {
           ? 'The gap is ' + money(Math.abs(result.delta)) + ', inside the ' + money(result.band) + ' margin this model can actually resolve.'
           : 'By ' + money(Math.abs(result.delta)) + '.'}
       </div>
-      <div style={{ display: 'flex', gap: 32, marginTop: 18, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 'clamp(18px, 4vw, 32px)', marginTop: 18, flexWrap: 'wrap' }}>
         <Big label="Buy" value={money(buyNW)} />
         <Big label="Rent + invest" value={money(rentNW)} />
       </div>
@@ -279,14 +285,14 @@ function Big({ label, value }) {
   return (
     <div>
       <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>{label}</div>
-      <div className="tabular" style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-0.02em', marginTop: 2 }}>{value}</div>
+      <div className="tabular" style={{ fontSize: 'clamp(20px, 3.6vw, 26px)', fontWeight: 600, letterSpacing: '-0.02em', marginTop: 2 }}>{value}</div>
     </div>
   );
 }
 
 function Line({ label, value, strong }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
       <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{label}</span>
       <span className="tabular" style={{ fontSize: 14, fontWeight: strong ? 700 : 500 }}>{value}</span>
     </div>

@@ -873,7 +873,9 @@ window.FC.MobileMore = function MobileMore({ data, onNav }) {
     { id: 'investments', label: 'Investments', icon: 'chart',   desc: 'Holdings & DCA' },
     { id: 'networth',    label: 'Net worth',   icon: 'trend',   desc: 'History over time' },
     { id: 'import',      label: 'Import',      icon: 'upload',  desc: 'CSV from your bank' },
+    { id: 'insights',    label: 'Insights',    icon: 'zap',     desc: 'Where the money went' },
     { id: 'simulator',   label: 'Simulator',   icon: 'sparkles',desc: 'What-if forecasts' },
+    { id: 'rentbuy',     label: 'Rent vs. buy', icon: 'sliders', desc: 'Mortgage vs investing' },
     { id: 'settings',    label: 'Settings',    icon: 'settings', desc: 'Profile & preferences' },
   ];
 

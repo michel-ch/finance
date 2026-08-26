@@ -179,6 +179,7 @@
         recurring:'RecurringScreen', investments:'InvestmentsScreen', networth:'NetWorthScreen',
         cards:'CardsScreen', import:'ImportScreen', simulator:'SimulatorScreen',
         rentbuy:'RentBuyScreen',
+        insights:'InsightsScreen',
         profiles:'ProfilePickerScreen', onboarding:'OnboardingScreen',
         settings:'SettingsScreen',
       };

@@ -6,7 +6,7 @@ const seed = `
   localStorage.setItem('fc.session.v1', JSON.stringify({profileId:'p_t',loggedInAt:new Date().toISOString()}));
 `;
 
-const PAGES = ['home','accounts','transactions','forecast','goals','budgets','cards','recurring','investments','networth','import','simulator','rentbuy','settings'];
+const PAGES = ['home','accounts','transactions','forecast','goals','budgets','cards','recurring','investments','networth','import','simulator','rentbuy','insights','settings'];
 
 for (const p of PAGES) {
   test(`${p} renders without crash`, async ({ page }) => {

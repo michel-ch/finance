@@ -1,4 +1,27 @@
 // Desktop shell — sidebar nav + header. Hosts the active screen as children.
+//
+// Responsive: >=1024 full sidebar, 700-1023 an icon-only rail, <700 the rail
+// hides behind a drawer. This matters because mobile/page.js sends un-ported
+// screens to their desktop page, so these layouts are opened on phones.
+
+/** Viewport width, re-read on resize. */
+function useViewportWidth() {
+  const get = () => (typeof window !== 'undefined' ? window.innerWidth : 1440);
+  const [w, setW] = React.useState(get);
+  React.useEffect(() => {
+    let frame = null;
+    const onResize = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setW(get()));
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+  return w;
+}
 
 const { MoneyDisplay, Sparkline, StatusPill, ProgressRing, Icon, Avatar } = window.FC;
 
@@ -8,7 +31,18 @@ window.FC.DesktopShell = function DesktopShell({
   children, profile, query, setQuery,
 }) {
   const [notifOpen, setNotifOpen] = React.useState(false);
+  const [navOpen, setNavOpen] = React.useState(false);
   const notifications = buildNotifications();
+
+  // Responsive breakpoints. mobile/page.js routes un-ported screens to their
+  // desktop page, so these pages are genuinely opened on phones — the sidebar
+  // has to collapse rather than eat 240px of a 390px viewport.
+  const width = useViewportWidth();
+  const compact = width < 1024;   // icon-only rail
+  const mobile = width < 700;     // rail hidden behind a drawer
+  const sidebarWidth = compact ? 72 : 240;
+  // The drawer is 260px wide, so labels come back there; only the rail is icon-only.
+  const railOnly = compact && !mobile;
 
   const navItems = [
     { id: 'home',         label: 'Home',         icon: 'home' },
@@ -20,23 +54,43 @@ window.FC.DesktopShell = function DesktopShell({
     { id: 'rentbuy',      label: 'Rent vs. buy', icon: 'sliders' },
     { id: 'goals',        label: 'Goals',        icon: 'target' },
     { id: 'budgets',      label: 'Budgets',      icon: 'pie' },
+    { id: 'insights',     label: 'Insights',     icon: 'zap' },
     { id: 'recurring',    label: 'Recurring',    icon: 'repeat' },
     { id: 'investments',  label: 'Investments',  icon: 'chart' },
     { id: 'networth',     label: 'Net Worth',    icon: 'coins' },
     { id: 'import',       label: 'Import',       icon: 'upload' },
   ];
 
+  // On mobile the sidebar leaves the grid and becomes an overlay drawer.
+  const showSidebar = !mobile || navOpen;
+
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', minHeight: '100%', background: 'var(--bg)' }}>
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: mobile ? '1fr' : sidebarWidth + 'px 1fr',
+      minHeight: '100%', background: 'var(--bg)',
+    }}>
+      {mobile && navOpen && (
+        <div onClick={() => setNavOpen(false)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 40 }} />
+      )}
+
       {/* Sidebar */}
+      {showSidebar && (
       <aside style={{
         background: 'var(--surface)',
         borderRight: '1px solid var(--border)',
         display: 'flex', flexDirection: 'column',
-        position: 'sticky', top: 0, height: '100vh',
+        position: mobile ? 'fixed' : 'sticky',
+        top: 0, left: 0, height: '100vh',
+        width: mobile ? 260 : undefined,
+        zIndex: mobile ? 41 : undefined,
+        boxShadow: mobile ? 'var(--shadow-modal)' : undefined,
       }}>
         <div style={{
-          padding: '20px 16px 16px', display: 'flex', alignItems: 'center', gap: 10,
+          padding: railOnly ? '20px 0 16px' : '20px 16px 16px',
+          display: 'flex', alignItems: 'center', gap: 10,
+          justifyContent: railOnly ? 'center' : undefined,
           borderBottom: '1px solid var(--border)',
         }}>
           <div style={{
@@ -49,10 +103,12 @@ window.FC.DesktopShell = function DesktopShell({
           }}>
             ƒ
           </div>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.01em' }}>Cabinet</div>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', letterSpacing: '0.4px', textTransform: 'uppercase', fontWeight: 600 }}>Personal · EUR</div>
-          </div>
+          {!railOnly && (
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.01em' }}>Cabinet</div>
+              <div style={{ fontSize: 11, color: 'var(--text-tertiary)', letterSpacing: '0.4px', textTransform: 'uppercase', fontWeight: 600 }}>Personal · EUR</div>
+            </div>
+          )}
         </div>
 
         <nav style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
@@ -61,10 +117,12 @@ window.FC.DesktopShell = function DesktopShell({
             return (
               <button
                 key={it.id}
-                onClick={() => onNav(it.id)}
+                onClick={() => { setNavOpen(false); onNav(it.id); }}
+                title={railOnly ? it.label : undefined}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 10,
-                  padding: '8px 10px', borderRadius: 8,
+                  justifyContent: railOnly ? 'center' : undefined,
+                  padding: railOnly ? '10px 0' : '8px 10px', borderRadius: 8,
                   background: isActive ? 'var(--accent-tint)' : 'transparent',
                   color: isActive ? 'var(--accent)' : 'var(--text-secondary)',
                   fontWeight: isActive ? 600 : 500,
@@ -83,7 +141,7 @@ window.FC.DesktopShell = function DesktopShell({
                   }} />
                 )}
                 <Icon name={it.icon} size={18} />
-                <span style={{ flex: 1 }}>{it.label}</span>
+                {!railOnly && <span style={{ flex: 1 }}>{it.label}</span>}
               </button>
             );
           })}
@@ -92,6 +150,7 @@ window.FC.DesktopShell = function DesktopShell({
         <div style={{
           padding: 12, borderTop: '1px solid var(--border)',
           display: 'flex', alignItems: 'center', gap: 10,
+          flexDirection: railOnly ? 'column' : 'row',
         }}>
           <button
             type="button"
@@ -104,33 +163,44 @@ window.FC.DesktopShell = function DesktopShell({
             }}
           >
             <Avatar initials={profile.initials} size={32} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {profile.name}
+            {!railOnly && (
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {profile.name}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>switch profile</div>
               </div>
-              <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>switch profile</div>
-            </div>
+            )}
           </button>
           <button className="fc-btn fc-btn-ghost" style={{ width: 28, height: 28, padding: 0 }} onClick={() => onNav('settings')}>
             <Icon name="settings" size={16} />
           </button>
         </div>
       </aside>
+      )}
 
       {/* Main column */}
       <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <header style={{
           height: 60,
-          padding: '0 28px',
-          display: 'flex', alignItems: 'center', gap: 16,
+          padding: mobile ? '0 12px' : '0 28px',
+          display: 'flex', alignItems: 'center', gap: mobile ? 8 : 16,
           background: 'var(--bg)',
           borderBottom: '1px solid var(--border)',
           position: 'sticky', top: 0, zIndex: 5, backdropFilter: 'blur(12px)',
         }}>
+          {mobile && (
+            <button className="fc-btn fc-btn-ghost" aria-label="Open navigation"
+              style={{ width: 34, height: 34, padding: 0, flex: 'none' }}
+              onClick={() => setNavOpen(true)}>
+              <Icon name="grid" size={16} />
+            </button>
+          )}
           <div style={{
-            display: 'flex', alignItems: 'center', gap: 8,
+            display: mobile ? 'none' : 'flex', alignItems: 'center', gap: 8,
             background: 'var(--surface)', border: '1px solid var(--border)',
-            borderRadius: 8, padding: '0 12px', height: 34, width: 320,
+            borderRadius: 8, padding: '0 12px', height: 34,
+            flex: compact ? '1 1 auto' : '0 0 320px', minWidth: 0, maxWidth: 320,
           }}>
             <Icon name="search" size={16} color="var(--text-tertiary)" />
             <input
@@ -143,7 +213,7 @@ window.FC.DesktopShell = function DesktopShell({
             />
           </div>
 
-          <div style={{ flex: 1 }} />
+          {(!compact || mobile) && <div style={{ flex: 1 }} />}
 
           <button
             className="fc-btn fc-btn-ghost"
@@ -152,7 +222,7 @@ window.FC.DesktopShell = function DesktopShell({
             title="Toggle privacy blur"
           >
             <Icon name={blurred ? 'eye-off' : 'eye'} size={16} />
-            <span style={{ fontSize: 12 }}>{blurred ? 'Hidden' : 'Visible'}</span>
+            {!compact && <span style={{ fontSize: 12 }}>{blurred ? 'Hidden' : 'Visible'}</span>}
           </button>
 
           <button className="fc-btn fc-btn-ghost" style={{ width: 34, height: 34, padding: 0 }} onClick={onToggleTheme}>
@@ -184,7 +254,7 @@ window.FC.DesktopShell = function DesktopShell({
                   className="fc-card"
                   style={{
                     position: 'absolute', top: 42, right: 0,
-                    width: 340, maxHeight: 460, overflowY: 'auto',
+                    width: 'min(340px, calc(100vw - 32px))', maxHeight: 460, overflowY: 'auto',
                     background: 'var(--surface-raised)',
                     border: '1px solid var(--border)',
                     borderRadius: 'var(--r-card)',
@@ -244,15 +314,19 @@ window.FC.DesktopShell = function DesktopShell({
 
           <button
             className="fc-btn fc-btn-primary"
-            style={{ height: 34 }}
+            style={{ height: 34, padding: mobile ? '0 10px' : undefined, flex: 'none' }}
+            title="Add transaction"
             onClick={() => window.dispatchEvent(new CustomEvent('fc:add-transaction'))}
           >
             <Icon name="plus" size={16} />
-            <span>Add transaction</span>
+            {!mobile && <span>Add transaction</span>}
           </button>
         </header>
 
-        <main style={{ flex: 1, width: '100%', padding: '28px 32px 60px', overflow: 'auto' }} className="fc-scroll">
+        <main style={{
+          flex: 1, width: '100%', minWidth: 0, overflow: 'auto',
+          padding: mobile ? '20px 16px 80px' : '28px 32px 60px',
+        }} className="fc-scroll">
           {children}
         </main>
       </div>
