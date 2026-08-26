@@ -72,6 +72,27 @@ export function makeStore({
   return { FCStore: sandbox.FCStore, mem, warnings, localStorage };
 }
 
+// Load any Finch engine file (a browser IIFE that assigns onto `window`) into an
+// isolated context. Same trick as makeStore, but without the localStorage plumbing:
+// the pure engines (rentbuy.js) need nothing but `window` and `Math`.
+//   relPath : path under webapp/, e.g. 'rentbuy.js'
+//   extras  : extra sandbox globals (e.g. a stub FCStore for insights.js)
+// Returns the sandbox, so the caller picks the global it cares about.
+export function loadEngine(relPath, extras = {}) {
+  const src = readFileSync(join(HERE, '..', '..', 'webapp', relPath), 'utf8');
+  const warnings = [];
+  const sandbox = {
+    console: { log: () => {}, warn: (...a) => warnings.push(a.join(' ')), error: (...a) => warnings.push(a.join(' ')) },
+    Date: makeFixedDate(extras.now || '2026-06-10T12:00:00'),
+    ...extras,
+  };
+  sandbox.window = sandbox;
+  sandbox.warnings = warnings;
+  vm.createContext(sandbox);
+  vm.runInContext(src, sandbox, { filename: 'webapp/' + relPath });
+  return sandbox;
+}
+
 export function approx(actual, expected, eps = 1e-9) {
   return Math.abs(actual - expected) <= eps;
 }
