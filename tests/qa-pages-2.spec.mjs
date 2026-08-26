@@ -917,8 +917,18 @@ test.describe('recurring.html', () => {
     const errors = [];
     attachErrorCollector(page, errors);
     try {
+      // Date must stay in the future: tickRecurring() rolls a past nextDate
+      // forward on every boot, so a hardcoded one silently expires and the
+      // assertion below starts looking for a month the row no longer shows.
+      const future = new Date();
+      future.setDate(future.getDate() + 30);
+      const nextDate = future.getFullYear()
+        + '-' + String(future.getMonth() + 1).padStart(2, '0')
+        + '-' + String(future.getDate()).padStart(2, '0');
+      const expectedLabel = 'Next ' + future.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
       await page.goto(`${PROD}/login.html`);
-      await page.evaluate((profile) => {
+      await page.evaluate(({ profile, nextDate }) => {
         localStorage.clear();
         localStorage.setItem('fc.profiles.v1', JSON.stringify([profile]));
         localStorage.setItem('fc.session.v1', JSON.stringify({
@@ -932,15 +942,15 @@ test.describe('recurring.html', () => {
           currency: 'EUR',
           direction: 'out',
           freq: 'monthly',
-          nextDate: '2026-07-01',
+          nextDate: nextDate,
           account: 'Checking',
         }]));
-      }, PROFILE);
+      }, { profile: PROFILE, nextDate });
       await page.goto(`${PROD}/desktop/recurring.html`);
       await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 12_000 });
       await page.waitForTimeout(900);
 
-      await expect(page.getByText(/Next Jul 1/)).toBeVisible();
+      await expect(page.getByText(expectedLabel)).toBeVisible();
       await expect(page.getByText(/Invalid Date/)).toHaveCount(0);
       expect(errors).toEqual([]);
     } catch (e) {

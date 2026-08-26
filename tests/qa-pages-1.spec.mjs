@@ -397,11 +397,15 @@ test.describe('accounts.html (demo)', () => {
 
   test('Filter chip changes the rendered list count', async ({ page }) => {
     await bootDemo(page, 'accounts');
-    const allCount = await page.locator('main > div > div').nth(1).locator('div.fc-card').count();
+    // Count the account cards directly rather than by position: the screen now
+    // renders a motivational nudge between the header and the list, which the
+    // old `main > div > div` .nth(1) index picked up instead of the grid.
+    const cards = page.locator('main div.fc-card');
+    const allCount = await cards.count();
     // Click "savings" chip
     await page.locator('main button', { hasText: /^savings$/i }).first().click();
     await page.waitForTimeout(200);
-    const filteredCount = await page.locator('main > div > div').nth(1).locator('div.fc-card').count();
+    const filteredCount = await cards.count();
     const changed = filteredCount !== allCount;
     record({
       test: 'filter-chip-changes-list', page: 'accounts', pass: changed,
