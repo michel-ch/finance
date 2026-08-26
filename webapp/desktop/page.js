@@ -178,6 +178,7 @@
         goals:'GoalsScreen', accounts:'AccountsScreen', budgets:'BudgetsScreen',
         recurring:'RecurringScreen', investments:'InvestmentsScreen', networth:'NetWorthScreen',
         cards:'CardsScreen', import:'ImportScreen', simulator:'SimulatorScreen',
+        rentbuy:'RentBuyScreen',
         profiles:'ProfilePickerScreen', onboarding:'OnboardingScreen',
         settings:'SettingsScreen',
       };
