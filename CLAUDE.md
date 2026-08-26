@@ -1,0 +1,127 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+`AGENTS.md` at the repo root is the complete, self-contained agent guide (conventions,
+code-quality rules, testing policy, security constraints). Read it before non-trivial
+work. This file is the short orientation layer; where the two overlap, AGENTS.md wins.
+
+## Hard constraints
+
+- **No build step.** JSX is transpiled in the browser by Babel-standalone; React/ReactDOM
+  come from a CDN as UMD bundles. Do not add a bundler, ES module `import`/`export`, or a
+  `package.json` for the app. Components are IIFEs that register on `window.FC.*`.
+- **No backend, no network.** Zero `fetch`/XHR/WebSocket anywhere; all state is
+  `localStorage`. Adding a remote call breaks the core offline guarantee.
+- **No lint, no formatter, no type-check.** None are configured and none should be added.
+  Match the style of the file you are editing by hand and review your own diff.
+- **Two builds.** A sibling repo `C:\Users\mtx\Desktop\Finance-demo` mirrors `webapp/` and
+  `docs/` (auto-seeds mock data, port 8766; production starts empty, port 8765). Mirror
+  shared-source changes into it. See `docs/demo-vs-production.md`.
+
+## Commands
+
+Run the app (from repo root):
+
+```bat
+start.bat            :: serves webapp/ on http://localhost:8765
+down.bat             :: stops 8765 (prod) and 8766 (demo)
+py -3 serve.py 8765  :: manual equivalent, run from webapp/
+```
+
+`serve.py` is threaded, speaks HTTP/1.1 (keep-alive), and raises the listen backlog —
+each page opens ~20 connections, and without those three the OS resets the surplus and a
+random script goes missing. It sends `no-store` so JSX edits land on refresh; the test
+config passes `--cache` to turn that off, since re-transpiling every script on every
+navigation is what made the suite slow.
+
+Tests (from `tests/` — the only place npm is used; `npm install` there once):
+
+```bash
+npm run test:unit                    # node --test unit/*.test.mjs (engine, no browser)
+npm test                             # full Playwright suite; auto-starts both servers
+npm run test:all                     # unit + functional
+npx playwright test --project=crud-flows          # one suite
+npx playwright test --project=crud-flows -g "name" # one test
+npm run test:visual                  # separate config (visual.config.mjs)
+```
+
+Playwright projects (one per spec, defined in `tests/playwright.config.mjs`): `auth-nav`,
+`qa-auth`, `qa-settings`, `crud-flows`, `qa-pages-1..3`, `insights-rentbuy`,
+`smoke-verify`, `seed-verify`, `demo-seed`, `empty-prod`, `width-check`, `mobile-flows`.
+The config runs serially (`workers: 1`, `fullyParallel: false`). The Playwright `webServer`
+block starts *both* the production and demo servers, so `Finance-demo` must exist as a
+sibling directory for the full suite to run.
+
+Use `docs/verification-matrix.md` to pick the smallest meaningful check for a change.
+
+## Architecture
+
+Two shells over one source tree, each route a real `.html` page that mounts the same
+React shell with a different active screen (`onNav(id)` sets `location.href = id+'.html'`
+— real navigation, no SPA router, so every page load re-runs the auth guard).
+
+- `webapp/desktop/page.js` — sidebar shell, `screenMap` of 17 screen keys. The boot
+  guard waits for the *active* screen before rendering: Babel transpiles the JSX files
+  in order, so a late-loading screen would otherwise lose the race and silently fall
+  back to Home.
+- `webapp/mobile/page.js` — 6 bottom tabs (`home`, `transactions`, `forecast`, `goals`,
+  `add`, `more`).
+
+Three globals, no imports:
+
+- `window.FCStore` (`webapp/store.js`) — data API **and** money engine: `getFxRate`
+  (direct → inverse → EUR triangulation → 1:1 with warning), `buildForecast`, `addMonths`
+  (month-end clamping), `parseLocalDate`/`ymdLocal` (local midnight, avoids UTC drift),
+  `recompute` (re-derives balances/goal.current/budget.spent/card.cycleSpend from
+  transactions, skipping transfer rows), `tickRecurring`.
+- `window.FCAuth` (`webapp/auth.js`) — profiles, session, PIN (SHA-256, legacy djb2
+  fallback), idle lock.
+- `window.FCData` (`webapp/data.js`) — mock seed.
+- `window.FCInsights` (`webapp/insights.js`) — spending retrospective plus the
+  motivational helpers behind every screen's nudge (`goalPace`, `budgetPace`,
+  `recurringCost`, `savingsMomentum`, `netWorthMomentum`, `nudge`, `futureValue`).
+  Loaded on every page. Helpers return `null` rather than guess when inputs are thin.
+- `window.FCRentBuy` (`webapp/rentbuy.js`) — rent-vs-buy simulation with a France (2026)
+  preset. Loaded only by `desktop/rentbuy.html`.
+
+Persistence: `localStorage`, per-profile namespaced `fc.data.{profileId}.{table}` across
+14 tables; global keys `fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`.
+
+**Transactions come in two shapes, deliberately.** Seed and demo rows carry `category`
+(a NAME), `account` (a NAME), `amount`, and a precomputed `currencyConverted`. Rows from
+the CRUD modals carry `categoryId`, `accountId`, `amountOriginal` — `crud-modals.jsx`
+writes both and calls the old fields "legacy mirrors for screens using old shape".
+Grouping by `categoryId` alone returns **nothing** for demo data. `store.js` absorbs this
+via `txAccountAmount`/`txMatchesAccount`; `insights.js` via its own `readTx`. Transfers
+are flagged `t.transfer` (boolean) — there is no `transferId`. Budget caps live in
+`amount` (legacy mirror `budget`); goal progress in `current`.
+
+Boot order in `page.js`: `requireSession` (→ `login.html`, or `pin.html` when idle-locked)
+→ `loadOpts` → `seedIfEmpty` + `seedFxIfEmpty` → `tickRecurring` → `buildLiveData(profile)`
+→ render.
+
+Refresh-on-save is event-driven, not prop-driven: modals dispatch custom DOM events
+(`fc:tx-saved`, `fc:account-saved`, `fc:goal-saved`, `fc:budget-saved`,
+`fc:recurring-saved`, `fc:card-saved`, `fc:holdings-changed`, plus `fc:edit-*` openers)
+and `page.js` re-runs `buildLiveData`. Do not bypass this with direct DOM data flow, and
+do not touch `localStorage` directly when an `FCStore` method exists.
+
+## Testing policy (short form)
+
+Engine logic (`store.js`) → unit tests in `tests/unit/store-engine*.test.mjs` via the
+`node:vm` harness (clock is pinned; do not use wall-clock time). User flows → a Playwright
+project. Render-crash risk → import `test`/`expect` from `./no-page-errors.mjs` and add
+new page ids to the `PAGES` array in `smoke-verify.spec.mjs`. Every bug fix gets a
+regression test, written red first. Never weaken or skip a test to make the suite pass.
+
+## Navigation
+
+Code is the source of truth; `docs/` records intent. When they disagree, trust the code
+and flag it. Routing docs: `docs/codex-map.md` (repo map), `docs/context-scopes.md`
+(task → files), `docs/codex-workflows.md`, `docs/verification-matrix.md`. Deep references:
+`docs/architecture.md`, `docs/data-model.md`, `docs/architecture-fluxes.md` (F1..F21 flux
+list) and `docs/diagrams/` (keep `.mmd` and `.drawio` in sync when structure changes).
+
+Keep out of wide searches: `tests/node_modules/`, `tests/playwright-report/`,
+`test-results/`, `screenshots/`, `export_UI/` (read-only mockups), `graphify-out/`.
