@@ -1,7 +1,7 @@
 // Home / Dashboard — desktop.
 // Hero net worth, account row, forecast peek, goals strip, upcoming bills, recent transactions.
 
-const { MoneyDisplay, Sparkline, StatusPill, ProgressRing, Icon, Avatar, formatMoney } = window.FC;
+const { MoneyDisplay, Sparkline, StatusPill, ProgressRing, Icon, Avatar, formatMoney, ScreenNudge } = window.FC;
 
 window.FC.HomeScreen = function HomeScreen({ blurred, density, displayFont, data, onNav }) {
   const compact = density === 'compact';
@@ -25,9 +25,11 @@ window.FC.HomeScreen = function HomeScreen({ blurred, density, displayFont, data
         </span>
       </div>
 
+      <ScreenNudge id="home" data={data} onNav={onNav} />
+
       {/* Hero + Forecast peek side by side */}
       <div style={{
-        display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 20,
+        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20,
       }}>
         <HeroBlock data={data} blurred={blurred} displayFont={displayFont} />
         <ForecastPeekCard data={data} blurred={blurred} onNav={onNav} />
@@ -40,7 +42,7 @@ window.FC.HomeScreen = function HomeScreen({ blurred, density, displayFont, data
         action={<button className="fc-btn fc-btn-ghost" onClick={() => onNav('accounts')} style={{ height: 28, padding: '0 8px', fontSize: 13 }}>View all <Icon name="chevron" size={14}/></button>}
       >
         <div style={{
-          display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12,
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12,
         }}>
           {data.accounts.map(acc => (
             <AccountCard key={acc.id} account={acc} blurred={blurred} onNav={onNav} />
@@ -49,13 +51,13 @@ window.FC.HomeScreen = function HomeScreen({ blurred, density, displayFont, data
       </Section>
 
       {/* Two-col: Goals + Bills */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
         <Section
           title="Goals"
           subtitle={`${data.goals.length} active${data.goals.filter(g => g.status === 'slipping' || g.status === 'off-track').length ? ' · ' + data.goals.filter(g => g.status === 'slipping' || g.status === 'off-track').length + ' needs attention' : ''}`}
           action={<button className="fc-btn fc-btn-ghost" onClick={() => onNav('goals')} style={{ height: 28, padding: '0 8px', fontSize: 13 }}>View all <Icon name="chevron" size={14}/></button>}
         >
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
             {data.goals.slice(0, 3).map(g => <GoalMiniCard key={g.id} goal={g} blurred={blurred} />)}
           </div>
         </Section>

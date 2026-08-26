@@ -2,7 +2,7 @@
 // Aggregate balance line: solid past, dashed future, variance band, event markers,
 // red zone shading, goal overlays, and a "Simulate purchase" what-if input.
 
-const { MoneyDisplay, StatusPill, Icon, formatMoney } = window.FC;
+const { MoneyDisplay, StatusPill, Icon, formatMoney, ScreenNudge } = window.FC;
 
 window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont }) {
   const [horizon, setHorizon] = React.useState(60);
@@ -97,8 +97,10 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
         </div>
       </div>
 
+      <ScreenNudge id="forecast" data={data} />
+
       {/* Stat row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
         <StatTile label="Today's liquid" value={projection[0]?.v} currency={baseCurrency} blurred={blurred} display={displayFont} />
         <StatTile label="Projected end" value={projection[projection.length - 1]?.v} currency={baseCurrency} blurred={blurred} sub={`in ${horizon}d`} />
         <StatTile label="Lowest point" value={lowest.v} blurred={blurred}
@@ -110,7 +112,7 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
       </div>
 
       {/* Chart + side panel */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20 }}>
         <div className="fc-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <ChartLegend />
           <ForecastChart

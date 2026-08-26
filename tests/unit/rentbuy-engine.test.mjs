@@ -148,18 +148,6 @@ test('verdict reports even inside the band and picks a side outside it', () => {
 });
 
 // ---------------------------------------------------------------------------
-// futureValue - shared with the insights engine
-// ---------------------------------------------------------------------------
-
-test('futureValue: zero rate is a plain sum of contributions', () => {
-  assert.ok(approx(FCRentBuy.futureValue(100, 0, 5), 6000, 1e-9));
-});
-
-test('futureValue: positive rate exceeds the plain sum', () => {
-  assert.ok(FCRentBuy.futureValue(240, 0.06, 5) > 240 * 60);
-});
-
-// ---------------------------------------------------------------------------
 // France preset (Annex A)
 // ---------------------------------------------------------------------------
 

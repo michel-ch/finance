@@ -1,6 +1,6 @@
 // Transactions screen — search, filters, grouped-by-day list, multi-currency rows.
 
-const { MoneyDisplay, StatusPill, Icon, formatMoney } = window.FC;
+const { MoneyDisplay, StatusPill, Icon, formatMoney, ScreenNudge } = window.FC;
 
 window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, data }) {
   const [filterAccount, setFilterAccount] = React.useState('all');
@@ -113,9 +113,10 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
           Add
         </button>
       </div>
+      <ScreenNudge id="transactions" data={data} />
 
       {/* Stat strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
         <SmallStat label="Inflow" value={totalInflow} blurred={blurred} colorize />
         <SmallStat label="Outflow" value={totalSpend} blurred={blurred} colorize />
         <SmallStat label="Net" value={totalInflow + totalSpend} blurred={blurred} colorize />

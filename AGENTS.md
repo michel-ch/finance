@@ -27,12 +27,19 @@ bundler, and no network access at runtime. Do not describe or add a backend.
   not introduce one unless explicitly asked; match the existing code style by hand.
 - **Test:** From `C:\Users\mtx\desktop\Finance\tests`:
   - `npm run test:unit` -> `node --test "unit/*.test.mjs"` (engine unit tests, no browser, no server).
+    Covers `store-engine`, `store-engine-extra`, `rentbuy-engine`, `insights-engine`,
+    and `insights-motivation`. `harness.mjs` exposes `makeStore()` and `loadEngine()`,
+    the latter taking one file or several loaded in page order.
   - `npm test` -> `playwright test` (whole functional suite; both servers auto-start).
   - `npm run test:all` -> unit + functional.
   - Per-suite scripts: `test:auth-nav`, `test:qa-auth`, `test:qa-settings`, `test:crud`,
     `test:width`, `test:mobile`, `test:visual`. Any spec can also be run as a named
     project: `npx playwright test --project=<name>`.
-  - Suite size: ~220 functional tests + ~21 unit tests.
+  - Suite size: ~110 functional tests + ~84 unit tests.
+  - The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded
+    with a raised listen backlog because each page opens ~20 connections at once; the
+    `--cache` flag drops the dev no-store headers, which would otherwise make every
+    navigation re-download and re-transpile every script.
 - **Type-check:** None. This is plain JavaScript; there is no TypeScript and no `tsc`.
 
 ## Navigation
@@ -130,10 +137,10 @@ The step-by-step method (Mermaid authoring, conversion, verification) is documen
 
 Two shells over the same source tree:
 
-- **Desktop** - `webapp/desktop/page.js` boots; sidebar navigation; a `screenMap` of 15
+- **Desktop** - `webapp/desktop/page.js` boots; sidebar navigation; a `screenMap` of 17
   keys: `home`, `forecast`, `transactions`, `goals`, `accounts`, `budgets`, `recurring`,
-  `investments`, `networth`, `cards`, `import`, `simulator`, `profiles`, `onboarding`,
-  `settings`.
+  `investments`, `networth`, `cards`, `import`, `simulator`, `rentbuy`, `insights`,
+  `profiles`, `onboarding`, `settings`.
 - **Mobile** - `webapp/mobile/page.js` boots; 6 bottom tabs: `home`, `transactions`,
   `forecast`, `goals`, `add`, `more`.
 
@@ -145,6 +152,20 @@ Globals on `window`:
 - `window.FCAuth` (`webapp/auth.js`) - profiles, session, PIN (SHA-256, legacy djb2
   fallback).
 - `window.FCData` (`webapp/data.js`) - the mock seed.
+- `window.FCInsights` (`webapp/insights.js`) - spending retrospective + the motivational
+  helpers every screen's nudge uses (`goalPace`, `budgetPace`, `recurringCost`,
+  `savingsMomentum`, `netWorthMomentum`, `nudge`, `futureValue`). Loaded on every page.
+- `window.FCRentBuy` (`webapp/rentbuy.js`) - the rent-vs-buy simulation, with a France
+  (2026) preset. Loaded only by `desktop/rentbuy.html`.
+
+**Transactions come in two shapes.** Seed and demo rows carry `category` (a NAME),
+`account` (a NAME), `amount`, and a precomputed `currencyConverted`; rows written by the
+CRUD modals carry `categoryId`, `accountId`, `amountOriginal`. `crud-modals.jsx` writes
+both and calls the old fields "legacy mirrors for screens using old shape". Code that
+groups by `categoryId` alone returns nothing for demo data. `store.js` handles this with
+`txAccountAmount` / `txMatchesAccount`; `insights.js` has its own `readTx` normalizer.
+Transfers are flagged `t.transfer` (a boolean) - there is no `transferId` field. Budget
+caps live in `amount` (mirror `budget`), and goal progress in `current`.
 
 Persistence is `localStorage`, per-profile namespaced as `fc.data.{profileId}.{table}`.
 Global auth keys: `fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`. The 14 tables:

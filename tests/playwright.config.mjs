@@ -34,7 +34,12 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'python -m http.server 8765 --bind 127.0.0.1 --directory ../webapp',
+      // serve.py, not `python -m http.server`: the latter is single-threaded and
+      // resets connections when a page opens its ~17 script tags at once.
+      // --cache because the dev default is no-store, which would make every
+      // navigation re-download and re-transpile all of them.
+      command: 'python serve.py 8765 --cache',
+      cwd: '../webapp',
       url: 'http://127.0.0.1:8765/login.html',
       reuseExistingServer: true,
       timeout: 30_000,
@@ -42,7 +47,8 @@ export default defineConfig({
       stderr: 'ignore',
     },
     {
-      command: 'python -m http.server 8766 --bind 127.0.0.1 --directory ../../Finance-demo/webapp',
+      command: 'python serve.py 8766 --cache',
+      cwd: '../../Finance-demo/webapp',
       url: 'http://127.0.0.1:8766/login.html',
       reuseExistingServer: true,
       timeout: 30_000,

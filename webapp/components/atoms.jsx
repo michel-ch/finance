@@ -285,3 +285,72 @@ FC.Avatar = function Avatar({ initials, size = 32, color }) {
     </div>
   );
 };
+
+// ──────────────────────────────────────────────────────────
+// Nudge — the motivational callout used across the money screens.
+//
+// Takes the object FCInsights.nudge() returns and renders it, or renders
+// nothing when there is nothing honest to say. Screens can pass the engine
+// result straight through without a null check of their own.
+
+FC.Nudge = function Nudge({ nudge, onNav, style }) {
+  if (!nudge || !nudge.title) return null;
+
+  const tones = {
+    good:    { border: 'var(--positive)', tint: 'var(--positive-soft)', icon: 'check',    color: 'var(--positive)' },
+    warn:    { border: 'var(--warning)',  tint: 'var(--warning-soft)',  icon: 'alert',    color: 'var(--warning)' },
+    bad:     { border: 'var(--negative)', tint: 'var(--negative-soft)', icon: 'alert',    color: 'var(--negative)' },
+    neutral: { border: 'var(--border)',   tint: 'var(--surface-sunken)', icon: 'info',    color: 'var(--text-secondary)' },
+  };
+  const t = tones[nudge.tone] || tones.neutral;
+
+  return (
+    <div style={Object.assign({
+      display: 'flex', alignItems: 'flex-start', gap: 12,
+      padding: '14px 16px', borderRadius: 12, minWidth: 0,
+      background: t.tint,
+      borderLeft: '3px solid ' + t.border,
+    }, style)}>
+      <div style={{ color: t.color, flex: 'none', marginTop: 1 }}>
+        <FC.Icon name={t.icon} size={17} />
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 600, lineHeight: '20px' }}>{nudge.title}</div>
+        {nudge.detail && (
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3, lineHeight: '18px' }}>
+            {nudge.detail}
+          </div>
+        )}
+      </div>
+      {nudge.action && onNav && (
+        <button className="fc-btn fc-btn-ghost" style={{ height: 28, flex: 'none', fontSize: 12 }}
+          onClick={() => onNav(nudge.action)}>
+          Look
+        </button>
+      )}
+    </div>
+  );
+};
+
+// Screen-level convenience wrapper: asks the engine for this screen's single
+// most actionable message and renders it, or renders nothing. Keeps the ctx
+// plumbing in one place so a screen only needs one line.
+
+FC.ScreenNudge = function ScreenNudge({ id, data, onNav, style }) {
+  const nudge = React.useMemo(function () {
+    if (!window.FCInsights || !window.FCInsights.nudge) return null;
+    const d = data || {};
+    return window.FCInsights.nudge(id, {
+      baseCurrency: (d.profile && d.profile.baseCurrency) || 'EUR',
+      accounts: d.accounts,
+      cards: d.cards,
+      goals: d.goals,
+      budgets: d.budgets,
+      bills: d.bills,
+      transactions: d.transactions,
+      forecast: d.forecast,
+    });
+  }, [id, data]);
+
+  return <FC.Nudge nudge={nudge} onNav={onNav} style={style} />;
+};

@@ -1,7 +1,7 @@
 // Additional screens: Profile picker, Onboarding, Cards, Import, Simulator,
 // plus ETF benchmark compare. All exported to window.FC.
 
-const { MoneyDisplay, Sparkline, StatusPill, Icon, Avatar, formatMoney } = window.FC;
+const { MoneyDisplay, Sparkline, StatusPill, Icon, Avatar, formatMoney, ScreenNudge } = window.FC;
 
 // ────────────────────────────────────────────────────────────
 // Profile picker — Netflix-style, full bleed.
@@ -131,7 +131,7 @@ window.FC.OnboardingScreen = function OnboardingScreen({ onNav }) {
 
       <div className="fc-card" style={{ padding: 20 }}>
         <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 12 }}>Base currency</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8 }}>
           {['EUR', 'USD', 'GBP', 'CHF'].map(c => (
             <button key={c} onClick={() => setBase(c)}
               style={{
@@ -254,6 +254,7 @@ window.FC.CardsScreen = function CardsScreen({ blurred, data }) {
           <Icon name="plus" size={14} /> Add card
         </button>
       </div>
+      <ScreenNudge id="cards" data={data} />
 
       {credit.length > 0 && (
         <div className="fc-card" style={{ padding: 24, display: 'flex', gap: 32, alignItems: 'flex-start' }}>
@@ -287,14 +288,14 @@ window.FC.CardsScreen = function CardsScreen({ blurred, data }) {
 
       {credit.length > 0 && <h2 style={{ margin: '4px 0 -8px', fontSize: 16, fontWeight: 600 }}>Credit cards</h2>}
       {credit.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
           {credit.map(c => <CreditCardTile key={c.id} card={c} blurred={blurred} baseCurrency={baseCurrency} />)}
         </div>
       )}
 
       {debit.length > 0 && <h2 style={{ margin: '4px 0 -8px', fontSize: 16, fontWeight: 600 }}>Debit cards</h2>}
       {debit.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
           {debit.map(c => <DebitCardTile key={c.id} card={c} blurred={blurred} baseCurrency={baseCurrency} />)}
         </div>
       )}
@@ -418,7 +419,7 @@ window.FC.ImportScreen = function ImportScreen({ data, blurred }) {
       </div>
 
       {/* Summary */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
         <SummaryStat label="Auto-categorized" value={s.autoMatched} accent="var(--positive)" />
         <SummaryStat label="Need review"      value={s.needsCategory} accent="var(--warning)" />
         <SummaryStat label="Duplicates"       value={s.duplicates} accent="var(--negative)" />
@@ -547,7 +548,7 @@ window.FC.SimulatorScreen = function SimulatorScreen({ data, blurred, displayFon
         <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>Simulate a purchase against your forecast and goals.</div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '380px 1fr', gap: 20, alignItems: 'flex-start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20, alignItems: 'flex-start' }}>
         {/* Form */}
         <div className="fc-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>

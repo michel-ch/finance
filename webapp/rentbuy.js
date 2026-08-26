@@ -57,19 +57,6 @@
     return principal * monthlyRate / (1 - Math.pow(1 + monthlyRate, -months));
   }
 
-  /**
-   * Future value of a level monthly contribution compounded monthly.
-   * Shared with the insights engine so "what this leak costs you" and the
-   * renter's portfolio use one implementation.
-   */
-  function futureValue(monthlyContribution, annualRate, years) {
-    var months = Math.round(years * 12);
-    if (!months) return 0;
-    var rm = monthlyToRate(annualRate, false);
-    if (rm === 0) return monthlyContribution * months;
-    return monthlyContribution * (Math.pow(1 + rm, months) - 1) / rm;
-  }
-
   // DEVIATION 1 (spec section 7): the spec's widget uses r_i/12, which compounds
   // to more than r_i over a year. We default to the exact-annual form the spec
   // offers as the alternative; `nominalMonthly` restores the widget behaviour.
@@ -252,7 +239,6 @@
 
   window.FCRentBuy = {
     simulate: simulate,
-    futureValue: futureValue,
     annuity: annuity,
     PRESETS: PRESETS,
     WRAPPERS: WRAPPERS,

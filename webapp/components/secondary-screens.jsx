@@ -1,7 +1,7 @@
 // Lighter screens for the rest: Accounts, Budgets, Recurring, Investments, Net Worth.
 // Each is full-fidelity but we don't repeat the deep complexity of Forecast/Goals.
 
-const { MoneyDisplay, Sparkline, StatusPill, Icon, formatMoney } = window.FC;
+const { MoneyDisplay, Sparkline, StatusPill, Icon, formatMoney, ScreenNudge } = window.FC;
 
 // ──────────────────────────────────────────────────────────
 // Accounts
@@ -47,8 +47,9 @@ window.FC.AccountsScreen = function AccountsScreen({ blurred, data }) {
           <Icon name="plus" size={14} /> Add account
         </button>
       </div>
+      <ScreenNudge id="accounts" data={data} />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
         {accounts.map(acc => {
           const trend = acc.spark && acc.spark.length ? acc.spark[acc.spark.length - 1] - acc.spark[0] : 0;
           const positive = trend >= 0;
@@ -151,6 +152,7 @@ window.FC.BudgetsScreen = function BudgetsScreen({ blurred, data }) {
         <button className="fc-btn fc-btn-secondary" style={{ height: 34 }}
           onClick={() => window.dispatchEvent(new CustomEvent('fc:edit-budget'))}>Edit budgets</button>
       </div>
+      <ScreenNudge id="budgets" data={data} />
 
       {/* Overall */}
       <div className="fc-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -320,6 +322,7 @@ window.FC.RecurringScreen = function RecurringScreen({ blurred, data }) {
           <Icon name="plus" size={14} /> Add rule
         </button>
       </div>
+      <ScreenNudge id="recurring" data={data} />
 
       {Object.entries(groups).filter(([, rules]) => rules.length > 0).map(([freq, rules]) => (
         <div key={freq}>
@@ -459,8 +462,9 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({ blurred, data, displa
           <Icon name="plus" size={14} /> Add holding
         </button>
       </div>
+      <ScreenNudge id="investments" data={data} />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
         <div className="fc-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
             Portfolio value · in {baseCurrency}
@@ -662,6 +666,7 @@ window.FC.NetWorthScreen = function NetWorthScreen({ blurred, data, displayFont 
         <button className="fc-btn fc-btn-secondary" style={{ height: 34 }}
           onClick={() => exportNetWorthPng()}>Export PNG</button>
       </div>
+      <ScreenNudge id="networth" data={data} />
 
       <div className="fc-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
@@ -682,7 +687,7 @@ window.FC.NetWorthScreen = function NetWorthScreen({ blurred, data, displayFont 
         <FakeChart blurred={blurred} exportId="networth-chart" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20 }}>
         <div className="fc-card" style={{ padding: 20 }}>
           <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 12 }}>Allocation</div>
           <Treemap accounts={allocationAssets} baseCurrency={baseCurrency} blurred={blurred} />

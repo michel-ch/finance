@@ -100,8 +100,8 @@ erDiagram
     string id
     string accountId
     string categoryId
-    string transferId
-    number amount
+    bool transfer
+    number amountOriginal
   }
   recurring {
     string id
@@ -112,12 +112,14 @@ erDiagram
   goals {
     string id
     number target
-    number saved
+    number current
   }
   budgets {
     string id
     string categoryId
-    number cap
+    string month
+    number amount
+    number spent
   }
   holdings {
     string id

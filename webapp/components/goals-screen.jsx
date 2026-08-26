@@ -1,6 +1,6 @@
 // Goals screen — list with progress rings + status pills, and a detail view.
 
-const { MoneyDisplay, StatusPill, ProgressRing, Icon, formatMoney } = window.FC;
+const { MoneyDisplay, StatusPill, ProgressRing, Icon, formatMoney, ScreenNudge } = window.FC;
 
 window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
   const goals = data.goals || [];
@@ -56,8 +56,9 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
           <Icon name="plus" size={14} /> New goal
         </button>
       </div>
+      <ScreenNudge id="goals" data={data} />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
         {data.goals.map(g => (
           <button
             key={g.id}
@@ -113,7 +114,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
       </div>
 
       {/* Detail panel */}
-      <div className="fc-card" style={{ padding: 28, display: 'grid', gridTemplateColumns: '300px 1fr', gap: 32 }}>
+      <div className="fc-card" style={{ padding: 28, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 32 }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
           <ProgressRing
             value={progress}
@@ -127,7 +128,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
             <div style={{ fontSize: 18, fontWeight: 600, marginTop: 4, letterSpacing: '-0.01em' }}>{active.title}</div>
           </div>
           <StatusPill status={activeStatus} />
-          <div style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 8 }}>
+          <div style={{ width: '100%', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginTop: 8 }}>
             <KV label="Saved" value={<MoneyDisplay amount={active.current} currency={activeCurrency} size="body" blurred={blurred} />} />
             <KV label="Target" value={<MoneyDisplay amount={active.target} currency={activeCurrency} size="body" blurred={blurred} />} />
             <KV label="Per month" value={<MoneyDisplay amount={active.contribMonthly} currency={activeCurrency} size="body" blurred={blurred} />} />
@@ -179,7 +180,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
                 <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 10 }}>
                   Concrete actions
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
                   <Suggestion
                     label={`Add ${formatMoney(extraMonthly, ccy)}/month`}
                     detail={`Lift to ${formatMoney(requiredMonthly, ccy)}/mo to hit your deadline.`}
