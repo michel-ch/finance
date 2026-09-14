@@ -8,15 +8,23 @@ this is the agent-facing summary.
 
 Two layers live under `tests/`:
 
-1. **Unit** (`tests/unit/`) - fast, browser-free `node --test` coverage of the pure money
-   engine in `webapp/store.js`. The harness loads `store.js` in a `node:vm` sandbox with a
-   stubbed `localStorage` and a pinnable clock for deterministic date math.
+1. **Unit** (`tests/unit/`) - fast, browser-free `node --test` coverage of the pure
+   engines: `webapp/store.js`, `webapp/rentbuy.js` and `webapp/insights.js`. The harness
+   exposes `makeStore()` (store.js in a `node:vm` sandbox with a stubbed `localStorage`
+   and a pinnable clock) and `loadEngine()`, which takes one engine file or several
+   loaded in page order.
 2. **Functional / E2E** - Playwright specs driving the real app in Chromium. One
    consolidated `tests/playwright.config.mjs` runs each spec as a named **project** and
    auto-starts both static servers (prod `127.0.0.1:8765`, demo `127.0.0.1:8766`),
    reusing any already running. Demo projects need the sibling `Finance-demo` checkout.
 
-Suite size: ~220 functional tests + ~21 unit tests.
+Suite size: ~232 functional tests + 84 unit tests.
+
+The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded, speaks
+HTTP/1.1 (keep-alive) and raises the listen backlog: each page opens ~20 connections, and
+without those the OS resets the surplus, which surfaces as a randomly missing script and a
+blank page. `--cache` drops the dev `no-store` headers, which would otherwise make every
+navigation re-download and re-transpile every script.
 
 ## Commands
 

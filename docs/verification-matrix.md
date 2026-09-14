@@ -29,6 +29,8 @@ Run npm scripts from `C:/Users/mtx/Desktop/Finance/tests`.
 | Home, accounts, cards, transactions | `rtk npx playwright test --project=qa-pages-1` |
 | Forecast, goals, budgets, recurring, simulator | `rtk npx playwright test --project=qa-pages-2` |
 | Import, investments, net worth | `rtk npx playwright test --project=qa-pages-3` |
+| Insights, nudges, rent vs. buy (engine) | `rtk npm run test:unit` |
+| Insights, nudges, rent vs. buy (browser) | `rtk npx playwright test --project=insights-rentbuy` |
 | Mobile add + forecast | `rtk npm run test:mobile` |
 | Desktop/mobile render smoke and screenshots | `rtk npm run test:visual` |
 | Width and mobile overflow | `rtk npm run test:width` |

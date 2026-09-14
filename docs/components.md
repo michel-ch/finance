@@ -23,6 +23,8 @@ const { MoneyDisplay, Sparkline, Icon } = window.FC;
 | `ProgressRing` | Circular progress indicator | `value` (0..1), `size` |
 | `Icon` | Outlined Lucide-style icons. ~42 names: home, wallet, list, trend, target, pie, repeat, chart, coins, settings, eye, eye-off, plus, search, filter, chevron, chevron-down, arrow, arrow-up, arrow-down, bell, calendar, sparkles, sun, moon, check, alert, lock, info, upload, user, credit-card, sim, grid, sliders, play, star, coffee, car, bag, zap, drop, box, **trash**, **x** | `name`, `size`, `color`, `strokeWidth` |
 | `Avatar` | Initials in a circle | `initials`, `size`, `color` |
+| `Nudge` | Motivational callout. Renders nothing when handed a falsy nudge, so screens can pass an engine result straight through | `nudge` (`{tone, title, detail, action}`), `onNav`, `style` |
+| `ScreenNudge` | Asks `FCInsights.nudge(id, ctx)` for this screen's single most actionable message and renders it. One line per screen | `id`, `data`, `onNav`, `style` |
 
 ### `MoneyDisplay` rules
 
@@ -58,6 +60,8 @@ function HomeScreen({ blurred, density, displayFont, data, onNav }) { ... }
 | `OnboardingScreen` | `extra-screens.jsx`, overridden by `desktop/onboarding-flow.jsx` | §18.1 |
 | `CardsScreen` | `extra-screens.jsx` | §18.3 (cards subsection) |
 | `SimulatorScreen` | `extra-screens.jsx` | §18.9 ("Can I afford this?") |
+| `RentBuyScreen` | `rentbuy-screen.jsx` | post-v1 (rent vs. buy simulation) |
+| `InsightsScreen` | `insights-screen.jsx` | post-v1 (spending retrospective) |
 | `ProfilePickerScreen` | `extra-screens.jsx` | §5 (deferred UX) |
 
 ### The "override" pattern

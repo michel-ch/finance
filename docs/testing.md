@@ -19,9 +19,12 @@ tests/
 ├── qa-pages-1.global-setup.mjs   # ndjson cleanup, wired as the run's globalSetup
 ├── qa-pages-1.global-teardown.mjs
 ├── unit/
-│   ├── harness.mjs               # Loads store.js in a node:vm sandbox + pinnable clock
+│   ├── harness.mjs               # makeStore() + loadEngine() in a node:vm sandbox, pinnable clock
 │   ├── store-engine.test.mjs     # 14 unit tests: FX, forecast, addMonths, recompute, tickRecurring
-│   └── store-engine-extra.test.mjs # 7 more: multi-currency forecast, goal recompute, fx triangulation
+│   ├── store-engine-extra.test.mjs # 7 more: multi-currency forecast, goal recompute, fx triangulation
+│   ├── rentbuy-engine.test.mjs   # 18: spec section 11 validation checks + France preset invariants
+│   ├── insights-engine.test.mjs  # 16: dual tx shape, transfer exclusion, FX, baseline, empty state
+│   └── insights-motivation.test.mjs # 29: futureValue, goalPace, budgetPace, recurringCost, momentum, nudge()
 ├── auth-nav.spec.mjs             # End-to-end auth + navigation
 ├── qa-auth.spec.mjs              # Splash routing + signup + login + PIN + onboarding
 ├── qa-settings.spec.mjs          # Settings sections + sidebar + chrome + shortcuts
@@ -29,6 +32,7 @@ tests/
 ├── qa-pages-1.spec.mjs           # Home / accounts / cards / transactions
 ├── qa-pages-2.spec.mjs           # Forecast / simulator / goals / budgets / recurring
 ├── qa-pages-3.spec.mjs           # Investments / networth / import (+ downloads)
+├── insights-rentbuy.spec.mjs     # Rent vs. buy + Insights + the nudge on ordinary screens
 ├── smoke-verify.spec.mjs         # Per-page render-without-crash (mock seed)
 ├── empty-prod.spec.mjs           # Per-page render-without-crash (no user data)
 ├── seed-verify.spec.mjs          # prod starts empty / demo auto-seeds (+ store recompute/restore)
@@ -72,8 +76,16 @@ npx playwright test --project=mobile-flows
 ```
 
 `npm test` runs the entire functional matrix in one command (it used to run only
-`auth-nav`). Last full run: **220 passed, 1 skipped** (~9.6 min, workers=1) plus
-**21 unit tests**.
+`auth-nav`). Last full run: **231 passed, 1 skipped** (~10.4 min, workers=1) plus
+**84 unit tests**.
+
+The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded, speaks
+HTTP/1.1 (keep-alive) and raises the listen backlog. Without those, a page opening its
+~20 script tags overflows the default backlog of 5, the OS resets the surplus connections,
+and a random script goes missing — which showed up as blank pages and wildly variable
+results rather than as an error. Fixing it took the suite from ~43 min to ~10 min and,
+more importantly, from 176 tests actually completing to 232. `--cache` drops the dev
+`no-store` headers so each navigation does not re-download and re-transpile everything.
 
 ## Fail-on-page-error
 
@@ -109,7 +121,8 @@ Run after any change to `webapp/store.js` — it's the fastest regression gate.
 | `qa-pages-1` | Home / Accounts / Cards / Transactions — every button, filter chip, row click, empty state | 31 |
 | `qa-pages-2` | Forecast / Simulator / Goals / Budgets / Recurring — horizon picker, sliders, modals, month arrows | 30 |
 | `qa-pages-3` | Investments / Net Worth / Import — CSV + PNG downloads, 3-step import flow | 22 |
-| `smoke-verify` | Each of the 13 desktop pages renders >20 nodes with no page error (mock seed) | 13 |
+| `insights-rentbuy` | Rent vs. buy verdict + France preset + goal write path; Insights biggest hits, transfer exclusion, empty state; the Home and Budgets nudges | 9 |
+| `smoke-verify` | Each of the 15 desktop pages renders >20 nodes with no page error (mock seed) | 15 |
 | `empty-prod` | Each page renders with only credentials + categories (production safety net) | 13 |
 | `seed-verify` | prod profile starts empty / demo auto-seeds; plus store recompute + restore | 6 |
 | `demo-seed` | demo seeds every screen-relevant table (accounts, cards, txns, goals, budgets, recurring=5, holdings, 12 categories) + per-page render | 13 |

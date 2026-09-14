@@ -41,11 +41,13 @@ flux** in this model -- this is deliberate, not an omission.
 | engine_recompute | recompute | App Logic |
 | engine_recurring | tickRecurring | App Logic |
 | data | window.FCData (mock seed) | App Logic |
+| insights | window.FCInsights (retrospective + nudge helpers) | App Logic |
+| rentbuy | window.FCRentBuy (rent-vs-buy simulation) | App Logic |
 | ls_auth | fc.profiles / session / pinLocked keys | Local Storage |
 | ls_data | fc.data.{profileId}.{table} (14 tables) | Local Storage |
 | none | No network / fully offline | External |
 
-## Fluxes (F1..F21)
+## Fluxes (F1..F24)
 
 Solid edges = runtime / auth (the request and authentication path). Dotted edges
 = data / ops (persistence, money engine, import/export). Categories: `runtime`,
@@ -74,6 +76,9 @@ Solid edges = runtime / auth (the request and authentication path). Dotted edges
 | F19 | Restore backup | data | Settings restore | settings -> store.restore -> ls_data(all) -> engine_recompute | replace all + recompute | store.js:271-279 |
 | F20 | Cross-page nav | runtime | Nav click | shell.onNav -> location.href id+'.html' | full page navigation | dpage:24-28 |
 | F21 | Settings change | runtime | Settings edit | settings -> auth.updateProfile -> ls_auth | base currency / density / theme / accent / idle / privacy | settings-screen.jsx, dpage:193-203 |
+| F22 | Insights retrospective | data | Insights screen render | screens -> insights.buildInsights -> store.list(transactions/categories/budgets/goals) + engine_fx -> retrospective view model | normalize rows, baseline vs current month, compound the leak | insights.js:123-330 |
+| F23 | Screen nudge | data | Any money screen render | screens -> FC.ScreenNudge -> insights.nudge(screenId) -> one message, or null | picks the most actionable fact; returns null rather than guess | atoms.jsx:339; insights.js:602-780 |
+| F24 | Rent-vs-buy simulation | data | Rent vs. buy screen input change | rentbuy screen -> rentbuy.simulate -> yearly trajectories + verdict | pure monthly-step model, no storage read | rentbuy.js:106-238 |
 
 ## Which fluxes appear in each view
 
@@ -103,6 +108,13 @@ Solid edges = runtime / auth (the request and authentication path). Dotted edges
   conversion stays offline and deterministic.
 - **transfer pair** -- a transfer is stored as two linked transaction rows (out
   of one account, into another) so both accounts reconcile.
+
+## Diagram sync status
+
+F22-F24 and the `insights` / `rentbuy` components are **in this master list but not yet
+in the rendered diagrams** under `docs/diagrams/`. The `.mmd`, `.drawio` and `.svg` forms
+still show the F1-F21 model. Regenerate all three together when updating them - a partial
+update is worse than a stale one, because the three forms are supposed to agree.
 
 ## Offline note
 

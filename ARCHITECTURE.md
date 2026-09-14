@@ -15,10 +15,14 @@ Verified: zero `fetch`/XHR/axios/WebSocket calls - do not add a network edge.
 
 ## Two shells, one source tree
 
-- **Desktop** - boots from `webapp/desktop/page.js`; sidebar nav; `screenMap` of 15
+- **Desktop** - boots from `webapp/desktop/page.js`; sidebar nav; `screenMap` of 17
   keys: `home`, `forecast`, `transactions`, `goals`, `accounts`, `budgets`, `recurring`,
-  `investments`, `networth`, `cards`, `import`, `simulator`, `profiles`, `onboarding`,
-  `settings`.
+  `investments`, `networth`, `cards`, `import`, `simulator`, `rentbuy`, `insights`,
+  `profiles`, `onboarding`, `settings`.
+
+  The boot guard waits for the **active** screen before rendering. Babel transpiles the
+  JSX files in source order, so a screen defined in a late file would otherwise lose the
+  race and the page would silently fall back to Home.
 - **Mobile** - boots from `webapp/mobile/page.js`; 6 bottom tabs: `home`, `transactions`,
   `forecast`, `goals`, `add`, `more`.
 
@@ -34,6 +38,14 @@ forward and bookmarks work and each load re-runs the auth guard.
 - `window.FCAuth` (`webapp/auth.js`) - profiles, session, PIN (SHA-256 with legacy djb2
   fallback).
 - `window.FCData` (`webapp/data.js`) - mock seed.
+- `window.FCInsights` (`webapp/insights.js`) - spending retrospective plus the
+  motivational helpers behind each screen's nudge (`goalPace`, `budgetPace`,
+  `recurringCost`, `savingsMomentum`, `netWorthMomentum`, `nudge`, `futureValue`).
+  Loaded on every page. Every helper returns `null` rather than guess when the inputs
+  cannot support an honest answer.
+- `window.FCRentBuy` (`webapp/rentbuy.js`) - rent-vs-buy simulation with a France (2026)
+  preset. Loaded only by `desktop/rentbuy.html`, since it is mortgage math no other
+  screen needs.
 
 ## Persistence
 
@@ -41,6 +53,18 @@ forward and bookmarks work and each load re-runs the auth guard.
 `fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`. 14 tables: `accounts`, `cards`,
 `transactions`, `categories`, `tags`, `recurring`, `goals`, `budgets`, `holdings`,
 `dcaPlans`, `importStaging`, `importTemplates`, `priceCache`, `fxCache`.
+
+## Two transaction shapes
+
+Seed and demo rows carry `category` (a NAME), `account` (a NAME), `amount` and a
+precomputed `currencyConverted`. Rows written by the CRUD modals carry `categoryId`,
+`accountId`, `amountOriginal` - `crud-modals.jsx` writes both and calls the old fields
+"legacy mirrors for screens using old shape". Grouping by `categoryId` alone returns
+**nothing** for demo data. `store.js` absorbs this with `txAccountAmount` /
+`txMatchesAccount`; `insights.js` with its own `readTx`.
+
+Transfers are flagged `t.transfer` (a boolean) - there is no `transferId` field. Budget
+caps live in `amount` (legacy mirror `budget`); goal progress in `current`.
 
 ## Money engine (`store.js`)
 

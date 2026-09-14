@@ -147,11 +147,13 @@ Finance/
 ├── export_UI/             # Original design mockups (read-only reference)
 ├── screenshots/           # Visual gallery — every page, desktop and mobile
 ├── docs/                  # Developer reference — start at docs/README.md
-├── tests/                 # Playwright suites
+├── tests/                 # Playwright suites + engine unit tests
 └── webapp/                # The shipped app
     ├── index.html         # Auth-aware splash that routes
     ├── auth.js            # Profile + session API (FCAuth)
     ├── store.js           # Per-profile data API (FCStore)
+    ├── insights.js        # Retrospective + nudge helpers (FCInsights)
+    ├── rentbuy.js         # Rent-vs-buy simulation (FCRentBuy)
     ├── tokens.css         # Design tokens, light + dark, accents
     ├── components/        # Shared React components — atoms, screens, shells
     ├── desktop/           # Desktop pages + modal overrides
@@ -191,6 +193,18 @@ Finance/
   <img src="screenshots/desktop/08-budgets.png" alt="Budgets" width="900">
 </p>
 
+### Insights — "Where did I f*** up?" biggest hits, category leaks vs your 3-month average, what the habit compounds to, goal impact, then wins
+
+Opens blunt and closes on progress. Transfers and income are excluded from every spend
+figure, and below two months of history the comparisons are replaced by an empty state
+rather than deltas against a one-week baseline.
+
+### Rent vs. buy — mortgage against renting-and-investing, with a France (2026) preset
+
+Generic sliders plus an Annex-A French edition carrying frais de notaire, ADI, taxe
+fonciere, copro and the CTO / assurance-vie / PEA exit tax on the renter's gains. Every
+simplification the model makes is listed in the UI.
+
 ### "Can I afford?" simulator — verdict, goal impact, save scenarios, add as planned tx
 
 <p align="center">
@@ -211,7 +225,7 @@ Finance/
 
 The full gallery — 13 desktop pages, 6 mobile pages, 4 auth/onboarding screens —
 lives in [`screenshots/`](screenshots/README.md), all captured against the demo
-data seed.
+data seed. Insights and Rent vs. buy are not in the gallery yet.
 
 ## Documentation
 

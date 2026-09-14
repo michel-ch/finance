@@ -35,6 +35,14 @@ into the demo folder. From the project root:
 robocopy webapp ..\Finance-demo\webapp /MIR /XF page.js /XD node_modules
 ```
 
+> **Check the real drift before mirroring.** The two trees have diverged beyond the
+> two differences listed below — `auth.js`, `data.js`, `add-transaction.jsx` and
+> `import-flow.jsx` differ as well. A blind `/MIR` will clobber whichever side is
+> ahead. Run `diff -rq webapp ../Finance-demo/webapp` first, and for a change that
+> touches already-drifted files prefer applying a patch
+> (`git diff <base> -- webapp/ > p.patch`, then `patch -p1 < p.patch` from the demo
+> root) so collisions surface as rejects instead of being silently overwritten.
+
 Then re-apply the demo's two intentional differences:
 
 1. In `Finance-demo/webapp/desktop/page.js`, replace `FCStore.seedIfEmpty()` with

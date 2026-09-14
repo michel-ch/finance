@@ -39,6 +39,11 @@ var screenMap = {
 };
 ```
 
+The boot guard waits for `window.FC[screenMap[FC_ACTIVE]]` to exist before it renders.
+A name that never appears - a typo, or a screen file missing from the page's script
+chain - makes the page fall back to Home after a ~6s wait, with no error. If a new page
+renders Home, check this mapping and the script tag first.
+
 ## 3. Register the nav item
 
 Add an entry to `navItems` in `webapp/components/desktop-shell.jsx`:
@@ -120,3 +125,8 @@ If the new page shows up in the spec output as "renders without crash", you're d
 - **Don't introduce new monetary rendering.** Use `MoneyDisplay`. If you find yourself
   writing `'$' + amount.toFixed(2)`, stop and use the atom — privacy blur + tabular
   numerals + multi-currency conversion are all already handled.
+- **Don't group transactions by `categoryId` alone.** Seed and demo rows carry a
+  category *name* in `category` instead, so a `categoryId`-only screen renders empty on
+  the demo build. Resolve the name against the `categories` table as well — see
+  `readTx` in `webapp/insights.js`. The same applies to `account`/`accountId` and
+  `amount`/`amountOriginal`, and transfers are flagged `t.transfer`, not `transferId`.

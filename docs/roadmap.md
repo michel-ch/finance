@@ -155,7 +155,7 @@ What ships in v1, what doesn't, and the open questions inherited from
   `qa-pages-1/2/3`, `qa-settings`, `crud-flows`, `smoke-verify`, `seed-verify`,
   `demo-seed`, `empty-prod`, `width-check`, `mobile-flows`. `qa-pages-*` fail on any
   uncaught page error.
-- 220 functional tests passing (1 skipped) + 21 unit tests. CI in
+- 232 functional tests passing (1 skipped) + 84 unit tests. CI in
   `.github/workflows/test.yml`.
 
 ## Deferred — known gaps

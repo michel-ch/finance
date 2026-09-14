@@ -28,6 +28,8 @@ Finance/
     ├── auth.js                 # Profile + session API (FCAuth)
     ├── store.js                # Per-profile data API (FCStore)
     ├── data.js                 # Mock seed data (FCData)
+    ├── insights.js             # Retrospective + nudge helpers (FCInsights) — every page
+    ├── rentbuy.js              # Rent-vs-buy simulation (FCRentBuy) — rentbuy.html only
     ├── tokens.css              # Design tokens, light + dark, accents
     ├── components/             # Shared screen components — written once, used by all
     │   ├── atoms.jsx           # MoneyDisplay, Sparkline, Icon, Avatar, …
@@ -38,11 +40,13 @@ Finance/
     │   ├── goals-screen.jsx
     │   ├── secondary-screens.jsx   # Accounts, Budgets, NetWorth, Investments, Recurring
     │   ├── extra-screens.jsx       # Cards, Import, Simulator, Onboarding stub, Profile picker
+    │   ├── insights-screen.jsx      # "Where did I f*** up?" retrospective
+    │   ├── rentbuy-screen.jsx       # Rent vs. buy, generic + France (2026) presets
     │   └── mobile-screens.jsx
     ├── desktop/                # One HTML per page + the shared bootstrap
     │   ├── _template.html
     │   ├── page.js             # Auth guard, store seeding, screen mounting, shortcuts
-    │   ├── home.html ... settings.html  # 14 pages
+    │   ├── home.html ... settings.html  # 16 pages (incl. insights, rentbuy)
     │   ├── add-transaction.jsx
     │   ├── crud-modals.jsx     # Account, Card, Goal, Budget, Recurring forms
     │   ├── holding-form.jsx
@@ -53,8 +57,10 @@ Finance/
     ├── mobile/                 # Real mobile pages (no phone-frame demo)
     │   ├── page.js             # Mobile shell + bottom tab bar + FAB
     │   └── home.html ... more.html
-    └── serve.py                # Tiny dev server: http.server with no-cache headers
-                                # so JSX edits land on a normal refresh.
+    └── serve.py                # Threaded dev server, HTTP/1.1 keep-alive, raised
+                                # listen backlog. Sends no-cache so JSX edits land on a
+                                # normal refresh; `--cache` (used by the test suite)
+                                # turns that off.
 ```
 
 ## Runtime composition
@@ -67,6 +73,8 @@ store.js         → defines window.FCStore (per-profile CRUD)
 React UMD        → React + ReactDOM
 Babel-standalone → in-browser JSX transform
 data.js          → mock seed data on window.FCData
+insights.js      → defines window.FCInsights (retrospective + nudge helpers)
+rentbuy.js       → defines window.FCRentBuy (rentbuy.html only)
 components/*.jsx → screens & atoms register on window.FC.*
 desktop/*.jsx    → modals + screen overrides register on window.FC.*
 desktop/page.js  → boots the React app, mounts shell + active screen + modals
