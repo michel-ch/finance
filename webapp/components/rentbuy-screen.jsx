@@ -12,7 +12,7 @@ const { Icon, formatMoney } = window.FC;
 const GENERIC_FIELDS = [
   { key: 'price',          label: 'Home price',        min: 50000, max: 2000000, step: 10000, kind: 'money' },
   { key: 'downPct',        label: 'Down payment',      min: 0,     max: 0.50,    step: 0.01,  kind: 'pct' },
-  { key: 'rate',           label: 'Mortgage rate',     min: 0.01,  max: 0.12,    step: 0.001, kind: 'pct' },
+  { key: 'rate',           label: 'Mortgage rate',     min: 0.01,  max: 0.12,    step: 0.001, kind: 'pct', market: 'mortgageUS30' },
   { key: 'termYears',      label: 'Loan term',         min: 10,    max: 40,      step: 1,     kind: 'years' },
   { key: 'propertyTaxPct', label: 'Property tax',      min: 0,     max: 0.03,    step: 0.001, kind: 'pct' },
   { key: 'maintenancePct', label: 'Maintenance',       min: 0,     max: 0.03,    step: 0.001, kind: 'pct' },
@@ -20,14 +20,14 @@ const GENERIC_FIELDS = [
   { key: 'transactionPct', label: 'Round-trip costs',  min: 0,     max: 0.15,    step: 0.001, kind: 'pct' },
   { key: 'rent0',          label: 'Monthly rent',      min: 300,   max: 6000,    step: 25,    kind: 'money' },
   { key: 'rentGrowth',     label: 'Rent growth',       min: 0,     max: 0.08,    step: 0.001, kind: 'pct' },
-  { key: 'investReturn',   label: 'Investment return', min: 0,     max: 0.12,    step: 0.001, kind: 'pct' },
+  { key: 'investReturn',   label: 'Investment return', min: 0,     max: 0.12,    step: 0.001, kind: 'pct', market: 'equityGlobal' },
   { key: 'horizonYears',   label: 'Years you stay',    min: 1,     max: 40,      step: 1,     kind: 'years' },
 ];
 
 const FRANCE_FIELDS = [
   { key: 'price',          label: 'Prix du bien',      min: 50000, max: 2000000, step: 10000, kind: 'money' },
   { key: 'downPct',        label: 'Apport',            min: 0,     max: 0.50,    step: 0.01,  kind: 'pct' },
-  { key: 'rate',           label: 'Taux',              min: 0.01,  max: 0.12,    step: 0.001, kind: 'pct' },
+  { key: 'rate',           label: 'Taux',              min: 0.01,  max: 0.12,    step: 0.001, kind: 'pct', market: 'mortgageFR25' },
   { key: 'termYears',      label: 'Duree',             min: 10,    max: 27,      step: 1,     kind: 'years' },
   { key: 'notairePct',     label: 'Frais de notaire',  min: 0,     max: 0.10,    step: 0.001, kind: 'pct' },
   { key: 'agencyPct',      label: "Frais d'agence",    min: 0,     max: 0.08,    step: 0.001, kind: 'pct' },
@@ -36,10 +36,10 @@ const FRANCE_FIELDS = [
   { key: 'taxeFonciere',   label: 'Taxe fonciere / an', min: 0,    max: 6000,    step: 50,    kind: 'money' },
   { key: 'coproMonthly',   label: 'Charges copro / mois', min: 0,  max: 800,     step: 10,    kind: 'money' },
   { key: 'maintenancePct', label: 'Entretien',         min: 0,     max: 0.03,    step: 0.001, kind: 'pct' },
-  { key: 'homeGrowth',     label: 'Appreciation',      min: -0.02, max: 0.10,    step: 0.001, kind: 'pct' },
+  { key: 'homeGrowth',     label: 'Appreciation',      min: -0.02, max: 0.10,    step: 0.001, kind: 'pct', market: 'housePriceFR' },
   { key: 'rent0',          label: 'Loyer CC / mois',   min: 300,   max: 6000,    step: 25,    kind: 'money' },
-  { key: 'rentGrowth',     label: 'IRL (loyer)',       min: 0,     max: 0.08,    step: 0.001, kind: 'pct' },
-  { key: 'investReturn',   label: 'Rendement brut',    min: 0,     max: 0.12,    step: 0.001, kind: 'pct' },
+  { key: 'rentGrowth',     label: 'IRL (loyer)',       min: 0,     max: 0.08,    step: 0.001, kind: 'pct', market: 'rentIndexFR' },
+  { key: 'investReturn',   label: 'Rendement brut',    min: 0,     max: 0.12,    step: 0.001, kind: 'pct', market: 'equityGlobal' },
   { key: 'horizonYears',   label: 'Horizon',           min: 1,     max: 40,      step: 1,     kind: 'years' },
 ];
 
@@ -216,6 +216,8 @@ window.FC.RentBuyScreen = function RentBuyScreen({ data, blurred, displayFont })
               </ul>
             )}
           </div>
+
+          <MarketSources />
         </div>
       </div>
     </div>
@@ -248,6 +250,71 @@ function SliderRow({ field, value, currency, onChange }) {
       <input type="range" min={field.min} max={field.max} step={field.step} value={value}
         onChange={(e) => onChange(parseFloat(e.target.value))}
         style={{ width: '100%', accentColor: 'var(--accent)', marginTop: 4 }} />
+      <MarketHint field={field} />
+    </div>
+  );
+}
+
+// Shows the published figure behind a slider, so the gap between what the
+// market last did and what the user is assuming stays visible.
+//
+// The "observed" series are printed as a contrast, never as the default: a
+// quarterly year-on-year print is not a ten-year growth rate, and compounding
+// one for a decade would swing the verdict on a single quarter of data.
+function MarketHint({ field }) {
+  const m = window.FCMarket;
+  const s = field.market && m && m.series ? m.series(field.market) : null;
+  if (!s) return null;
+  const pct = (s.value * 100).toFixed(2).replace(/\.?0+$/, '') + '%';
+  const word = s.kind === 'observed' ? 'Latest actual'
+    : s.kind === 'spot' ? 'Market today' : 'Long-run outlook';
+  return (
+    <div title={s.source} style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2 }}>
+      {word}: <span className="tabular">{pct}</span> - {s.date}
+    </div>
+  );
+}
+
+// Provenance for every checked-in market figure.
+//
+// Finch never calls out to a rate feed, so these numbers are only as good as
+// the last time someone re-read them. Saying when that was, out loud and in
+// the UI, is the difference between a sourced assumption and a stale guess.
+function MarketSources() {
+  const [open, setOpen] = React.useState(false);
+  const m = window.FCMarket;
+  if (!m || !m.keys) return null;
+
+  const stale = m.isStale();
+  const age = m.ageMonths();
+
+  return (
+    <div className="fc-card" style={{ padding: 'clamp(16px, 3vw, 24px)' }}>
+      <button onClick={() => setOpen((o) => !o)}
+        style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
+        <Icon name="info" size={14} />
+        Where these numbers come from
+      </button>
+      <div style={{ fontSize: 11, color: stale ? 'var(--warning)' : 'var(--text-tertiary)', marginTop: 6 }}>
+        {stale
+          ? 'Last checked ' + age + ' months ago. Re-read them before you trust a verdict.'
+          : 'Last checked ' + m.asOf + '.'}
+      </div>
+      {open && (
+        <ul style={{ margin: '12px 0 0', paddingLeft: 20, fontSize: 12, color: 'var(--text-secondary)', lineHeight: '20px' }}>
+          {m.keys().map((k) => {
+            const row = m.series(k);
+            return (
+              <li key={k} style={{ marginBottom: 6 }}>
+                <span style={{ color: 'var(--text-primary)' }}>{row.label}</span>
+                {' - '}
+                <span className="tabular">{(row.value * 100).toFixed(2).replace(/\.?0+$/, '')}%</span>
+                <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{row.source}</div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ smallest useful context window before opening code.
 | `webapp/auth.js` | Profiles, login, PIN, session routing | Auth or onboarding work |
 | `webapp/store.js` | `localStorage` data API, seed, recompute, forecast | Data, money, seed, restore work |
 | `webapp/data.js` | Demo fixture data on `window.FCData` | Demo seed or visual data work |
+| `webapp/market.js` | `window.FCMarket`: dated, sourced mortgage rates and return outlooks | Refreshing market assumptions, projection rates |
 | `webapp/insights.js` | `window.FCInsights`: retrospective + the nudge helpers every screen uses | Insights, nudges, pace/ETA, compounding work |
 | `webapp/rentbuy.js` | `window.FCRentBuy`: rent-vs-buy simulation, generic + France presets | Rent-vs-buy work only |
 | `webapp/components/` | Shared React screen components loaded by Babel | Screen UI or shared rendering work |

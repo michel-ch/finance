@@ -116,6 +116,44 @@ test('rentbuy: the France preset re-finances the loan on notaire + agency', asyn
   expect(genericLoan).toBe(280000);
 });
 
+test('rentbuy: the defaults come from FCMarket and the screen says so', async ({ page }) => {
+  await open(page, '/desktop/rentbuy.html');
+
+  const wired = await page.evaluate(() => ({
+    presetRate: window.FCRentBuy.PRESETS.generic.rate,
+    marketRate: window.FCMarket.rate('mortgageUS30'),
+    presetReturn: window.FCRentBuy.PRESETS.generic.investReturn,
+    marketReturn: window.FCMarket.rate('equityGlobal'),
+    stale: window.FCMarket.isStale(),
+  }));
+  expect(wired.presetRate).toBe(wired.marketRate);
+  expect(wired.presetReturn).toBe(wired.marketReturn);
+
+  await expect(page.getByText(/Market today:/).first()).toBeVisible();
+  await expect(page.getByText(/Long-run outlook:/).first()).toBeVisible();
+  // Derived from the page rather than hardcoded: this line flips wording once
+  // the checked-in figures age past the staleness threshold.
+  await expect(page.getByText(
+    wired.stale ? /Last checked \d+ months ago/ : /Last checked \d{4}-\d{2}-\d{2}\./
+  )).toBeVisible();
+});
+
+test('rentbuy: France shows the latest print without compounding it', async ({ page }) => {
+  await open(page, '/desktop/rentbuy.html');
+  await page.getByRole('button', { name: /France/ }).click();
+  await page.waitForTimeout(300);
+
+  // House prices last printed negative. That belongs on screen as a contrast,
+  // never as the default -- compounding one quarter for ten years would swing
+  // the verdict on noise.
+  const observed = await page.evaluate(() => window.FCMarket.series('housePriceFR').value);
+  expect(observed).toBeLessThan(0);
+  await expect(page.getByText(/Latest actual:/).first()).toBeVisible();
+
+  const homeGrowth = await page.evaluate(() => window.FCRentBuy.PRESETS.france.homeGrowth);
+  expect(homeGrowth).toBeGreaterThan(0);
+});
+
 test('rentbuy: turning the up-front cash into a goal persists it', async ({ page }) => {
   await open(page, '/desktop/rentbuy.html');
 

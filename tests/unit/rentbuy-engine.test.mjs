@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadEngine, approx } from './harness.mjs';
 
-const { FCRentBuy } = loadEngine('rentbuy.js');
+const { FCRentBuy } = loadEngine(['market.js', 'rentbuy.js']);
 
 // Spec section 2 defaults (EUR edition).
 function generic(over = {}) {

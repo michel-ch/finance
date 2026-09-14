@@ -78,6 +78,12 @@ Three globals, no imports:
 - `window.FCAuth` (`webapp/auth.js`) — profiles, session, PIN (SHA-256, legacy djb2
   fallback), idle lock.
 - `window.FCData` (`webapp/data.js`) — mock seed.
+- `window.FCMarket` (`webapp/market.js`) — checked-in reference market data:
+  mortgage rates, the long-run equity and 60/40 outlooks, and the latest French
+  rent/house-price prints. Every figure carries a `kind` (`spot`, `outlook`,
+  `observed`), a date and a source. Loaded on every page **before** `insights.js`
+  and `rentbuy.js`, which both read from it. `observed` series are display-only —
+  a quarterly year-on-year print is not a ten-year growth rate.
 - `window.FCInsights` (`webapp/insights.js`) — spending retrospective plus the
   motivational helpers behind every screen's nudge (`goalPace`, `budgetPace`,
   `recurringCost`, `savingsMomentum`, `netWorthMomentum`, `nudge`, `futureValue`).

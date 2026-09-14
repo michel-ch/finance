@@ -152,6 +152,10 @@ Globals on `window`:
 - `window.FCAuth` (`webapp/auth.js`) - profiles, session, PIN (SHA-256, legacy djb2
   fallback).
 - `window.FCData` (`webapp/data.js`) - the mock seed.
+- `window.FCMarket` (`webapp/market.js`) - dated, sourced market constants (mortgage
+  rates, equity/60-40 outlooks, latest rent + house-price prints). Loaded on every page
+  before insights.js and rentbuy.js, which read their defaults from it. Series tagged
+  `observed` are display-only and must never be compounded.
 - `window.FCInsights` (`webapp/insights.js`) - spending retrospective + the motivational
   helpers every screen's nudge uses (`goalPace`, `budgetPace`, `recurringCost`,
   `savingsMomentum`, `netWorthMomentum`, `nudge`, `futureValue`). Loaded on every page.

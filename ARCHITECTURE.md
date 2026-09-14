@@ -38,6 +38,13 @@ forward and bookmarks work and each load re-runs the auth guard.
 - `window.FCAuth` (`webapp/auth.js`) - profiles, session, PIN (SHA-256 with legacy djb2
   fallback).
 - `window.FCData` (`webapp/data.js`) - mock seed.
+- `window.FCMarket` (`webapp/market.js`) - checked-in reference market data. The app
+  is offline by contract, so mortgage rates and return outlooks are dated, sourced
+  constants in one file rather than bare numbers spread across the engines. Each
+  series carries a `kind`: `spot` (transact at it today), `outlook` (a published
+  multi-year assumption, safe to compound) and `observed` (the latest print of an
+  index - reference only, never compounded). Loaded on every page before
+  `insights.js` and `rentbuy.js`.
 - `window.FCInsights` (`webapp/insights.js`) - spending retrospective plus the
   motivational helpers behind each screen's nudge (`goalPace`, `budgetPace`,
   `recurringCost`, `savingsMomentum`, `netWorthMomentum`, `nudge`, `futureValue`).

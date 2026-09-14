@@ -23,7 +23,13 @@
   var DEFAULT_BASELINE_MONTHS = 3;
   var MIN_MONTHS_FOR_BASELINE = 2;
   var PROJECTION_YEARS = 5;
-  var PROJECTION_RATE = 0.06;   // same default the rent-vs-buy screen uses
+  // Deliberately below the equity outlook the rent-vs-buy screen uses. These
+  // nudges project five years, and five years is too short to promise anyone an
+  // all-equity return - a diversified 60/40 is the honest anchor. Dated source
+  // in market.js; the literal is only a fallback if that file did not load.
+  var PROJECTION_RATE = (window.FCMarket && window.FCMarket.rate)
+    ? window.FCMarket.rate('balanced6040', 0.054)
+    : 0.054;
   var MIN_STREAK_MONTHS = 3;    // below this, an under-budget "streak" is noise
 
   /**

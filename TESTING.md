@@ -9,7 +9,8 @@ this is the agent-facing summary.
 Two layers live under `tests/`:
 
 1. **Unit** (`tests/unit/`) - fast, browser-free `node --test` coverage of the pure
-   engines: `webapp/store.js`, `webapp/rentbuy.js` and `webapp/insights.js`. The harness
+   engines: `webapp/store.js`, `webapp/market.js`, `webapp/rentbuy.js` and
+   `webapp/insights.js`. The harness
    exposes `makeStore()` (store.js in a `node:vm` sandbox with a stubbed `localStorage`
    and a pinnable clock) and `loadEngine()`, which takes one engine file or several
    loaded in page order.
@@ -18,7 +19,7 @@ Two layers live under `tests/`:
    auto-starts both static servers (prod `127.0.0.1:8765`, demo `127.0.0.1:8766`),
    reusing any already running. Demo projects need the sibling `Finance-demo` checkout.
 
-Suite size: ~232 functional tests + 84 unit tests.
+Suite size: ~234 functional tests + 92 unit tests.
 
 The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded, speaks
 HTTP/1.1 (keep-alive) and raises the listen backlog: each page opens ~20 connections, and

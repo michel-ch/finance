@@ -33,7 +33,7 @@ function makeInsights(tables, opts = {}) {
     },
   };
   // Both files, in page order: insights.js uses FCRentBuy.futureValue.
-  const sandbox = loadEngine(['rentbuy.js', 'insights.js'], { FCStore: store, now: opts.now || NOW });
+  const sandbox = loadEngine(['market.js', 'rentbuy.js', 'insights.js'], { FCStore: store, now: opts.now || NOW });
   return sandbox.FCInsights;
 }
 

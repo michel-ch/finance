@@ -152,6 +152,7 @@ Finance/
     ├── index.html         # Auth-aware splash that routes
     ├── auth.js            # Profile + session API (FCAuth)
     ├── store.js           # Per-profile data API (FCStore)
+    ├── market.js          # Dated, sourced market constants (FCMarket)
     ├── insights.js        # Retrospective + nudge helpers (FCInsights)
     ├── rentbuy.js         # Rent-vs-buy simulation (FCRentBuy)
     ├── tokens.css         # Design tokens, light + dark, accents

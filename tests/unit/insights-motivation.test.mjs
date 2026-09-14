@@ -23,7 +23,7 @@ function makeInsights(tables) {
     list: (t) => (tables[t] || []).slice(),
     getFxRate: (from, to) => (!from || !to || from === to ? 1 : 1),
   };
-  return loadEngine(['rentbuy.js', 'insights.js'], { FCStore: store, now: NOW }).FCInsights;
+  return loadEngine(['market.js', 'rentbuy.js', 'insights.js'], { FCStore: store, now: NOW }).FCInsights;
 }
 
 /** Two steady months: income 2000, spend 1000, so the surplus is 1000/month. */

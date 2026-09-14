@@ -70,21 +70,33 @@
     return isFinite(n) ? n : fallback;
   }
 
+  // Market-driven defaults live in market.js (window.FCMarket) so there is a
+  // single dated, sourced place to refresh them. The literal fallbacks keep
+  // this engine runnable on its own - rentbuy-engine.test.mjs pins them to the
+  // FCMarket values so the mirror cannot drift.
+  function mkt(key, fallback) {
+    var m = window.FCMarket;
+    return m && m.rate ? m.rate(key, fallback) : fallback;
+  }
+
   var PRESETS = {
     generic: {
       preset: 'generic',
-      price: 350000, downPct: 0.20, rate: 0.035, termYears: 25,
+      // The generic model is country-agnostic, so it anchors on the most widely
+      // published series there is - the US 30-year fixed. Applied to a 25-year
+      // term, which is a small approximation the slider lets you correct.
+      price: 350000, downPct: 0.20, rate: mkt('mortgageUS30', 0.0676), termYears: 25,
       propertyTaxPct: 0.005, maintenancePct: 0.01, homeGrowth: 0.03,
       transactionPct: 0.10, rent0: 1200, rentGrowth: 0.025,
-      investReturn: 0.06, horizonYears: 10,
+      investReturn: mkt('equityGlobal', 0.07), horizonYears: 10,
     },
     france: {
       preset: 'france',
-      price: 350000, downPct: 0.15, rate: 0.034, termYears: 25,
+      price: 350000, downPct: 0.15, rate: mkt('mortgageFR25', 0.0355), termYears: 25,
       notairePct: 0.08, agencyPct: 0.04, garantiePct: 0.012, dossierFlat: 1000,
       adiPct: 0.003, taxeFonciere: 1500, coproMonthly: 150,
       maintenancePct: 0.008, homeGrowth: 0.025,
-      rent0: 1200, rentGrowth: 0.025, investReturn: 0.06,
+      rent0: 1200, rentGrowth: 0.025, investReturn: mkt('equityGlobal', 0.07),
       wrapperTaxRate: 0.314, horizonYears: 10,
     },
   };

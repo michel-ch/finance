@@ -28,6 +28,7 @@ Finance/
     ├── auth.js                 # Profile + session API (FCAuth)
     ├── store.js                # Per-profile data API (FCStore)
     ├── data.js                 # Mock seed data (FCData)
+    ├── market.js               # Dated, sourced market constants (FCMarket) — every page
     ├── insights.js             # Retrospective + nudge helpers (FCInsights) — every page
     ├── rentbuy.js              # Rent-vs-buy simulation (FCRentBuy) — rentbuy.html only
     ├── tokens.css              # Design tokens, light + dark, accents
@@ -73,6 +74,8 @@ store.js         → defines window.FCStore (per-profile CRUD)
 React UMD        → React + ReactDOM
 Babel-standalone → in-browser JSX transform
 data.js          → mock seed data on window.FCData
+market.js        → defines window.FCMarket (dated market constants; must precede
+                   insights.js and rentbuy.js, which read their defaults from it)
 insights.js      → defines window.FCInsights (retrospective + nudge helpers)
 rentbuy.js       → defines window.FCRentBuy (rentbuy.html only)
 components/*.jsx → screens & atoms register on window.FC.*

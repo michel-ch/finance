@@ -74,6 +74,12 @@ Copy `webapp/desktop/_template.html` to `webapp/desktop/reports.html` and:
 <script src="page.js"></script>
 ```
 
+The template already carries the engine chain. If you hand-roll a page instead of
+copying `_template.html`, keep `market.js` **before** `insights.js` and `rentbuy.js` —
+both read their default rates from `window.FCMarket` and quietly fall back to stale
+literals when it is missing. Nothing crashes, so the only symptom is projections that
+disagree with the Rent vs. buy screen.
+
 ## 5. Add a mobile entry (if applicable)
 
 If the screen makes sense on mobile, mirror the desktop steps in `webapp/mobile/`:

@@ -20,6 +20,7 @@ tests/
 ├── qa-pages-1.global-teardown.mjs
 ├── unit/
 │   ├── harness.mjs               # makeStore() + loadEngine() in a node:vm sandbox, pinnable clock
+│   ├── market-data.test.mjs      # 8 unit tests: series shape, staleness, consumer anti-drift
 │   ├── store-engine.test.mjs     # 14 unit tests: FX, forecast, addMonths, recompute, tickRecurring
 │   ├── store-engine-extra.test.mjs # 7 more: multi-currency forecast, goal recompute, fx triangulation
 │   ├── rentbuy-engine.test.mjs   # 18: spec section 11 validation checks + France preset invariants
@@ -77,7 +78,7 @@ npx playwright test --project=mobile-flows
 
 `npm test` runs the entire functional matrix in one command (it used to run only
 `auth-nav`). Last full run: **231 passed, 1 skipped** (~10.4 min, workers=1) plus
-**84 unit tests**.
+**92 unit tests**.
 
 The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded, speaks
 HTTP/1.1 (keep-alive) and raises the listen backlog. Without those, a page opening its
@@ -121,7 +122,7 @@ Run after any change to `webapp/store.js` — it's the fastest regression gate.
 | `qa-pages-1` | Home / Accounts / Cards / Transactions — every button, filter chip, row click, empty state | 31 |
 | `qa-pages-2` | Forecast / Simulator / Goals / Budgets / Recurring — horizon picker, sliders, modals, month arrows | 30 |
 | `qa-pages-3` | Investments / Net Worth / Import — CSV + PNG downloads, 3-step import flow | 22 |
-| `insights-rentbuy` | Rent vs. buy verdict + France preset + goal write path; Insights biggest hits, transfer exclusion, empty state; the Home and Budgets nudges | 9 |
+| `insights-rentbuy` | Rent vs. buy verdict + France preset + goal write path; market-data provenance on screen; Insights biggest hits, transfer exclusion, empty state; the Home and Budgets nudges | 11 |
 | `smoke-verify` | Each of the 15 desktop pages renders >20 nodes with no page error (mock seed) | 15 |
 | `empty-prod` | Each page renders with only credentials + categories (production safety net) | 13 |
 | `seed-verify` | prod profile starts empty / demo auto-seeds; plus store recompute + restore | 6 |
