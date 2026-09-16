@@ -12,7 +12,10 @@ work. This file is the short orientation layer; where the two overlap, AGENTS.md
   come from a CDN as UMD bundles. Do not add a bundler, ES module `import`/`export`, or a
   `package.json` for the app. Components are IIFEs that register on `window.FC.*`.
 - **No backend, no network.** Zero `fetch`/XHR/WebSocket anywhere; all state is
-  `localStorage`. Adding a remote call breaks the core offline guarantee.
+  `localStorage`. Adding a remote call breaks the core offline guarantee. The one
+  sanctioned exception is the TradingView chart on Investments, which loads `tv.js`
+  only when `profile.liveCharts` is on (Settings -> Live market charts, default off)
+  and renders nothing at all otherwise.
 - **No lint, no formatter, no type-check.** None are configured and none should be added.
   Match the style of the file you are editing by hand and review your own diff.
 - **Two builds.** A sibling repo `C:\Users\mtx\Desktop\Finance-demo` mirrors `webapp/` and
@@ -80,8 +83,9 @@ Three globals, no imports:
 - `window.FCData` (`webapp/data.js`) — mock seed.
 - `window.FCMarket` (`webapp/market.js`) — checked-in reference market data:
   mortgage rates, the long-run equity and 60/40 outlooks, and the latest French
-  rent/house-price prints. Every figure carries a `kind` (`spot`, `outlook`,
-  `observed`), a date and a source. Loaded on every page **before** `insights.js`
+  rent/house-price prints, plus raw-material spots (`commodity(ticker)`: XAU, XAG,
+  BRENT, WTI and aliases) that prefill a holding's price. Every figure carries a
+  `kind` (`spot`, `outlook`, `observed`), a date and a source. Loaded on every page **before** `insights.js`
   and `rentbuy.js`, which both read from it. `observed` series are display-only —
   a quarterly year-on-year print is not a ten-year growth rate.
 - `window.FCInsights` (`webapp/insights.js`) — spending retrospective plus the

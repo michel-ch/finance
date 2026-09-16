@@ -379,6 +379,98 @@ window.FC.RecurringScreen = function RecurringScreen({ blurred, data }) {
   );
 };
 
+// ── Live chart (opt-in) ─────────────────────────────────────
+//
+// The one sanctioned network exception, and only when the profile says so.
+// Finch is offline by contract; a TradingView widget is a third-party iframe
+// that streams live data and phones home on every view. So it renders nothing
+// - not even the script tag - unless profile.liveCharts is on (Settings ->
+// Live market charts). The default is off, and the docs record the exception.
+function LiveChartCard({ enabled, holdings }) {
+  const first = (holdings && holdings[0] && holdings[0].ticker) || 'VWCE';
+  const [symbol, setSymbol] = React.useState(toTvSymbol(first));
+  const [draft, setDraft] = React.useState(symbol);
+  const [status, setStatus] = React.useState('idle'); // idle | loading | ready | blocked
+  const hostRef = React.useRef(null);
+
+  React.useEffect(function () {
+    if (!enabled) return;
+    let cancelled = false;
+    setStatus('loading');
+    loadTradingView().then(function () {
+      if (cancelled || !hostRef.current) return;
+      hostRef.current.innerHTML = '';
+      const id = 'tv_' + Math.random().toString(36).slice(2, 8);
+      const div = document.createElement('div');
+      div.id = id; div.style.height = '420px';
+      hostRef.current.appendChild(div);
+      const dark = (document.documentElement.getAttribute('data-theme') || '') === 'dark';
+      new window.TradingView.widget({
+        container_id: id, symbol: symbol, autosize: true, interval: 'D',
+        theme: dark ? 'dark' : 'light', style: '1', locale: 'en',
+        hide_side_toolbar: true, allow_symbol_change: true, save_image: false,
+      });
+      setStatus('ready');
+    }).catch(function () { if (!cancelled) setStatus('blocked'); });
+    return function () { cancelled = true; };
+  }, [enabled, symbol]);
+
+  if (!enabled) return null;
+
+  return (
+    <div className="fc-card" data-testid="live-chart" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12, gridColumn: '1 / -1' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', flex: 1 }}>
+          Live chart · TradingView
+        </div>
+        <form onSubmit={e => { e.preventDefault(); setSymbol(toTvSymbol(draft)); }} style={{ display: 'flex', gap: 8 }}>
+          <input aria-label="Chart ticker" className="fc-input" value={draft} onChange={e => setDraft(e.target.value)}
+            placeholder="NASDAQ:AAPL, XETR:VWCE, TVC:GOLD" style={{ height: 32, width: 240, fontFamily: 'var(--font-mono)' }} />
+          <button type="submit" className="fc-btn fc-btn-secondary" style={{ height: 32 }}>Show</button>
+        </form>
+      </div>
+      <div ref={hostRef} style={{ minHeight: status === 'ready' ? 420 : 0 }} />
+      {status === 'loading' && <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Loading TradingView…</div>}
+      {status === 'blocked' && (
+        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+          TradingView did not load. You are offline, or the network is blocked - the rest of Finch does not need it.
+        </div>
+      )}
+      <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
+        This card is the only thing in Finch that talks to the internet. Turn it off in Settings → Live market charts.
+      </div>
+    </div>
+  );
+}
+
+// "VWCE.DE" -> "XETR:VWCE"; "CSPX.L" -> "LSE:CSPX"; "XAU" -> "TVC:GOLD"; qualified symbols pass through.
+function toTvSymbol(raw) {
+  const t = String(raw || '').trim().toUpperCase();
+  if (!t) return 'NASDAQ:AAPL';
+  if (t.indexOf(':') !== -1) return t;
+  const commodity = { XAU: 'TVC:GOLD', GOLD: 'TVC:GOLD', XAG: 'TVC:SILVER', SILVER: 'TVC:SILVER', BRENT: 'TVC:UKOIL', WTI: 'TVC:USOIL', OIL: 'TVC:UKOIL', BTC: 'BITSTAMP:BTCUSD' };
+  if (commodity[t]) return commodity[t];
+  const suffix = { '.DE': 'XETR', '.L': 'LSE', '.PA': 'EURONEXT', '.AS': 'EURONEXT', '.MI': 'MIL', '.SW': 'SIX', '.TO': 'TSX' };
+  for (const k in suffix) if (t.endsWith(k)) return suffix[k] + ':' + t.slice(0, -k.length);
+  return t;
+}
+window.FC.toTvSymbol = toTvSymbol;
+
+let tvPromise = null;
+function loadTradingView() {
+  if (window.TradingView && window.TradingView.widget) return Promise.resolve();
+  if (tvPromise) return tvPromise;
+  tvPromise = new Promise(function (resolve, reject) {
+    const s = document.createElement('script');
+    s.src = 'https://s3.tradingview.com/tv.js';
+    s.async = true;
+    s.onload = function () { window.TradingView ? resolve() : reject(new Error('tv.js loaded without TradingView')); };
+    s.onerror = function () { tvPromise = null; reject(new Error('tv.js failed to load')); };
+    document.head.appendChild(s);
+  });
+  return tvPromise;
+}
+
 // ──────────────────────────────────────────────────────────
 // Investments
 
@@ -503,6 +595,7 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({ blurred, data, displa
             Compares only the contributions you actually made — not market timing differences.
           </div>
         </div>
+        <LiveChartCard enabled={!!(data.profile && data.profile.liveCharts)} holdings={holdings} />
       </div>
 
       <div className="fc-card" style={{ padding: 0, overflow: 'hidden' }}>

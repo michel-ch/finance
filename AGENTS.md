@@ -153,7 +153,8 @@ Globals on `window`:
   fallback).
 - `window.FCData` (`webapp/data.js`) - the mock seed.
 - `window.FCMarket` (`webapp/market.js`) - dated, sourced market constants (mortgage
-  rates, equity/60-40 outlooks, latest rent + house-price prints). Loaded on every page
+  rates, equity/60-40 outlooks, latest rent + house-price prints, raw-material spots via
+  `commodity(ticker)` that prefill a holding's price). Loaded on every page
   before insights.js and rentbuy.js, which read their defaults from it. Series tagged
   `observed` are display-only and must never be compounded.
 - `window.FCInsights` (`webapp/insights.js`) - spending retrospective, `savingsPlan` (the

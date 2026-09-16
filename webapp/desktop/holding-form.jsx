@@ -27,7 +27,7 @@
     function blankForm() {
       return {
         ticker: '', name: '', currency: 'EUR',
-        quantity: '', avgCost: '', accountId: '',
+        quantity: '', avgCost: '', price: '', accountId: '',
       };
     }
 
@@ -42,6 +42,7 @@
             currency: h.currency || 'EUR',
             quantity: h.qty != null ? h.qty : (h.quantity != null ? h.quantity : ''),
             avgCost: h.avgCost != null ? h.avgCost : (h.basis != null ? h.basis : ''),
+            price: h.price != null ? h.price : '',
             accountId: h.accountId || '',
           });
         } else {
@@ -54,6 +55,22 @@
       return function () { window.removeEventListener('fc:edit-holding', handler); };
     }, []);
 
+    // Raw materials come with a checked-in spot (market.js). Typing XAU, GOLD,
+    // BRENT... fills the price, currency and name once, and only into fields
+    // the user has left empty - never over something they typed.
+    const spot = window.FCMarket && window.FCMarket.commodity
+      ? window.FCMarket.commodity(form.ticker) : null;
+    React.useEffect(function () {
+      if (!spot || !open) return;
+      setForm(f => {
+        const next = Object.assign({}, f);
+        if (f.price === '' || f.price == null) next.price = spot.price;
+        if (!f.name) next.name = spot.name;
+        if (!editing) next.currency = spot.currency;
+        return next;
+      });
+    }, [spot && spot.ticker, open]);
+
     if (!open) return null;
 
     const FCStore = window.FCStore;
@@ -61,7 +78,6 @@
 
     function close() { setOpen(false); setEditing(null); }
     function patch(p) { setForm(f => Object.assign({}, f, p)); }
-
     function save() {
       const ticker = (form.ticker || '').trim().toUpperCase();
       if (!ticker) return;
@@ -75,6 +91,7 @@
         alert('Enter a valid average cost.');
         return;
       }
+      const priceIn = parseFloat(form.price);
       const payload = {
         ticker,
         name: (form.name || '').trim() || ticker,
@@ -83,6 +100,10 @@
         quantity: qty,
         avgCost: avg,
         basis: avg,
+        // No price entered means "worth what I paid" - the same 0 P/L the
+        // screen already assumed, now written down instead of implied.
+        price: isFinite(priceIn) && priceIn >= 0 ? priceIn : avg,
+        priceAsOf: spot && isFinite(priceIn) && priceIn === spot.price ? spot.date : undefined,
         accountId: form.accountId || null,
       };
       if (FCStore) {
@@ -230,6 +251,24 @@
                 style={{ height: 36 }}
               />
             </FormField>
+
+            <div style={{ gridColumn: '1 / -1' }}>
+              <FormField label="Current price (per unit)"
+                hint={spot
+                  ? spot.name + ' spot ' + spot.price.toLocaleString() + ' ' + spot.currency + '/' + spot.unit + ' as of ' + spot.date + ' (' + spot.source + ').'
+                  : 'Leave blank to value it at cost. Finch has no price feed; this is what you last saw.'}>
+                <input
+                  type="number"
+                  step="any"
+                  aria-label="Current price per unit"
+                  value={form.price}
+                  onChange={e => patch({ price: e.target.value })}
+                  placeholder="0.00"
+                  className="fc-input tabular"
+                  style={{ height: 36 }}
+                />
+              </FormField>
+            </div>
 
             <div style={{ gridColumn: '1 / -1' }}>
               <FormField label="Linked account" hint="Optional — the brokerage account this holding lives in.">

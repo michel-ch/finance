@@ -102,3 +102,26 @@ test('insights projects at the balanced rate, not the equity outlook', () => {
     'expected ' + balanced + ', got ' + cost.futureValue5y);
   assert.ok(balanced < equity, 'the balanced anchor must be the more conservative one');
 });
+
+// ---------------------------------------------------------------------------
+// Raw materials
+// ---------------------------------------------------------------------------
+
+test('commodity(): resolves tickers and aliases case-insensitively, null otherwise', () => {
+  assert.equal(FCMarket.commodity('xau').ticker, 'XAU');
+  assert.equal(FCMarket.commodity('Gold').ticker, 'XAU');
+  assert.equal(FCMarket.commodity('GC=F').ticker, 'XAU');
+  assert.equal(FCMarket.commodity('brent').name, 'Brent crude');
+  assert.equal(FCMarket.commodity('VWCE.DE'), null);
+  assert.equal(FCMarket.commodity(''), null);
+  assert.equal(FCMarket.commodity(undefined), null);
+});
+
+test('every commodity carries a positive USD price, a unit, a date and a source', () => {
+  for (const key of FCMarket.commodities()) {
+    const c = FCMarket.commodity(key);
+    assert.ok(c.price > 0, key + ' price');
+    assert.equal(c.currency, 'USD', key + ' is quoted in USD');
+    assert.ok(c.unit && c.date && c.source, key + ' provenance');
+  }
+});

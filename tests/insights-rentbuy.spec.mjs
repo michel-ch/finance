@@ -270,3 +270,71 @@ test('budgets: warns from pace before the cap is actually breached', async ({ pa
 
   await expect(page.getByText(/On pace to blow Dining by/)).toBeVisible();
 });
+
+// ---------------------------------------------------------------------------
+// Raw materials and the opt-in live chart
+// ---------------------------------------------------------------------------
+
+test('investments: typing a commodity ticker prefills price, currency and name from FCMarket', async ({ page }) => {
+  await open(page, '/desktop/investments.html', buildFixture());
+  await page.locator('button.fc-btn-primary', { hasText: 'Add holding' }).first().click();
+  await page.locator('input[placeholder="VWCE"]').fill('gold');
+  await page.waitForTimeout(200);
+
+  const spot = await page.evaluate(() => window.FCMarket.commodity('XAU'));
+  await expect(page.getByLabel('Current price per unit')).toHaveValue(String(spot.price));
+  await expect(page.locator('input[placeholder="Vanguard FTSE All-World"]')).toHaveValue('Gold');
+  await expect(page.getByText(/Gold spot .* USD\/oz as of/)).toBeVisible();
+
+  await page.locator('input[type="number"]').nth(0).fill('2');
+  await page.locator('input[type="number"]').nth(1).fill('3000');
+  await page.locator('button.fc-btn-primary', { hasText: 'Save holding' }).click();
+  await page.waitForTimeout(400);
+
+  // The ticker is stored as typed (GOLD), the price as the XAU spot it resolved to.
+  const saved = await page.evaluate(() => window.FCStore.list('holdings').find(h => h.ticker === 'GOLD'));
+  expect(saved.price).toBe(spot.price);
+  expect(saved.currency).toBe('USD');
+  expect(saved.priceAsOf).toBe(spot.date);
+});
+
+test('investments: a typed price is never overwritten by the commodity prefill', async ({ page }) => {
+  await open(page, '/desktop/investments.html', buildFixture());
+  await page.locator('button.fc-btn-primary', { hasText: 'Add holding' }).first().click();
+  await page.getByLabel('Current price per unit').fill('4000');
+  await page.locator('input[placeholder="VWCE"]').fill('XAU');
+  await page.waitForTimeout(200);
+  await expect(page.getByLabel('Current price per unit')).toHaveValue('4000');
+});
+
+test('investments: the live chart is absent by default and appears only with the profile flag', async ({ page }) => {
+  const data = buildFixture();
+  data.holdings = [{ id: 'h1', ticker: 'VWCE.DE', name: 'All-World', qty: 1, price: 100, basis: 90, currency: 'EUR' }];
+  await open(page, '/desktop/investments.html', data);
+  await expect(page.getByTestId('live-chart')).toHaveCount(0);
+  // Nothing from tradingview.com is even requested while the flag is off.
+  const tv = await page.evaluate(() => Array.from(document.scripts).some(s => /tradingview/.test(s.src)));
+  expect(tv).toBe(false);
+
+  await page.addInitScript(() => {
+    const profiles = JSON.parse(localStorage.getItem('fc.profiles.v1'));
+    profiles[0].liveCharts = true;
+    localStorage.setItem('fc.profiles.v1', JSON.stringify(profiles));
+  });
+  await page.goto('/desktop/investments.html');
+  await page.waitForSelector('header', { timeout: 20_000 });
+  const card = page.getByTestId('live-chart');
+  await expect(card).toBeVisible();
+  // The first holding seeds the symbol, mapped to TradingView's exchange prefix.
+  await expect(card.getByLabel('Chart ticker')).toHaveValue('XETR:VWCE');
+  expect(await page.evaluate(() => window.FC.toTvSymbol('XAU'))).toBe('TVC:GOLD');
+  expect(await page.evaluate(() => window.FC.toTvSymbol('CSPX.L'))).toBe('LSE:CSPX');
+});
+
+test('settings: the live-charts toggle writes the profile flag', async ({ page }) => {
+  await open(page, '/desktop/settings.html', buildFixture());
+  await page.getByRole('button', { name: /Live market charts/ }).click();
+  await page.waitForTimeout(200);
+  const flag = await page.evaluate(() => JSON.parse(localStorage.getItem('fc.profiles.v1'))[0].liveCharts);
+  expect(flag).toBe(true);
+});

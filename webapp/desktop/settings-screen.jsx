@@ -59,6 +59,7 @@
   function Toggle({ on, onChange, label }) {
     return R.createElement('button', {
       type: 'button',
+      'aria-label': label, 'aria-pressed': !!on,
       onClick: function () { onChange(!on); },
       style: {
         display: 'inline-flex', alignItems: 'center', gap: 10,
@@ -357,6 +358,17 @@
               update({ savingsTarget: Math.min(90, Math.max(1, v)) / 100 });
             },
           })
+        )
+      ),
+
+      R.createElement(Section, { title: 'Live market charts', subtitle: 'The one thing in Finch that talks to the internet.', icon: 'trend' },
+        R.createElement('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' } },
+          R.createElement('div', null,
+            R.createElement('div', { style: { fontWeight: 600, fontSize: 14 } }, 'TradingView chart on Investments'),
+            R.createElement('div', { style: { fontSize: 12, color: 'var(--text-tertiary)', marginTop: 2 } },
+              'Loads a third-party widget from tradingview.com with a ticker search. Off by default; everything else stays offline.')
+          ),
+          R.createElement(Toggle, { on: !!p.liveCharts, label: 'Live market charts', onChange: function (v) { update({ liveCharts: v }); } })
         )
       ),
 

@@ -11,7 +11,11 @@ source of truth; when this doc and the code disagree, trust the code and flag it
 A static, no-build, fully offline personal-finance app. Plain HTML pages load React +
 ReactDOM (UMD, from a CDN) and Babel-standalone, which transpiles JSX in the browser.
 There is no bundler, no SPA router, and no backend. Persistence is `localStorage` only.
-Verified: zero `fetch`/XHR/axios/WebSocket calls - do not add a network edge.
+Verified: zero `fetch`/XHR/axios/WebSocket calls - do not add a network edge. The one
+opt-in exception is the TradingView chart on Investments (`LiveChartCard` in
+`secondary-screens.jsx`): it injects `s3.tradingview.com/tv.js` only when
+`profile.liveCharts` is true, which Settings -> Live market charts controls and which
+defaults to off. With the flag off not even the script tag exists.
 
 ## Two shells, one source tree
 

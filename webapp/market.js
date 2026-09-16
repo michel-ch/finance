@@ -65,6 +65,30 @@
     },
   };
 
+  // Raw materials: spot prices in USD per unit, same discipline as the rates.
+  // Keyed by the ticker a user would type into a holding. These are `spot`:
+  // right for pricing a position today, wrong for projecting anything.
+  var COMMODITIES = {
+    XAU:   { name: 'Gold',        unit: 'oz',  currency: 'USD', price: 4263.19, date: '2026-09-15',
+             source: 'USAGOLD daily report, 15 Sept 2026 (spot, down 1.23% on the day)' },
+    XAG:   { name: 'Silver',      unit: 'oz',  currency: 'USD', price: 62.82,   date: '2026-09-15',
+             source: 'USAGOLD daily report, 15 Sept 2026' },
+    BRENT: { name: 'Brent crude', unit: 'bbl', currency: 'USD', price: 107.46,  date: '2026-09-15',
+             source: 'Convex Brent metric, 15 Sept 2026' },
+    WTI:   { name: 'WTI crude',   unit: 'bbl', currency: 'USD', price: 99,      date: '2026-09-15',
+             source: 'Fortune market wrap, 15 Sept 2026: WTI near $99 after the East-West pipeline shutdown' },
+  };
+  var COMMODITY_ALIAS = { GOLD: 'XAU', SILVER: 'XAG', OIL: 'BRENT', 'BZ=F': 'BRENT', 'CL=F': 'WTI', 'GC=F': 'XAU', 'SI=F': 'XAG' };
+
+  /** Commodity spot for a ticker (or common alias), or null. */
+  function commodity(ticker) {
+    if (!ticker) return null;
+    var k = String(ticker).trim().toUpperCase();
+    k = COMMODITY_ALIAS[k] || k;
+    var c = COMMODITIES[k];
+    return c ? Object.assign({ ticker: k }, c) : null;
+  }
+
   /** Value for a series, or `fallback` when the key is unknown. */
   function rate(key, fallback) {
     var s = SERIES[key];
@@ -98,5 +122,7 @@
     ageMonths: ageMonths,
     isStale: isStale,
     keys: function () { return Object.keys(SERIES); },
+    commodity: commodity,
+    commodities: function () { return Object.keys(COMMODITIES); },
   };
 })();

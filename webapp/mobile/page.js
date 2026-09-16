@@ -58,6 +58,7 @@
         baseCurrency: base,
         activeCurrencies: profile.activeCurrencies || ['EUR'],
         savingsTarget: typeof profile.savingsTarget === 'number' ? profile.savingsTarget : undefined,
+        liveCharts: !!profile.liveCharts,
       },
       accounts: accounts,
       cards: cards,

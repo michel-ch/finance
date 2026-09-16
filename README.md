@@ -40,7 +40,7 @@ for the full diff and how to keep them in sync.
 
 Three "flux" views of the runtime, each a filtered slice of one master flux
 table. Component ids and flux ids (`F1..F21`) are stable across all views. Finch
-is **offline and local-only**: there is no backend and no network flux. Each
+is **offline and local-only**: there is no backend and no network flux (the one opt-in exception is a TradingView chart on Investments, off by default). Each
 view below is the rendered draw.io diagram (SVG); the editable `.drawio` source
 and the full flux descriptions are linked under it.
 
