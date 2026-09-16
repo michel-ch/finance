@@ -130,6 +130,7 @@ window.FC.MobileHome = function MobileHome({ blurred, data, displayFont, onNav, 
       </div>
 
       <div style={{ padding: '0 20px 96px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <window.FC.SavingsPlanCard data={data} blurred={blurred} onNav={onNav} compact />
         {/* Hero */}
         <div className="fc-card" style={{
           padding: 20, borderRadius: 16,

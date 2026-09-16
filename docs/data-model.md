@@ -43,6 +43,7 @@ under the profile id for simplicity. Promote them when implementing `PriceProvid
   density: 'comfortable' | 'compact',
   privacyDefault: false,
   idleLockMinutes: 0,
+  savingsTarget: 0.2,          // share of income to keep; Home holds the user to it. Absent = 0.2
   startBlurred: false,
   householdId: 'h_<timestamp>',
   onboarded: true,

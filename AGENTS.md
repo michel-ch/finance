@@ -156,7 +156,8 @@ Globals on `window`:
   rates, equity/60-40 outlooks, latest rent + house-price prints). Loaded on every page
   before insights.js and rentbuy.js, which read their defaults from it. Series tagged
   `observed` are display-only and must never be compounded.
-- `window.FCInsights` (`webapp/insights.js`) - spending retrospective + the motivational
+- `window.FCInsights` (`webapp/insights.js`) - spending retrospective, `savingsPlan` (the
+  Home savings-target card: allowance, pace, one prescribed cut) + the motivational
   helpers every screen's nudge uses (`goalPace`, `budgetPace`, `recurringCost`,
   `savingsMomentum`, `netWorthMomentum`, `nudge`, `futureValue`). Loaded on every page.
 - `window.FCRentBuy` (`webapp/rentbuy.js`) - the rent-vs-buy simulation, with a France

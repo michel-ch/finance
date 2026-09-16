@@ -1023,7 +1023,7 @@ test('settings Privacy: with privacyDefault=true reload starts blurred', async (
 test('settings Privacy: Idle auto-lock minutes accepts integers', async ({ page }) => {
   await seedAndGoto(page, '/desktop/settings.html');
   try {
-    const numInput = page.locator('input[type="number"]').first();
+    const numInput = page.getByLabel('Idle auto-lock minutes');
     await numInput.fill('15');
     await numInput.blur();
     await page.waitForTimeout(200);

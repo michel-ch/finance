@@ -1,5 +1,5 @@
 // Onboarding flow — overrides window.FC.OnboardingScreen with the wired,
-// 3-step persistence flow per master-spec §18.1. Loaded after extra-screens.jsx.
+// 4-step persistence flow (master-spec §18.1 plus the savings target). Loaded after extra-screens.jsx.
 //
 // Step 1: base currency       → FCAuth.updateProfile({ baseCurrency })
 // Step 2: active currencies   → FCAuth.updateProfile({ activeCurrencies }) (always includes base)
@@ -72,6 +72,7 @@
 
     // Step state
     const [step, setStep] = R.useState(1);
+    const [savingsTarget, setSavingsTarget] = R.useState(20);
 
     // Step 1: base currency
     const [base, setBase] = R.useState(profile.baseCurrency || guessBaseFromLocale());
@@ -113,7 +114,13 @@
       setStep(3);
     }
 
-    function finishStep3() {
+    function continueStep3() {
+      const v = Math.min(90, Math.max(1, parseInt(savingsTarget, 10) || 20));
+      FCAuth.updateProfile({ savingsTarget: v / 100 });
+      setStep(4);
+    }
+
+    function finishAccount() {
       const balanceNum = parseFloat(openingBalance);
       const safeBalance = isNaN(balanceNum) ? 0 : balanceNum;
       const parsedOpeningDate = new Date(openingDate);
@@ -143,7 +150,7 @@
         {/* Header */}
         <div>
           <div style={{ fontSize: 11, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--accent)', fontWeight: 700 }}>
-            Step {step} of 3
+            Step {step} of 4
           </div>
           <h1 style={{
             margin: '6px 0 8px', fontSize: 32,
@@ -151,12 +158,14 @@
           }}>
             {step === 1 && 'Pick your base currency'}
             {step === 2 && 'Which currencies do you use?'}
-            {step === 3 && 'Add your first account'}
+            {step === 3 && 'How much do you want to keep?'}
+            {step === 4 && 'Add your first account'}
           </h1>
           <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
             {step === 1 && 'Net worth and totals will be expressed in this currency. It\'s hard to change later.'}
             {step === 2 && 'These are the currencies you actually transact in. The base is always included.'}
-            {step === 3 && 'A real-world container for money — a bank account, cash, or wallet.'}
+            {step === 3 && 'The share of each month\'s income you save. Home measures every month against it and tells you what to cut when you slip.'}
+            {step === 4 && 'A real-world container for money — a bank account, cash, or wallet.'}
           </p>
         </div>
 
@@ -268,6 +277,31 @@
         {/* STEP 3 */}
         {step === 3 && (
           <div className="fc-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {[10, 20, 30].map(v => (
+                <button key={v} type="button"
+                  className={'fc-btn ' + (Number(savingsTarget) === v ? 'fc-btn-primary' : 'fc-btn-ghost')}
+                  style={{ flex: 1, height: 44, fontSize: 16, fontWeight: 600 }}
+                  onClick={() => setSavingsTarget(v)}>
+                  {v}%
+                </button>
+              ))}
+            </div>
+            <div>
+              <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
+                Or your own number
+              </div>
+              <input className="fc-input" type="number" min={1} max={90} step={1} aria-label="Savings target percent"
+                value={savingsTarget} onChange={e => setSavingsTarget(e.target.value)} style={{ width: 140 }} />
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-tertiary)', lineHeight: '18px' }}>
+              20% is the usual answer. Pick the number you will actually be held to — you can change it in Settings.
+            </div>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="fc-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
               <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
                 Account name
@@ -353,15 +387,21 @@
           )}
           {step === 3 && (
             <button className="fc-btn fc-btn-primary" style={{ height: 38, padding: '0 18px' }}
-              disabled={!acctName.trim()} onClick={finishStep3}>
+              onClick={continueStep3}>
+              Continue →
+            </button>
+          )}
+          {step === 4 && (
+            <button className="fc-btn fc-btn-primary" style={{ height: 38, padding: '0 18px' }}
+              disabled={!acctName.trim()} onClick={finishAccount}>
               Finish
             </button>
           )}
         </div>
 
-        {/* Bottom progress bar — 3 segments */}
+        {/* Bottom progress bar — 4 segments */}
         <div style={{ display: 'flex', gap: 6, marginTop: 12 }}>
-          {[1, 2, 3].map(i => (
+          {[1, 2, 3, 4].map(i => (
             <div key={i} style={{
               flex: 1, height: 4, borderRadius: 2,
               background: i <= step ? 'var(--accent)' : 'var(--surface-sunken)',

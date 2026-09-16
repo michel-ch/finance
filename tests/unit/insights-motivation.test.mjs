@@ -223,12 +223,12 @@ test('nudge: a screen with nothing to say returns null rather than filler', () =
   assert.equal(eng.nudge('settings', { baseCurrency: 'EUR' }), null);
 });
 
-test('nudge home: reports the savings rate with a valid tone', () => {
+test('nudge home: stays silent - the savings story belongs to the plan card', () => {
+  // Home renders FC.SavingsPlanCard (savingsPlan) above the nudge slot. Saying
+  // the savings rate a second time here would be the same fact twice.
   const eng = makeInsights({ categories: CATEGORIES, transactions: STEADY });
-  const n = eng.nudge('home', { baseCurrency: 'EUR' });
-  assert.ok(n && n.title, 'expected a home nudge');
-  assert.ok(['good', 'warn', 'bad', 'neutral'].indexOf(n.tone) >= 0);
-  assert.ok(/50%/.test(n.title), 'expected the 50% rate in: ' + n.title);
+  assert.equal(eng.nudge('home', { baseCurrency: 'EUR' }), null);
+  assert.ok(eng.savingsPlan({ baseCurrency: 'EUR' }), 'the plan still has the data');
 });
 
 test('nudge goals: flags goals that are not moving at all', () => {

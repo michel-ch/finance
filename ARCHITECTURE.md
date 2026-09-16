@@ -47,7 +47,11 @@ forward and bookmarks work and each load re-runs the auth guard.
   `insights.js` and `rentbuy.js`.
 - `window.FCInsights` (`webapp/insights.js`) - spending retrospective plus the
   motivational helpers behind each screen's nudge (`goalPace`, `budgetPace`,
-  `recurringCost`, `savingsMomentum`, `netWorthMomentum`, `nudge`, `futureValue`).
+  `recurringCost`, `savingsMomentum`, `netWorthMomentum`, `nudge`, `futureValue`)
+  and `savingsPlan`, which drives the Home savings-target card (`FC.SavingsPlanCard`
+  in `atoms.jsx`): allowance = expected income x (1 - `profile.savingsTarget`),
+  pace by day of month, and one prescribed category cap when behind. The Home
+  nudge returns null on purpose so the savings story is told once.
   Loaded on every page. Every helper returns `null` rather than guess when the inputs
   cannot support an honest answer.
 - `window.FCRentBuy` (`webapp/rentbuy.js`) - rent-vs-buy simulation with a France (2026)

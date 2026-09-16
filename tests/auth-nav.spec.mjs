@@ -91,6 +91,7 @@ async function signupAndOnboard(page) {
   await waitForRoot(page);
   await page.getByRole('button', { name: /Continue/i }).click();
   await page.getByRole('button', { name: /Continue/i }).click();
+  await page.getByRole('button', { name: /Continue/i }).click();
   await page.locator('input[placeholder*="Main checking"]').fill('Main');
   await page.locator('input[type="number"]').fill('1000');
   await page.getByRole('button', { name: /Finish/i }).click();
@@ -132,7 +133,7 @@ test('signup creates account and routes to onboarding', async ({ page }) => {
 });
 
 // ----- 3. Onboarding -----
-test('onboarding completes 3 steps and lands on home', async ({ page }) => {
+test('onboarding completes 4 steps and lands on home', async ({ page }) => {
   const cap = attachConsoleCapture(page, 'onboarding');
   await clearStorage(page);
   await page.goto('/signup.html');
@@ -146,12 +147,16 @@ test('onboarding completes 3 steps and lands on home', async ({ page }) => {
 
   await page.getByRole('button', { name: /Continue/i }).click();
   await page.getByRole('button', { name: /Continue/i }).click();
+  await page.getByRole('button', { name: /Continue/i }).click();
   await page.locator('input[placeholder*="Main checking"]').fill('Main');
   await page.locator('input[type="number"]').fill('1000');
   await page.getByRole('button', { name: /Finish/i }).click();
   await page.waitForURL(/desktop\/home\.html$/, { timeout: 10_000 });
   cap.snapshot(page.url());
   expect(page.url()).toMatch(/desktop\/home\.html$/);
+  // The target step wrote its default; Home reads it from the profile.
+  const target = await page.evaluate(() => JSON.parse(localStorage.getItem('fc.profiles.v1'))[0].savingsTarget);
+  expect(target).toBe(0.2);
 });
 
 // ----- 4. Home loads -----

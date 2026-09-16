@@ -336,6 +336,108 @@ FC.Nudge = function Nudge({ nudge, onNav, style }) {
 // most actionable message and renders it, or renders nothing. Keeps the ctx
 // plumbing in one place so a screen only needs one line.
 
+// The one number Home holds the user to: the share of income they said they
+// would keep. Reads FCInsights.savingsPlan and says, in one breath, where the
+// month stands and the single cut that fixes it. Same voice as Insights: the
+// number, the target, the gap, the prescription. No cheerleading.
+FC.SavingsPlanCard = function SavingsPlanCard({ data, blurred, onNav, compact, style }) {
+  const d = data || {};
+  const currency = (d.profile && d.profile.baseCurrency) || 'EUR';
+  const target = d.profile && typeof d.profile.savingsTarget === 'number' ? d.profile.savingsTarget : 0.2;
+
+  const plan = React.useMemo(function () {
+    if (!window.FCInsights || !window.FCInsights.savingsPlan) return null;
+    return window.FCInsights.savingsPlan({ baseCurrency: currency, target, bills: d.bills });
+  }, [data, currency, target]);
+
+  const pct = (v) => Math.round(v * 100) + '%';
+  const money = (v) => blurred ? '\u2022\u2022\u2022' : FC.formatMoney(Math.round(v), currency, { decimals: 0 });
+
+  let tone, title, detail;
+  if (!plan) {
+    tone = 'neutral';
+    title = 'Nothing to measure yet.';
+    detail = 'Log this month\'s income and this card holds you to ' + pct(target) + '.';
+  } else if (plan.status === 'behind') {
+    const rx = plan.prescription;
+    title = 'Saving ' + pct(plan.projectedRate) + ' this month. You said ' + pct(plan.target) + '.';
+    const lead = money(plan.gap) + ' behind pace with ' + plan.daysLeft + (plan.daysLeft === 1 ? ' day' : ' days') + ' left. ';
+    if (!rx) {
+      tone = 'bad';
+      detail = lead + 'Nothing discretionary to cut: the fixed costs are the problem.';
+    } else if (rx.fixable) {
+      tone = 'warn';
+      detail = lead + 'Hold ' + rx.name + ' under ' + money(rx.cap) + ' for the rest of the month and you make it.';
+    } else {
+      tone = 'bad';
+      detail = lead + 'Even zero on ' + rx.name + ' leaves you ' + money(rx.shortBy) + ' short'
+        + (rx.second ? ' \u2014 ' + rx.second + ' has to give too.' : '. This month is gone; make next month count.');
+    }
+  } else if (plan.status === 'ahead') {
+    tone = 'good';
+    title = 'Saving ' + pct(plan.projectedRate) + ' this month \u2014 ahead of your ' + pct(plan.target) + '.';
+    detail = money(plan.remainingAllowance) + ' of room left. Don\'t spend it because it\'s there.';
+  } else {
+    tone = 'good';
+    title = 'Saving ' + pct(plan.projectedRate) + ' this month \u2014 on pace for ' + pct(plan.target) + '.';
+    detail = money(plan.remainingAllowance) + ' left to spend this month without missing it.';
+  }
+
+  let scoreboard = null;
+  if (plan && plan.streak > 0) scoreboard = plan.streak + (plan.streak === 1 ? ' month' : ' months') + ' on target.';
+  else if (plan && plan.lastMiss) scoreboard = 'Missed last month by ' + plan.lastMiss.points + ' points.';
+
+  const tones = {
+    good:    { bar: 'var(--positive)', color: 'var(--positive)' },
+    warn:    { bar: 'var(--warning)',  color: 'var(--warning)' },
+    bad:     { bar: 'var(--negative)', color: 'var(--negative)' },
+    neutral: { bar: 'var(--border)',   color: 'var(--text-secondary)' },
+  };
+  const t = tones[tone];
+  // Spend against the month's allowance, with the pace line marked.
+  const fill = plan ? Math.min(1, plan.spend / plan.allowance) : 0;
+  const pace = plan ? Math.min(1, plan.paceAllowance / plan.allowance) : 0;
+
+  return (
+    <div className="fc-card" data-testid="savings-plan" style={Object.assign({
+      padding: compact ? 16 : '18px 20px', display: 'flex', flexDirection: 'column', gap: 10,
+      borderLeft: '3px solid ' + t.bar,
+    }, style)}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
+        <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
+          Savings target
+        </div>
+        {scoreboard && <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{scoreboard}</div>}
+      </div>
+      <div style={{ fontSize: compact ? 15 : 17, fontWeight: 600, lineHeight: 1.3, letterSpacing: '-0.01em' }}>{title}</div>
+      <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: '19px' }}>{detail}</div>
+      {plan && (
+        <div style={{ position: 'relative', height: 6, borderRadius: 3, background: 'var(--surface-sunken)', marginTop: 2 }}>
+          <div style={{ width: (fill * 100) + '%', height: '100%', borderRadius: 3, background: t.bar, transition: 'width 300ms var(--ease)' }} />
+          <div title="Where you should be today" style={{
+            position: 'absolute', top: -3, left: 'calc(' + (pace * 100) + '% - 1px)', width: 2, height: 12,
+            background: 'var(--text-tertiary)', borderRadius: 1,
+          }} />
+        </div>
+      )}
+      {plan && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-tertiary)' }}>
+          <span>Spent {money(plan.spend)}</span>
+          <span>Allowance {money(plan.allowance)} at {pct(plan.target)}</span>
+        </div>
+      )}
+      {onNav && (
+        <div>
+          <button className="fc-btn fc-btn-ghost" style={{ height: 28, fontSize: 12, padding: '0 10px' }}
+            onClick={() => onNav(plan && plan.status === 'behind' ? 'insights' : 'settings')}>
+            {plan && plan.status === 'behind' ? 'See where it went' : 'Change target'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
 FC.ScreenNudge = function ScreenNudge({ id, data, onNav, style }) {
   const nudge = React.useMemo(function () {
     if (!window.FCInsights || !window.FCInsights.nudge) return null;

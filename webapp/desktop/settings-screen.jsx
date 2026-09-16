@@ -345,6 +345,21 @@
       ),
 
       // 8. Privacy
+      R.createElement(Section, { title: 'Savings target', subtitle: 'The share of income you keep. Home holds you to it every month.', icon: 'target' },
+        R.createElement(Field, { label: 'Target (% of income)', hint: 'Default 20%. The Home card measures this month against it and names the cut when you are behind.' },
+          R.createElement(Input, {
+            type: 'number', min: 1, max: 90, step: 1, style: { width: 120 },
+            'aria-label': 'Savings target percent',
+            value: Math.round((typeof p.savingsTarget === 'number' ? p.savingsTarget : 0.2) * 100),
+            onChange: function (e) {
+              var v = parseInt(e.target.value, 10);
+              if (!isFinite(v)) return;
+              update({ savingsTarget: Math.min(90, Math.max(1, v)) / 100 });
+            },
+          })
+        )
+      ),
+
       R.createElement(Section, { title: 'Privacy', subtitle: 'Blur amounts, lock with PIN, idle auto-lock.', icon: 'shield' },
         R.createElement('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 } },
           R.createElement('div', null,
@@ -356,6 +371,7 @@
         R.createElement(Field, { label: 'Idle auto-lock (minutes)', hint: '0 to disable' },
           R.createElement(Input, {
             type: 'number', min: 0, max: 120, style: { width: 120 },
+            'aria-label': 'Idle auto-lock minutes',
             value: p.idleLockMinutes || 0,
             onChange: function (e) { update({ idleLockMinutes: parseInt(e.target.value, 10) || 0 }); },
           })

@@ -57,6 +57,7 @@
         initials: profile.initials || (profile.name || 'U').slice(0, 2).toUpperCase(),
         baseCurrency: base,
         activeCurrencies: profile.activeCurrencies || ['EUR'],
+        savingsTarget: typeof profile.savingsTarget === 'number' ? profile.savingsTarget : undefined,
       },
       accounts: accounts,
       cards: cards,

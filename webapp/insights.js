@@ -497,6 +497,16 @@
     };
   }
 
+  /** A recurring rule's absolute amount, normalized to a monthly figure. */
+  function monthlyOf(r) {
+    var amount = Math.abs((r && r.amount) || 0);
+    if (!amount) return 0;
+    return r.freq === 'yearly' ? amount / 12
+      : r.freq === 'weekly' ? amount * 52 / 12
+      : r.freq === 'daily' ? amount * 365 / 12
+      : amount;
+  }
+
   /** What the recurring rules cost as a block, and what that compounds to. */
   function recurringCost(rows, opts) {
     var list = rows || [];
@@ -505,12 +515,8 @@
     var biggest = null;
     list.forEach(function (r) {
       if (!r || r.direction === 'in') return;
-      var amount = Math.abs(r.amount || 0);
-      if (!amount) return;
-      var monthly = r.freq === 'yearly' ? amount / 12
-        : r.freq === 'weekly' ? amount * 52 / 12
-        : r.freq === 'daily' ? amount * 365 / 12
-        : amount;
+      var monthly = monthlyOf(r);
+      if (!monthly) return;
       perMonth += monthly;
       if (!biggest || monthly > biggest.perMonth) {
         biggest = { name: r.name || r.merchant || 'a subscription', perMonth: monthly };
@@ -597,6 +603,181 @@
     };
   }
 
+  // ── Savings plan ──────────────────────────────────────────────────────
+  //
+  // The one number the app holds the user to: the share of income they said
+  // they would keep. Everything here is framed as a spend allowance, not a
+  // rate-so-far, because early in the month (before payday) the rate is
+  // undefined while the allowance is not.
+
+  var DEFAULT_SAVINGS_TARGET = 0.20;
+  var INCOME_LOOKBACK_MONTHS = 3;
+  var PACE_TOLERANCE = 0.02;   // within 2% of the allowance counts as on pace
+  // Categories a prescription must never target: you cannot "hold rent under".
+  var FIXED_CATEGORY = /rent|loyer|mortgage|pr[e\u00ea]t|loan|cr[e\u00e9]dit|utilit|electric|gas\b|water|eau\b|internet|phone|t[e\u00e9]l[e\u00e9]|insurance|assurance|tax|imp[o\u00f4]t|housing|logement|charges|childcare|cr[e\u00e8]che|school|tuition|medical|health|sant[e\u00e9]|pharma/i;
+
+  function ymOfDate(d) {
+    var m = d.getMonth() + 1;
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m;
+  }
+
+  function median(values) {
+    var v = values.slice().sort(function (a, b) { return a - b; });
+    var mid = Math.floor(v.length / 2);
+    return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+  }
+
+  /**
+   * What this month's income should be. Recurring "in" rules first (the
+   * payslip is the most reliable thing in the data), then the median of the
+   * last three months that had income. Null when neither exists - there is no
+   * honest allowance without an income to take it from.
+   */
+  function expectedIncome(bills, byMonth, ym) {
+    var fromRules = 0;
+    (bills || []).forEach(function (r) {
+      if (r && r.direction === 'in') fromRules += monthlyOf(r);
+    });
+    if (fromRules > 0) return { amount: fromRules, source: 'rules' };
+
+    var past = Object.keys(byMonth).filter(function (m) {
+      return m < ym && byMonth[m].income > 0;
+    }).sort().slice(-INCOME_LOOKBACK_MONTHS).map(function (m) { return byMonth[m].income; });
+    if (past.length) return { amount: median(past), source: 'history' };
+    return null;
+  }
+
+  /**
+   * Where the month stands against the savings target, and the one cut that
+   * gets it back on track.
+   *
+   * opts: { target, now, bills, baseCurrency, tables }
+   * Returns null when there is no income to measure against.
+   */
+  function savingsPlan(opts) {
+    var o = opts || {};
+    var r = resolve(o);
+    var txs = o.txs || readAll(r.read, r.base, r.store);
+    var bills = o.bills || r.read('recurring') || [];
+    var categories = r.read('categories') || [];
+    var target = (typeof o.target === 'number' && o.target > 0 && o.target < 1)
+      ? o.target : DEFAULT_SAVINGS_TARGET;
+    var now = o.now instanceof Date ? o.now : new Date();
+    var ym = ymOfDate(now);
+    var day = now.getDate();
+    var daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+
+    var byMonth = {};
+    txs.forEach(function (t) {
+      if (!byMonth[t.ym]) byMonth[t.ym] = { income: 0, spend: 0 };
+      if (t.amountBase > 0) byMonth[t.ym].income += t.amountBase;
+      else byMonth[t.ym].spend += Math.abs(t.amountBase);
+    });
+    var cur = byMonth[ym] || { income: 0, spend: 0 };
+
+    var expected = expectedIncome(bills, byMonth, ym);
+    // If more has already landed than the rules predict, believe the ledger.
+    var incomeBase = Math.max(expected ? expected.amount : 0, cur.income);
+    if (!(incomeBase > 0)) return null;
+
+    var allowance = incomeBase * (1 - target);
+    var paceAllowance = allowance * day / daysInMonth;
+    var projectedSpend = cur.spend * daysInMonth / day;
+    var gap = cur.spend - paceAllowance;
+    var tolerance = allowance * PACE_TOLERANCE;
+    var status = gap > tolerance ? 'behind' : gap < -tolerance ? 'ahead' : 'onPace';
+
+    // -- Prescription: the biggest discretionary category over its pace --
+    var prescription = null;
+    if (status === 'behind') {
+      var nameOf = {};
+      categories.forEach(function (c) { if (c && c.id) nameOf[c.id] = c.name || c.id; });
+      var fixedIds = {};
+      bills.forEach(function (b) {
+        if (!b || b.direction === 'in') return;
+        if (b.categoryId) fixedIds[b.categoryId] = true;
+        var byName = b.cat || b.category;
+        if (byName) categories.forEach(function (c) { if (c && c.name === byName) fixedIds[c.id] = true; });
+      });
+
+      var priorMonths = monthsBefore(ym, DEFAULT_BASELINE_MONTHS);
+      var perCat = {};
+      txs.forEach(function (t) {
+        if (t.amountBase >= 0) return;
+        var name = nameOf[t.categoryId] || (t.categoryId === UNCATEGORIZED ? 'Uncategorized' : t.categoryId);
+        if (fixedIds[t.categoryId] || FIXED_CATEGORY.test(name)) return;
+        if (!perCat[t.categoryId]) perCat[t.categoryId] = { categoryId: t.categoryId, name: name, current: 0, baseline: 0 };
+        var a = Math.abs(t.amountBase);
+        if (t.ym === ym) perCat[t.categoryId].current += a;
+        else if (priorMonths.indexOf(t.ym) !== -1) perCat[t.categoryId].baseline += a / priorMonths.length;
+      });
+
+      var ranked = Object.keys(perCat).map(function (k) {
+        var c = perCat[k];
+        c.overPace = c.current - c.baseline * day / daysInMonth;
+        return c;
+      }).filter(function (c) { return c.current > 0; }).sort(function (a, b) {
+        // Most over its own pace first; ties and no-baseline cases fall back to size.
+        return (b.overPace - a.overPace) || (b.current - a.current);
+      });
+
+      if (ranked.length) {
+        var pick = ranked[0];
+        var needCut = projectedSpend - allowance;                          // month-end overshoot
+        var restAtPace = pick.current * daysInMonth / day - pick.current;  // what it would still cost
+        var cap = restAtPace - needCut;
+        prescription = {
+          categoryId: pick.categoryId,
+          name: pick.name,
+          currentSpend: pick.current,
+          baselinePace: pick.baseline * day / daysInMonth,
+          cap: Math.max(0, cap),
+          fixable: cap >= 0,
+          shortBy: cap < 0 ? -cap : 0,
+          second: ranked[1] ? ranked[1].name : null,
+        };
+      }
+    }
+
+    // -- Scoreboard: consecutive past months at or above target --
+    var pastMonths = Object.keys(byMonth).filter(function (m) {
+      return m < ym && byMonth[m].income > 0;
+    }).sort().reverse();
+    var streak = 0;
+    for (var i = 0; i < pastMonths.length; i++) {
+      var pm = byMonth[pastMonths[i]];
+      if ((pm.income - pm.spend) / pm.income >= target) streak++; else break;
+    }
+    var lastMiss = null;
+    if (pastMonths.length && streak === 0) {
+      var lm = byMonth[pastMonths[0]];
+      lastMiss = { ym: pastMonths[0], points: Math.round((target - (lm.income - lm.spend) / lm.income) * 100) };
+    }
+
+    return {
+      target: target,
+      ym: ym,
+      day: day,
+      daysInMonth: daysInMonth,
+      daysLeft: daysInMonth - day,
+      incomeBase: incomeBase,
+      incomeSource: cur.income >= (expected ? expected.amount : 0) ? 'ledger' : expected.source,
+      incomeSoFar: cur.income,
+      spend: cur.spend,
+      allowance: allowance,
+      paceAllowance: paceAllowance,
+      remainingAllowance: allowance - cur.spend,
+      projectedSpend: projectedSpend,
+      projectedRate: (incomeBase - projectedSpend) / incomeBase,
+      gap: gap,
+      status: status,
+      prescription: prescription,
+      streak: streak,
+      lastMiss: lastMiss,
+      monthsOfHistory: pastMonths.length,
+    };
+  }
+
   /**
    * The single most actionable thing to say on a screen.
    * Returns null when there is nothing honest to report — screens render
@@ -611,22 +792,11 @@
     var opts = { baseCurrency: money, tables: c.tables };
 
     switch (screenId) {
-      case 'home': {
-        var m = savingsMomentum(opts);
-        if (!m) return null;
-        var pctNow = Math.round(m.current.rate * 100);
-        if (m.isBest) {
-          return { tone: 'good', title: 'Best month yet at ' + pctNow + '% saved',
-            detail: 'Keep this pace and the rest takes care of itself.' };
-        }
-        if (m.direction === 'down' && m.delta != null) {
-          return { tone: 'warn', title: 'Saving ' + pctNow + '% this month, down '
-            + Math.abs(Math.round(m.delta * 100)) + ' points',
-            detail: 'Check Insights to see which category moved.' , action: 'insights' };
-        }
-        return { tone: 'good', title: 'Saving ' + pctNow + '% this month',
-          detail: m.direction === 'up' ? 'Up on last month. Keep going.' : 'Holding steady.' };
-      }
+      case 'home':
+        // The savings story on Home belongs to FC.SavingsPlanCard (savingsPlan
+        // above), which says it once, with a target and a prescription. A
+        // second savings line here would be the same fact twice.
+        return null;
 
       case 'goals': {
         var goals = (c.goals || []).filter(function (g) {
@@ -793,6 +963,7 @@
     budgetPace: budgetPace,
     recurringCost: recurringCost,
     savingsMomentum: savingsMomentum,
+    savingsPlan: savingsPlan,
     netWorthMomentum: netWorthMomentum,
     nudge: nudge,
   };

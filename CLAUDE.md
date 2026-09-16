@@ -86,7 +86,11 @@ Three globals, no imports:
   a quarterly year-on-year print is not a ten-year growth rate.
 - `window.FCInsights` (`webapp/insights.js`) — spending retrospective plus the
   motivational helpers behind every screen's nudge (`goalPace`, `budgetPace`,
-  `recurringCost`, `savingsMomentum`, `netWorthMomentum`, `nudge`, `futureValue`).
+  `recurringCost`, `savingsMomentum`, `netWorthMomentum`, `nudge`, `futureValue`)
+  and `savingsPlan`, the engine behind the Home savings-target card: expected
+  income (recurring `in` rules, else trailing median), spend allowance at
+  `1 - profile.savingsTarget` (default 20%), day-of-month pace, and when behind,
+  the one discretionary category to cap and whether that cap can close the gap.
   Loaded on every page. Helpers return `null` rather than guess when inputs are thin.
 - `window.FCRentBuy` (`webapp/rentbuy.js`) — rent-vs-buy simulation with a France (2026)
   preset. Loaded only by `desktop/rentbuy.html`.

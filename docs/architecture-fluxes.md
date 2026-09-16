@@ -79,6 +79,7 @@ Solid edges = runtime / auth (the request and authentication path). Dotted edges
 | F21 | Settings change | runtime | Settings edit | settings -> auth.updateProfile -> ls_auth | base currency / density / theme / accent / idle / privacy | settings-screen.jsx, dpage:193-203 |
 | F22 | Insights retrospective | data | Insights screen render | screens -> insights.buildInsights -> store.list(transactions/categories/budgets/goals) + engine_fx -> retrospective view model | normalize rows, baseline vs current month, compound the leak | insights.js:123-330 |
 | F23 | Screen nudge | data | Any money screen render | screens -> FC.ScreenNudge -> insights.nudge(screenId) -> one message, or null | picks the most actionable fact; returns null rather than guess | atoms.jsx:339; insights.js:602-780 |
+| F26 | Savings plan | data | Home render; Settings/onboarding write `profile.savingsTarget` | FC.SavingsPlanCard -> insights.savingsPlan(target, bills) -> status + prescription + streak | allowance = income x (1 - target); pace by day; fixed categories (housing regex, recurring rules) never prescribed | atoms.jsx (SavingsPlanCard); insights.js (savingsPlan) |
 | F25 | Market assumptions | data | Page load | market.js -> window.FCMarket -> insights.PROJECTION_RATE + rentbuy.PRESETS defaults, and the provenance card on the Rent vs. buy screen | no I/O; `observed` series are displayed as a contrast, never compounded | market.js:1-110; rentbuy.js:73-98; insights.js:26-32 |
 | F24 | Rent-vs-buy simulation | data | Rent vs. buy screen input change | rentbuy screen -> rentbuy.simulate -> yearly trajectories + verdict | pure monthly-step model, no storage read | rentbuy.js:106-238 |
 
@@ -113,7 +114,7 @@ Solid edges = runtime / auth (the request and authentication path). Dotted edges
 
 ## Diagram sync status
 
-F22-F25 and the `market` / `insights` / `rentbuy` components are **in this master list but not yet
+F22-F26 and the `market` / `insights` / `rentbuy` components are **in this master list but not yet
 in the rendered diagrams** under `docs/diagrams/`. The `.mmd`, `.drawio` and `.svg` forms
 still show the F1-F21 model. Regenerate all three together when updating them - a partial
 update is worse than a stale one, because the three forms are supposed to agree.

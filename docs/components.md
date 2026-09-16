@@ -69,7 +69,7 @@ function HomeScreen({ blurred, density, displayFont, data, onNav }) { ... }
 Some screens were stubbed in the original `extra-screens.jsx`. Functional implementations
 land via files in `webapp/desktop/`:
 
-- `onboarding-flow.jsx` overrides `FC.OnboardingScreen` to wire the 3 steps to `FCAuth`
+- `onboarding-flow.jsx` overrides `FC.OnboardingScreen` to wire the 4 steps (base currency, active currencies, savings target, first account) to `FCAuth`
   and `FCStore`.
 - `import-flow.jsx` overrides `FC.ImportScreen` to implement the real CSV pipeline.
   The parser auto-detects the field separator (`,` / `;` / `\t` / `|`) and whether the

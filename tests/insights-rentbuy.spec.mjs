@@ -200,14 +200,58 @@ test('insights: a profile with no history gets the empty state, not fake deltas'
 test('home: surfaces a savings-rate nudge once there is history', async ({ page }) => {
   await open(page, '/desktop/home.html', buildFixture());
 
-  await expect(page.getByText(/Saving \d+% this month/)).toBeVisible();
+  await expect(page.getByText(/Saving -?\d+% this month/)).toBeVisible();
 });
 
 test('home: stays quiet when there is nothing honest to say', async ({ page }) => {
   await open(page, '/desktop/home.html');
 
   // No income, no months -> savingsMomentum returns null and nothing renders.
-  await expect(page.getByText(/Saving \d+% this month/)).toHaveCount(0);
+  await expect(page.getByText(/Saving -?\d+% this month/)).toHaveCount(0);
+  await expect(page.getByTestId('savings-plan')).toContainText('Nothing to measure yet');
+});
+
+test('home: behind pace, the plan card names the cut and admits when one cut is not enough', async ({ page }) => {
+  const data = buildFixture();
+  const now = new Date();
+  const cur = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  // 2,500 on shopping this month blows the 2,560 allowance (20% of 3,200)
+  // whatever day it is. Zero on shopping from here still cannot close the
+  // projected gap, so the card must say so and name the next lever.
+  data.transactions.push({
+    id: 'tbig', date: cur + '-01', categoryId: 'cat_shopping', amount: -2500, amountOriginal: -2500,
+    currency: 'EUR', merchant: 'Furniture', accountId: 'a1', tags: [],
+  });
+  await open(page, '/desktop/home.html', data);
+
+  const card = page.getByTestId('savings-plan');
+  await expect(card).toContainText(/Saving -?\d+% this month\. You said 20%\./);
+  await expect(card).toContainText(/behind pace with \d+ days? left/);
+  await expect(card).toContainText(/Even zero on Shopping leaves you .* short/);
+  await expect(card).toContainText(/Dining has to give too/);
+});
+
+test('settings: the savings target persists and Home is held to the new number', async ({ page }) => {
+  await open(page, '/desktop/settings.html', buildFixture());
+  const input = page.getByLabel('Savings target percent');
+  await input.fill('35');
+  await page.waitForTimeout(300);
+
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('fc.profiles.v1'))[0].savingsTarget);
+  expect(stored).toBe(0.35);
+
+  // open() seeds through addInitScript, which re-runs on every navigation and
+  // would wipe what Settings just wrote. A second init script, registered
+  // after the first, re-applies the saved target so Home sees the profile the
+  // way a real reload would.
+  await page.addInitScript(() => {
+    const profiles = JSON.parse(localStorage.getItem('fc.profiles.v1'));
+    profiles[0].savingsTarget = 0.35;
+    localStorage.setItem('fc.profiles.v1', JSON.stringify(profiles));
+  });
+  await page.goto('/desktop/home.html');
+  await page.waitForSelector('header', { timeout: 20_000 });
+  await expect(page.getByTestId('savings-plan')).toContainText('35%');
 });
 
 test('budgets: warns from pace before the cap is actually breached', async ({ page }) => {

@@ -629,14 +629,14 @@ track('PIN backspace removes last digit', async ({ page, name }) => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// 5. Onboarding 3 steps (desktop/onboarding.html)
+// 5. Onboarding 4 steps (desktop/onboarding.html)
 // ─────────────────────────────────────────────────────────────────────────
 
 async function gotoOnboarding(page, profile = makeProfile({ onboarded: false })) {
   await seedProfile(page, profile, { session: true });
   await page.goto('/desktop/onboarding.html');
-  // Wait for React to mount the step UI — header has "Step 1 of 3".
-  await expect(page.getByText(/Step 1 of 3/i)).toBeVisible({ timeout: 15_000 });
+  // Wait for React to mount the step UI — header has "Step 1 of 4".
+  await expect(page.getByText(/Step 1 of 4/i)).toBeVisible({ timeout: 15_000 });
 }
 
 track('Onboarding step 1 default base from locale and Continue persists', async ({ page, name }) => {
@@ -652,7 +652,7 @@ track('Onboarding step 1 default base from locale and Continue persists', async 
   await page.waitForTimeout(150);
 
   await page.getByRole('button', { name: /Continue/ }).click();
-  await expect(page.getByText(/Step 2 of 3/i)).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByText(/Step 2 of 4/i)).toBeVisible({ timeout: 5_000 });
 
   const profile = await page.evaluate(() => JSON.parse(localStorage.getItem('fc.profiles.v1'))[0]);
   if (profile.baseCurrency !== 'EUR') {
@@ -674,7 +674,7 @@ track('Onboarding step 2 base cannot be deselected and active list persists', as
   // Pin base to EUR.
   await page.locator('button').filter({ has: page.locator('span', { hasText: /^EUR$/ }) }).filter({ hasText: 'Euro' }).first().click();
   await page.getByRole('button', { name: /Continue/ }).click();
-  await expect(page.getByText(/Step 2 of 3/i)).toBeVisible();
+  await expect(page.getByText(/Step 2 of 4/i)).toBeVisible();
 
   // Add USD if not already (it's likely already on after add).
   const usdChip = page.locator('button:has-text("USD")').first();
@@ -687,7 +687,7 @@ track('Onboarding step 2 base cannot be deselected and active list persists', as
   await gbpChip.click();
   // Continue.
   await page.getByRole('button', { name: /Continue/ }).click();
-  await expect(page.getByText(/Step 3 of 3/i)).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByText(/Step 3 of 4/i)).toBeVisible({ timeout: 5_000 });
 
   const profile = await page.evaluate(() => JSON.parse(localStorage.getItem('fc.profiles.v1'))[0]);
   if (!profile.activeCurrencies || !profile.activeCurrencies.includes('EUR')) {
@@ -709,10 +709,12 @@ track('Onboarding step 3 finish creates account and routes to home', async ({ pa
   await page.locator('button').filter({ has: page.locator('span', { hasText: /^EUR$/ }) }).filter({ hasText: 'Euro' }).first().click();
   await page.getByRole('button', { name: /Continue/ }).click();
   // Step 2 → Continue.
-  await expect(page.getByText(/Step 2 of 3/i)).toBeVisible();
+  await expect(page.getByText(/Step 2 of 4/i)).toBeVisible();
   await page.getByRole('button', { name: /Continue/ }).click();
   // Step 3 — fill form.
-  await expect(page.getByText(/Step 3 of 3/i)).toBeVisible();
+  await expect(page.getByText(/Step 3 of 4/i)).toBeVisible();
+  await page.getByRole('button', { name: /Continue/ }).click();
+  await expect(page.getByText(/Step 4 of 4/i)).toBeVisible();
   await page.locator('input[placeholder*="Main checking"]').fill('My Checking');
   // Click Savings type chip.
   await page.locator('button:has-text("Savings")').first().click();
@@ -766,9 +768,11 @@ track('Onboarding finish tolerates a cleared opening date', async ({ page, name 
   await gotoOnboarding(page);
   await page.locator('button').filter({ has: page.locator('span', { hasText: /^EUR$/ }) }).filter({ hasText: 'Euro' }).first().click();
   await page.getByRole('button', { name: /Continue/ }).click();
-  await expect(page.getByText(/Step 2 of 3/i)).toBeVisible();
+  await expect(page.getByText(/Step 2 of 4/i)).toBeVisible();
   await page.getByRole('button', { name: /Continue/ }).click();
-  await expect(page.getByText(/Step 3 of 3/i)).toBeVisible();
+  await expect(page.getByText(/Step 3 of 4/i)).toBeVisible();
+  await page.getByRole('button', { name: /Continue/ }).click();
+  await expect(page.getByText(/Step 4 of 4/i)).toBeVisible();
   await page.locator('input[placeholder*="Main checking"]').fill('No Date Account');
   await page.locator('input[type="date"]').fill('');
   await page.getByRole('button', { name: /Finish/i }).click();
@@ -796,9 +800,11 @@ track('Onboarding first account currency defaults to the selected base currency'
   await gotoOnboarding(page);
   await page.locator('button').filter({ has: page.locator('span', { hasText: /^CHF$/ }) }).filter({ hasText: 'Swiss Franc' }).first().click();
   await page.getByRole('button', { name: /Continue/ }).click();
-  await expect(page.getByText(/Step 2 of 3/i)).toBeVisible();
+  await expect(page.getByText(/Step 2 of 4/i)).toBeVisible();
   await page.getByRole('button', { name: /Continue/ }).click();
-  await expect(page.getByText(/Step 3 of 3/i)).toBeVisible();
+  await expect(page.getByText(/Step 3 of 4/i)).toBeVisible();
+  await page.getByRole('button', { name: /Continue/ }).click();
+  await expect(page.getByText(/Step 4 of 4/i)).toBeVisible();
   await page.locator('input[placeholder*="Main checking"]').fill('Base Currency Account');
   await page.getByRole('button', { name: /Finish/i }).click();
   await page.waitForURL(/desktop\/home\.html$/, { timeout: 10_000 });
@@ -818,14 +824,14 @@ track('Onboarding first account currency defaults to the selected base currency'
   expect(firstAccount && firstAccount.currency).toBe('CHF');
 });
 
-track('Onboarding progress bar has 3 segments highlighting current step', async ({ page, name }) => {
+track('Onboarding progress bar has 4 segments highlighting current step', async ({ page, name }) => {
   attachErrorCapture(page);
   await gotoOnboarding(page);
-  // The progress bar consists of 3 sibling divs rendered at the bottom of the flow card.
+  // The progress bar consists of 4 sibling divs rendered at the bottom of the flow card.
   // We locate them via height:4 borderRadius:2 styling — easier: just count the bars.
   // Since they're inline-styled divs, query via JS evaluation.
   const segs = await page.evaluate(() => {
-    // Find a flex container with 3 children, each height: '4px'.
+    // Find a flex container with 4 children, each height: '4px'.
     const all = Array.from(document.querySelectorAll('div'));
     const bars = all.filter(d => {
       const cs = getComputedStyle(d);
@@ -836,18 +842,18 @@ track('Onboarding progress bar has 3 segments highlighting current step', async 
       h: getComputedStyle(b).height,
     }));
   });
-  if (segs.length !== 3) {
+  if (segs.length !== 4) {
     addIssue({
       testName: name, page: 'desktop/onboarding.html',
-      expected: '3 progress bar segments rendered',
+      expected: '4 progress bar segments rendered',
       actual: segs.length + ' found',
       filePath: 'webapp/desktop/onboarding-flow.jsx:361-369',
       severity: 'low',
     });
   }
-  expect(segs.length).toBe(3);
-  // Step 1 highlighted: first bar bg differs from third bar bg.
-  if (segs.length === 3 && segs[0].bg === segs[2].bg) {
+  expect(segs.length).toBe(4);
+  // Step 1 highlighted: first bar bg differs from fourth bar bg.
+  if (segs.length === 4 && segs[0].bg === segs[3].bg) {
     addIssue({
       testName: name, page: 'desktop/onboarding.html',
       expected: 'step 1 bar bg uses --accent (different from inactive segments)',
