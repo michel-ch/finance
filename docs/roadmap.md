@@ -53,10 +53,32 @@ What ships in v1, what doesn't, and the open questions inherited from
   the Transfer category, and recomputes live as rows are re-categorized. **Default
   account** picker at the top of step 3 — every committed row writes both `accountId`
   and `account` (name) so the Transactions screen's name-based filter sees imported rows.
-- 3-step onboarding wired to `FCAuth` + `FCStore`.
+- 4-step onboarding wired to `FCAuth` + `FCStore` (base currency, active currencies,
+  savings target, first account).
+
+### Motivation layer
+- **Savings target** (`profile.savingsTarget`, default 20%) set in onboarding step 3 or
+  Settings. `FCInsights.savingsPlan` turns it into a spend allowance paced by day of
+  month; `FC.SavingsPlanCard` is the first card on Home (desktop and mobile). When behind,
+  it names one discretionary category and the cap that closes the gap, or says plainly
+  when no single cut can.
+- **Insights screen**: biggest expenses, category leaks vs a trailing baseline, what the
+  habit compounds to, goal impact, wins last.
+- **Nudges** on every money screen via `FC.ScreenNudge`. Home's nudge is silent by design;
+  the plan card owns that story.
+- **Rent vs. buy** simulator (generic + France 2026 presets) with a provenance card for
+  its market assumptions.
+- **Market data** (`market.js`): dated, sourced constants for mortgage rates, return
+  outlooks, French rent/house-price prints and raw-material spots. Offline by design;
+  `AS_OF` is bumped by hand and the UI warns after six months.
 
 ### Investments
 - Holdings list with **Avg buy** column + delta % under current price.
+- **Current price** field on the holding form (previously holdings were valued at cost, so
+  P/L was always zero). Raw-material tickers (XAU, XAG, BRENT, WTI and aliases) prefill
+  price, currency and name from the dated spots in `market.js`; `priceAsOf` is stamped.
+- **Live TradingView chart** with a ticker search, behind Settings -> Live market charts
+  (default off). The one sanctioned network exception; nothing loads while it is off.
 - **Export holdings as CSV** — Ticker / Name / Quantity / Currency / Avg buy / Price /
   Cost basis / Value / Unrealized P/L / P/L %.
 
@@ -155,7 +177,7 @@ What ships in v1, what doesn't, and the open questions inherited from
   `qa-pages-1/2/3`, `qa-settings`, `crud-flows`, `smoke-verify`, `seed-verify`,
   `demo-seed`, `empty-prod`, `width-check`, `mobile-flows`. `qa-pages-*` fail on any
   uncaught page error.
-- 232 functional tests passing (1 skipped) + 84 unit tests. CI in
+- ~240 functional tests + 106 unit tests. CI in
   `.github/workflows/test.yml`.
 
 ## Deferred — known gaps
@@ -169,7 +191,8 @@ None are blockers for using the app.
   clicking opens the edit form. The detail view with balance chart, linked-cards
   section, transactions tab, and monthly stats has not been built.
 - **ETF benchmark comparison** (§18.10). "Choose benchmark" is intentionally disabled
-  with a "coming soon" tooltip — ships with the price provider.
+  with a "coming soon" tooltip — it needs a price *history*, which neither the checked-in
+  spots in `market.js` nor the opt-in TradingView iframe expose to the app.
 - **Recurring "skip next occurrence"** (§18.6). The `canSkip` flag exists; the
   per-rule "skip just next" inline action does not.
 - **Budgets drill-down** (§18.7). Tapping a category opens the edit modal instead of

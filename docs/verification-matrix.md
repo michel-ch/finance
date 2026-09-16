@@ -29,6 +29,8 @@ Run npm scripts from `C:/Users/mtx/Desktop/Finance/tests`.
 | Home, accounts, cards, transactions | `rtk npx playwright test --project=qa-pages-1` |
 | Forecast, goals, budgets, recurring, simulator | `rtk npx playwright test --project=qa-pages-2` |
 | Import, investments, net worth | `rtk npx playwright test --project=qa-pages-3` |
+| Savings plan / Home card, market data, commodities (engine) | `rtk npm run test:unit` (`savings-plan`, `market-data` files) |
+| Savings target (onboarding step, Settings), Home card copy, live-chart toggle | `rtk npx playwright test --project=insights-rentbuy --project=auth-nav --project=qa-auth` |
 | Insights, nudges, rent vs. buy (engine) | `rtk npm run test:unit` |
 | Insights, nudges, rent vs. buy (browser) | `rtk npx playwright test --project=insights-rentbuy` |
 | Mobile add + forecast | `rtk npm run test:mobile` |

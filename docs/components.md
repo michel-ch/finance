@@ -25,6 +25,7 @@ const { MoneyDisplay, Sparkline, Icon } = window.FC;
 | `Avatar` | Initials in a circle | `initials`, `size`, `color` |
 | `Nudge` | Motivational callout. Renders nothing when handed a falsy nudge, so screens can pass an engine result straight through | `nudge` (`{tone, title, detail, action}`), `onNav`, `style` |
 | `ScreenNudge` | Asks `FCInsights.nudge(id, ctx)` for this screen's single most actionable message and renders it. One line per screen | `id`, `data`, `onNav`, `style` |
+| `SavingsPlanCard` | The first card on Home. Calls `FCInsights.savingsPlan` with `data.profile.savingsTarget` and says, in the Insights voice, the projected rate, the target, the gap in currency and the one cut that fixes it. Spend bar with a pace tick; one-line scoreboard. `data-testid="savings-plan"` | `data`, `blurred`, `onNav`, `compact`, `style` |
 
 ### `MoneyDisplay` rules
 
@@ -56,7 +57,7 @@ function HomeScreen({ blurred, density, displayFont, data, onNav }) { ... }
 | `ForecastScreen` | `forecast-screen.jsx` | §18.9 |
 | `InvestmentsScreen` | `secondary-screens.jsx` | §18.10 |
 | `NetWorthScreen` | `secondary-screens.jsx` | §18.11 |
-| `SettingsScreen` | `desktop/settings-screen.jsx` | §18.12 |
+| `SettingsScreen` | `desktop/settings-screen.jsx` | §18.12, plus Savings target and Live market charts sections |
 | `OnboardingScreen` | `extra-screens.jsx`, overridden by `desktop/onboarding-flow.jsx` | §18.1 |
 | `CardsScreen` | `extra-screens.jsx` | §18.3 (cards subsection) |
 | `SimulatorScreen` | `extra-screens.jsx` | §18.9 ("Can I afford this?") |
@@ -130,6 +131,17 @@ land via files in `webapp/desktop/`:
 The override is just `FC.X = function ...` evaluated **after** the original. Order of
 script tags in the HTML matters.
 
+### `LiveChartCard` (Investments, opt-in)
+
+Defined in `secondary-screens.jsx`, rendered under the benchmark card only when
+`data.profile.liveCharts` is true (Settings -> Live market charts, default off). It is the
+single sanctioned network exception: it injects `https://s3.tradingview.com/tv.js` on
+mount and builds a `TradingView.widget` for the symbol in its search bar. The first
+holding seeds the symbol through `FC.toTvSymbol` (`VWCE.DE` -> `XETR:VWCE`, `XAU` ->
+`TVC:GOLD`). With the flag off it returns `null` and no script tag exists. A load failure
+shows an inline "did not load" note rather than an error; the rest of the screen does
+not depend on it.
+
 ## Modals — `webapp/desktop/`
 
 | Modal | Trigger event | File |
@@ -163,7 +175,11 @@ without a page reload.
 ### `HoldingFormModal`
 
 Triggered from the Investments page (header "Add holding" or click any ticker row to
-edit). Fields: ticker / name / currency / quantity / avg cost / linked account. The
+edit). Fields: ticker / name / currency / quantity / avg cost / current price / linked
+account. Current price is what the holding is valued at; blank means "at cost" (0 P/L).
+When the ticker resolves through `FCMarket.commodity()` (XAU, GOLD, BRENT...) the price,
+currency and name are prefilled into empty fields only, the source is shown as the hint,
+and `priceAsOf` is stamped on save. The
 Delete button works for both id-based rows and legacy seed rows missing an `id` —
 the latter fall back to ticker matching, so existing demo profiles can delete
 holdings without re-seeding.

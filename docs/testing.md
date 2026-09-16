@@ -117,7 +117,7 @@ Run after any change to `webapp/store.js` — it's the fastest regression gate.
 | Project | Scope | Tests |
 |---|---|---|
 | `auth-nav` | First-launch journey: splash → signup → onboarding → home, sidebar, privacy, theme, logout | 8 |
-| `qa-auth` | Splash routing + signup + login + PIN + onboarding (3 steps) | 26 |
+| `qa-auth` | Splash routing + signup + login + PIN + onboarding (4 steps) | 27 |
 | `qa-settings` | Settings sections + sidebar + header chrome + keyboard shortcuts | 36 |
 | `crud-flows` | Add/edit transaction (incl. transfer pair + recurring direction), account, goal, budget, recurring, holding — asserts persisted values | 14 |
 | `qa-pages-1` | Home / Accounts / Cards / Transactions — every button, filter chip, row click, empty state | 31 |

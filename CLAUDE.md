@@ -134,8 +134,8 @@ regression test, written red first. Never weaken or skip a test to make the suit
 Code is the source of truth; `docs/` records intent. When they disagree, trust the code
 and flag it. Routing docs: `docs/codex-map.md` (repo map), `docs/context-scopes.md`
 (task → files), `docs/codex-workflows.md`, `docs/verification-matrix.md`. Deep references:
-`docs/architecture.md`, `docs/data-model.md`, `docs/architecture-fluxes.md` (F1..F21 flux
-list) and `docs/diagrams/` (keep `.mmd` and `.drawio` in sync when structure changes).
+`docs/architecture.md`, `docs/data-model.md`, `docs/architecture-fluxes.md` (F1..F28 flux
+list; the rendered diagrams still stop at F21) and `docs/diagrams/` (keep `.mmd` and `.drawio` in sync when structure changes).
 
 Keep out of wide searches: `tests/node_modules/`, `tests/playwright-report/`,
 `test-results/`, `screenshots/`, `export_UI/` (read-only mockups), `graphify-out/`.

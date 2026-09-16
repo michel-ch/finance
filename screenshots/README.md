@@ -51,7 +51,7 @@ production build at `http://localhost:8765/` with the demo data set seeded via
 | 01 | [01-login.png](auth/01-login.png) | Sign in | `/login.html` |
 | 02 | [02-signup.png](auth/02-signup.png) | Create account | `/signup.html` |
 | 03 | [03-pin.png](auth/03-pin.png) | PIN unlock | `/pin.html` |
-| 04 | [04-onboarding.png](auth/04-onboarding.png) | 3-step onboarding | `/desktop/onboarding.html` |
+| 04 | [04-onboarding.png](auth/04-onboarding.png) | Onboarding (screenshot predates the savings-target step; now 4 steps) | `/desktop/onboarding.html` |
 
 ## How these were captured
 

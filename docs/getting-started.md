@@ -56,8 +56,9 @@ The splash routes you based on local state:
 | Signed in, not yet onboarded | `desktop/onboarding.html` |
 | Signed in, onboarded | `desktop/home.html` |
 
-After signup you go through the 3-step onboarding (base currency → active currencies →
-first account), then land on the home dashboard.
+After signup you go through the 4-step onboarding (base currency → active currencies →
+savings target → first account), then land on the home dashboard. The savings target
+(default 20%) is what the Home card holds you to every month; change it in Settings.
 
 - **Production**: empty home dashboard apart from the one account you just created in
   onboarding. Add transactions / goals / budgets as you use the app.
