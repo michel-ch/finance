@@ -69,7 +69,7 @@
   var TABLES = [
     'accounts', 'cards', 'transactions', 'categories', 'tags',
     'recurring', 'goals', 'budgets', 'holdings', 'dcaPlans',
-    'importStaging', 'importTemplates', 'priceCache', 'fxCache',
+    'importStaging', 'importTemplates', 'importRules', 'priceCache', 'fxCache',
   ];
 
   var FCStore = {

@@ -623,4 +623,92 @@ test.describe('import.html', () => {
     // the page didn't crash and the button is still present.
     await expect(page.locator('button.fc-btn-ghost', { hasText: 'Select all' })).toBeVisible();
   });
+  // ── Annotation memory ──────────────────────────────────────────────
+  // Annotate a merchant once; the next statement with that merchant is
+  // labelled before the user touches it. The rule survives in importRules.
+  test('import: an annotation is remembered and applied to the next statement', async ({ page }) => {
+    await bootstrap(page, PROD, 'import');
+    await page.evaluate(() => { window.FCStore.set('importRules', []); window.FCStore.set('importStaging', []); });
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 12_000 });
+    await page.waitForTimeout(600);
+    await expect(page.getByTestId('import-rules')).toContainText('None yet');
+
+    async function stage(csv, name) {
+      await page.locator('input[type="file"]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
+      await expect(page.getByRole('heading', { name: '2. Map columns' })).toBeVisible({ timeout: 6000 });
+      await page.locator('button.fc-btn-primary', { hasText: 'Continue to review' }).click();
+      await expect(page.getByRole('heading', { name: '3. Review staging' })).toBeVisible({ timeout: 5000 });
+    }
+
+    // First statement: the user categorises Carrefour and renames it.
+    await stage('Date,Description,Amount\n2026-09-03,CB CARREFOUR MARKET PARIS 03/09,-45.20\n2026-09-04,QA Unrelated,-1.00', 'sept.csv');
+    const row = page.locator('tbody tr', { hasText: 'CB CARREFOUR MARKET' });
+    const select = row.locator('select');
+    const catId = await select.locator('option').nth(1).getAttribute('value');
+    await select.selectOption(catId);
+    await row.locator('input[type="text"]').first().fill('Weekly shop');
+    const remember = row.getByLabel(/Remember annotation/);
+    await expect(remember, 'editing a row ticks Remember by itself').toBeChecked();
+    await expect(page.getByText(/1 to remember/)).toBeVisible();
+    await page.locator('button.fc-btn-primary', { hasText: /Commit \d+ transaction/ }).click();
+    await expect(page.getByRole('heading', { name: '1. Pick a source' })).toBeVisible();
+
+    const rules = await page.evaluate(() => window.FCStore.list('importRules'));
+    expect(rules).toHaveLength(1);
+    expect(rules[0]).toMatchObject({ match: 'carrefour market', categoryId: catId, description: 'Weekly shop' });
+    await expect(page.getByTestId('import-rules')).toContainText('carrefour market');
+    await expect(page.getByTestId('import-rules')).toContainText('Weekly shop');
+
+    // Second statement, new amount and date, same merchant: labelled on arrival.
+    await stage('Date,Description,Amount\n2026-10-02,CB CARREFOUR MARKET LYON 02/10,-61.90', 'oct.csv');
+    const row2 = page.locator('tbody tr', { hasText: 'CB CARREFOUR MARKET LYON' });
+    await expect(row2.locator('select')).toHaveValue(catId);
+    await expect(row2.locator('input[type="text"]').first()).toHaveValue('Weekly shop');
+    await expect(row2.getByTestId('rule-marker')).toBeVisible();
+    await expect(row2.getByLabel(/Remember annotation/), 'a rule-filled row is not re-learned unless edited').not.toBeChecked();
+    await page.locator('button.fc-btn-primary', { hasText: /Commit \d+ transaction/ }).click();
+    await expect(page.getByRole('heading', { name: '1. Pick a source' })).toBeVisible();
+
+    const committed = await page.evaluate(() => window.FCStore.list('transactions').find(t => /LYON/.test(t.merchant || '') || t.description === 'Weekly shop' && t.amount === -61.9));
+    expect(committed.categoryId).toBe(catId);
+    const after = await page.evaluate(() => window.FCStore.list('importRules')[0]);
+    expect(after.hits).toBe(1);
+
+    // Forget it from the source step.
+    await page.getByRole('button', { name: 'Forget carrefour market' }).click();
+    await expect(page.getByTestId('import-rules')).toContainText('None yet');
+    expect(await page.evaluate(() => window.FCStore.list('importRules').length)).toBe(0);
+  });
+
+  // ── PDF statements ─────────────────────────────────────────────────
+  // A text PDF goes straight to review; the rules apply to it like a CSV.
+  test('import: a PDF statement parses straight to review with rules applied', async ({ page }) => {
+    test.setTimeout(60_000); // pdf.js comes from unpkg on first use
+    await bootstrap(page, PROD, 'import');
+    const catId = await page.evaluate(() => {
+      window.FCStore.set('importStaging', []);
+      const cat = window.FCStore.list('categories')[0];
+      window.FCStore.set('importRules', [{ id: 'ir_test', match: 'netflix', categoryId: cat.id, description: 'Netflix', tags: ['sub'], hits: 0 }]);
+      return cat.id;
+    });
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 12_000 });
+    await page.waitForTimeout(600);
+
+    await page.locator('input[type="file"]').setInputFiles(path.join(__dirname, 'fixtures', 'statement.pdf'));
+    await expect(page.getByRole('heading', { name: '3. Review staging' })).toBeVisible({ timeout: 30_000 });
+
+    const staged = await page.evaluate(() => (window.FCStore.list('importStaging') || [])
+      .map(r => ({ date: r.date, description: r.descriptionOriginal, amount: r.amount, categoryId: r.categoryId, custom: r.description, tags: r.tags })));
+    expect(staged.map(r => [r.date, r.description, r.amount])).toEqual([
+      ['2026-09-03', 'CB CARREFOUR MARKET PARIS', -45.2],
+      ['2026-09-05', 'VIR SEPA EMPLOYEUR SALAIRE', 3200],
+      ['2026-09-07', 'PRLV SEPA NETFLIX.COM', -17.99],
+      ['2026-09-12', 'CB AMAZON EU SARL', -32.5],
+    ]);
+    const netflix = staged.find(r => /NETFLIX/.test(r.description));
+    expect(netflix).toMatchObject({ categoryId: catId, custom: 'Netflix', tags: ['sub'] });
+    await expect(page.locator('tbody tr', { hasText: 'NETFLIX' }).getByTestId('rule-marker')).toBeVisible();
+  });
 });

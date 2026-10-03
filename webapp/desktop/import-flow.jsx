@@ -1,6 +1,12 @@
 // Import flow — 3-step CSV → staging → commit pipeline.
 // Per master-spec §18.5 + §6: Source select → Column map → Review staging.
 // Overrides window.FC.ImportScreen (load AFTER extra-screens.jsx).
+//
+// Sources: a CSV (mapped by column) or a text PDF statement (parsed by
+// FCAnnotate from pdf.js text positions, straight to review). Either way the
+// rows pass through the annotation rules in `importRules` first: whatever the
+// user remembered about a merchant last time is applied before the
+// history-based suggestion gets a say.
 
 (function () {
   const { Icon, MoneyDisplay, formatMoney } = window.FC;
@@ -191,6 +197,26 @@
     return { byDesc: dominant(accDesc), byTag: dominant(accTag) };
   }
 
+  const PDFJS_WORKER = 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+  // Read every page's positioned text and let FCAnnotate turn it into rows.
+  // Resolves to [] for a PDF with no parseable lines (scanned image, or a
+  // layout the heuristics do not understand).
+  async function extractPdfRows(buffer) {
+    const lib = window.pdfjsLib;
+    if (!lib || !window.FCAnnotate) throw new Error('PDF support did not load');
+    if (lib.GlobalWorkerOptions && !lib.GlobalWorkerOptions.workerSrc) lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+    const doc = await lib.getDocument({ data: buffer }).promise;
+    let rows = [];
+    for (let p = 1; p <= doc.numPages; p++) {
+      const page = await doc.getPage(p);
+      const tc = await page.getTextContent();
+      const lines = window.FCAnnotate.linesFromTextItems(tc.items);
+      rows = rows.concat(window.FCAnnotate.parseStatementLines(lines));
+    }
+    return rows;
+  }
+
   // Multi-value chip input with native datalist autocomplete. Used for tags.
   // Enter or comma commits a tag; Backspace on empty input removes the last chip.
   function TagInput({ value, onChange, listId, placeholder }) {
@@ -248,7 +274,7 @@
   }
 
   // ─── Step 1: Source select ───────────────────────────────────
-  function SourceStep({ templates, onPick, onFile }) {
+  function SourceStep({ templates, onPick, onFile, onPdf, rules, categories, onForgetRule, error }) {
     const fileRef = React.useRef(null);
     const [hover, setHover] = React.useState(false);
 
@@ -256,16 +282,22 @@
       if (!files || !files.length) return;
       const f = files[0];
       const reader = new FileReader();
+      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+        reader.onload = e => onPdf(f.name, e.target.result);
+        reader.readAsArrayBuffer(f);
+        return;
+      }
       reader.onload = e => onFile(f.name, e.target.result);
       reader.readAsText(f);
     }
+    const catName = id => { const c = (categories || []).find(x => x.id === id); return c ? c.name : null; };
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>1. Pick a source</h2>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-            Choose a saved template or drop a new CSV. Everything lands in staging first.
+            Choose a saved template, drop a CSV, or drop the PDF statement your bank sends. Everything lands in staging first.
           </div>
         </div>
 
@@ -314,15 +346,47 @@
           }}
         >
           <Icon name="upload" size={28} color={hover ? 'var(--accent)' : 'var(--text-tertiary)'} />
-          <div style={{ fontSize: 15, fontWeight: 600 }}>Drop a CSV here, or click to choose</div>
-          <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Custom CSV — we'll let you map columns next.</div>
+          <div style={{ fontSize: 15, fontWeight: 600 }}>Drop a CSV or PDF statement here, or click to choose</div>
+          <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>CSV: you map the columns next. PDF: text statements go straight to review.</div>
           <input
             ref={fileRef}
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,text/csv,.pdf,application/pdf"
             style={{ display: 'none' }}
             onChange={e => handleFiles(e.target.files)}
           />
+        </div>
+        {error && (
+          <div className="fc-card" data-testid="import-error" style={{ padding: 12, borderColor: 'var(--warning)', fontSize: 13, color: 'var(--text-secondary)' }}>
+            {error}
+          </div>
+        )}
+
+        {/* Remembered annotations: what the next statement will be labelled with */}
+        <div className="fc-card" data-testid="import-rules" style={{ padding: 16 }}>
+          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 10 }}>
+            Remembered annotations
+          </div>
+          {(!rules || rules.length === 0) ? (
+            <div style={{ fontSize: 13, color: 'var(--text-tertiary)', fontStyle: 'italic' }}>
+              None yet. Tick "Remember" on a row while reviewing and the next statement labels itself.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {rules.map(r => (
+                <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', borderRadius: 6, fontSize: 13 }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{r.match}</span>
+                  <span style={{ color: 'var(--text-tertiary)' }}>&rarr;</span>
+                  <span style={{ flex: 1, color: 'var(--text-secondary)' }}>
+                    {[catName(r.categoryId), r.description, (r.tags || []).length ? '#' + r.tags.join(' #') : null].filter(Boolean).join(' · ') || 'no change'}
+                  </span>
+                  {r.hits > 0 && <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>used {r.hits}&times;</span>}
+                  <button className="fc-btn fc-btn-ghost" style={{ height: 24, fontSize: 11, padding: '0 8px' }}
+                    aria-label={'Forget ' + r.match} onClick={() => onForgetRule(r.id)}>Forget</button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -536,22 +600,33 @@
       return (accounts && accounts[0] && accounts[0].id) || '';
     });
 
+    // Editing an annotation on a row no rule covers ticks "Remember" for it;
+    // the user can untick before commit. Rows a rule already labelled stay as
+    // they are unless the user changes them, which re-learns the rule.
+    const ANNOTATION_KEYS = ['categoryId', 'description', 'tags'];
+    function withRemember(r, patch) {
+      const annotated = ANNOTATION_KEYS.some(k => Object.prototype.hasOwnProperty.call(patch, k));
+      const next = Object.assign({}, r, patch);
+      if (annotated && patch._remember === undefined) next._remember = true;
+      return next;
+    }
     function patchRow(id, patch) {
-      setRows(rs => rs.map(r => r.id === id ? Object.assign({}, r, patch) : r));
+      setRows(rs => rs.map(r => r.id === id ? withRemember(r, patch) : r));
     }
     function selectAll(v) { setRows(rs => rs.map(r => Object.assign({}, r, { _sel: v }))); }
     function excludeDupes() { setRows(rs => rs.map(r => r.duplicate ? Object.assign({}, r, { _sel: false }) : r)); }
     function categorizeSelected(catId) {
-      setRows(rs => rs.map(r => r._sel ? Object.assign({}, r, { categoryId: catId, _suggestedCategory: false }) : r));
+      setRows(rs => rs.map(r => r._sel ? withRemember(r, { categoryId: catId, _suggestedCategory: false }) : r));
     }
     function tagSelected(tag) {
       const t = (tag || '').trim();
       if (!t) return;
       setRows(rs => rs.map(r => r._sel
-        ? Object.assign({}, r, { tags: (r.tags || []).indexOf(t) >= 0 ? r.tags : (r.tags || []).concat([t]) })
+        ? withRemember(r, { tags: (r.tags || []).indexOf(t) >= 0 ? r.tags : (r.tags || []).concat([t]) })
         : r
       ));
     }
+    const rememberCount = rows.filter(r => r._sel && r._remember).length;
 
     const selectedCount = rows.filter(r => r._sel).length;
     const dupeCount = rows.filter(r => r.duplicate).length;
@@ -624,7 +699,7 @@
           <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>3. Review staging</h2>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
             {rows.length} parsed rows · {dupeCount} possible duplicate{dupeCount === 1 ? '' : 's'}.
-            Each row keeps the bank's <strong>Description</strong> read-only on the left. Edit <strong>Custom description</strong>, <strong>Category</strong>, and <strong>Tags</strong> per row before commit (↺ restores the original; ✨ marks a category auto-suggested from a similar past transaction).
+            Each row keeps the bank's <strong>Description</strong> read-only on the left. Edit <strong>Custom description</strong>, <strong>Category</strong>, and <strong>Tags</strong> per row before commit (↺ restores the original; ✨ marks a category auto-suggested from a similar past transaction; ● marks one filled from a remembered annotation). Tick <strong>Remember</strong> and the same merchant is labelled for you on every future statement.
           </div>
         </div>
 
@@ -813,6 +888,9 @@
                 <th style={Object.assign({}, thStyle, { textAlign: 'right', background: editColBg, minWidth: 110 })}>
                   Amount
                 </th>
+                <th style={Object.assign({}, thStyle, { background: editColBg, textAlign: 'center' })} title="Reuse this row's annotation on future statements">
+                  Remember
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -894,6 +972,11 @@
                           fontSize: 11, color: 'var(--accent)', flexShrink: 0,
                         }}>✨</span>
                       )}
+                      {r._rule && !r._suggestedCategory && (
+                        <span data-testid="rule-marker" title="Filled from a remembered annotation" style={{
+                          fontSize: 10, color: 'var(--positive)', flexShrink: 0,
+                        }}>●</span>
+                      )}
                     </div>
                   </td>
                   <td style={Object.assign({}, tdStyle, { background: editColBg, maxWidth: 320 })}>
@@ -920,11 +1003,20 @@
                   <td style={Object.assign({}, tdStyle, { background: editColBg, textAlign: 'right' })}>
                     <MoneyDisplay amount={r.amount || 0} currency={r.currency || 'EUR'} size="body" colorize signed blurred={blurred} />
                   </td>
+                  <td style={Object.assign({}, tdStyle, { background: editColBg, textAlign: 'center' })}>
+                    <input
+                      type="checkbox"
+                      aria-label={'Remember annotation for ' + (r.descriptionOriginal || r.description || 'row')}
+                      checked={!!r._remember}
+                      onChange={e => patchRow(r.id, { _remember: e.target.checked })}
+                      style={{ accentColor: 'var(--accent)' }}
+                    />
+                  </td>
                 </tr>
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={visibleCols.length + 6} style={{ padding: 28, textAlign: 'center', color: 'var(--text-tertiary)', fontSize: 13 }}>
+                  <td colSpan={visibleCols.length + 7} style={{ padding: 28, textAlign: 'center', color: 'var(--text-tertiary)', fontSize: 13 }}>
                     No rows parsed from this file.
                   </td>
                 </tr>
@@ -937,7 +1029,7 @@
           <button className="fc-btn fc-btn-ghost" style={{ height: 36 }} onClick={onBack}>Back</button>
           <div style={{ flex: 1 }} />
           <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-            {selectedCount} of {rows.length} selected
+            {selectedCount} of {rows.length} selected{rememberCount > 0 ? ' · ' + rememberCount + ' to remember' : ''}
           </span>
           <button
             className="fc-btn fc-btn-primary"
@@ -970,6 +1062,13 @@
     const [stagingMeta, setStagingMeta] = React.useState(null);
     const [savedTplName, setSavedTplName] = React.useState(null);
     const [committedMsg, setCommittedMsg] = React.useState(null);
+    const [sourceError, setSourceError] = React.useState(null);
+    const [rules, setRules] = React.useState(() => (FCStore ? FCStore.list('importRules') : []));
+    function forgetRule(id) {
+      if (!FCStore) return;
+      FCStore.remove('importRules', id);
+      setRules(FCStore.list('importRules'));
+    }
 
     const templates = FCStore ? FCStore.list('importTemplates') : [];
     const categories = (data && data.categories) || (FCStore ? FCStore.list('categories') : []);
@@ -1071,14 +1170,33 @@
           _raw: r.slice(),
         });
       }
-      return { staging: out, meta };
+      const annotated = window.FCAnnotate ? window.FCAnnotate.applyRules(out, rules) : out;
+      return { staging: annotated, meta };
     }
 
     function handleFile(name, text) {
       const parsed = parseCsv(text);
+      setSourceError(null);
       setFileName(name);
       setCsvRows(parsed);
       setStep(2);
+    }
+    // PDF: no column mapping to do. Parsed rows become a three-column table
+    // and go straight to review with a fixed mapping.
+    function handlePdf(name, buffer) {
+      setSourceError(null);
+      extractPdfRows(buffer).then(rows => {
+        if (!rows.length) {
+          setSourceError('No transactions found in ' + name + '. Finch reads text statements only; a scanned PDF has no text to read.');
+          return;
+        }
+        const table = [['Date', 'Description', 'Amount']].concat(rows.map(r => [r.date, r.description, r.amount.toFixed(2)]));
+        setFileName(name);
+        setCsvRows(table);
+        confirmMapping(table, ['date', 'description', 'amount'], null, true);
+      }).catch(err => {
+        setSourceError('Could not read ' + name + ': ' + (err && err.message ? err.message : 'unknown error') + '. PDF reading needs the pdf.js script, which loads from the network once per page.');
+      });
     }
     function handlePickTemplate(t) {
       // Templates store mapping; user still needs a CSV.
@@ -1096,7 +1214,8 @@
       };
       ev.click();
     }
-    function handleMapConfirm(map, tplName, hh) {
+    function handleMapConfirm(map, tplName, hh) { confirmMapping(csvRows, map, tplName, hh); }
+    function confirmMapping(csvRows, map, tplName, hh) {
       setMapping(map);
       setHasHeader(hh);
       const { staging: built, meta } = buildStaging(csvRows, map, hh);
@@ -1168,6 +1287,31 @@
           }
         });
       });
+      // Learn: rows ticked "Remember" become (or refresh) a rule keyed on the
+      // bank's text; rows a rule filled count as a hit for it.
+      if (window.FCAnnotate) {
+        const existing = FCStore.list('importRules');
+        const byMatch = {};
+        existing.forEach(r => { byMatch[r.match] = r; });
+        const used = {};
+        selectedRows.forEach(r => {
+          if (r._rule) used[r._rule] = (used[r._rule] || 0) + 1;
+          if (!r._remember) return;
+          const rule = window.FCAnnotate.ruleFromRow(r);
+          if (!rule) return;
+          const prev = byMatch[rule.match];
+          if (prev) FCStore.update('importRules', prev.id, Object.assign({}, rule, { lastUsed: nowIso }));
+          else {
+            const created = FCStore.create('importRules', Object.assign({}, rule, { hits: 0, createdAt: nowIso, lastUsed: nowIso }));
+            if (created) byMatch[rule.match] = created;
+          }
+        });
+        Object.keys(used).forEach(id => {
+          const r = FCStore.list('importRules').find(x => x.id === id);
+          if (r) FCStore.update('importRules', id, { hits: (r.hits || 0) + used[id], lastUsed: nowIso });
+        });
+        setRules(FCStore.list('importRules'));
+      }
       // Clear any leftover importStaging
       try { FCStore.set('importStaging', []); } catch (e) {}
       // Notify other screens to refresh.
@@ -1183,7 +1327,7 @@
           <div>
             <h1 style={{ margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>Import</h1>
             <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-              CSV → staging → commit. Nothing is written until you confirm.
+              CSV or PDF statement → staging → commit. Nothing is written until you confirm.
             </div>
           </div>
           <div style={{ flex: 1 }} />
@@ -1214,6 +1358,11 @@
             templates={templates}
             onPick={handlePickTemplate}
             onFile={handleFile}
+            onPdf={handlePdf}
+            rules={rules}
+            categories={categories}
+            onForgetRule={forgetRule}
+            error={sourceError}
           />
         )}
         {step === 2 && (
