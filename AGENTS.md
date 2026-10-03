@@ -35,7 +35,7 @@ bundler, and no network access at runtime. Do not describe or add a backend.
   - Per-suite scripts: `test:auth-nav`, `test:qa-auth`, `test:qa-settings`, `test:crud`,
     `test:width`, `test:mobile`, `test:visual`. Any spec can also be run as a named
     project: `npx playwright test --project=<name>`.
-  - Suite size: ~240 functional tests + 106 unit tests.
+  - Suite size: ~244 functional tests + 117 unit tests.
   - The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded
     with a raised listen backlog because each page opens ~20 connections at once; the
     `--cache` flag drops the dev no-store headers, which would otherwise make every
@@ -108,7 +108,7 @@ them rather than starting new ones; keep both the `.mmd` and `.drawio` forms in 
   registry, and the three global APIs (`FCStore`, `FCAuth`, `FCData`) with dependency
   direction.
 - **Datastore** - `localStorage`, per-profile namespaced as `fc.data.{profileId}.{table}`
-  across the 14 tables, plus the global auth keys. Use a separate `erDiagram` for the
+  across the 15 tables, plus the global auth keys. Use a separate `erDiagram` for the
   table schema.
 - **External boundaries** - there are NONE. No APIs, no third-party services, no queues,
   no schedulers. Verified: zero `fetch`/XHR/axios/WebSocket calls anywhere. Do not draw a
@@ -174,9 +174,9 @@ Transfers are flagged `t.transfer` (a boolean) - there is no `transferId` field.
 caps live in `amount` (mirror `budget`), and goal progress in `current`.
 
 Persistence is `localStorage`, per-profile namespaced as `fc.data.{profileId}.{table}`.
-Global auth keys: `fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`. The 14 tables:
+Global auth keys: `fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`. The 15 tables:
 `accounts`, `cards`, `transactions`, `categories`, `tags`, `recurring`, `goals`,
-`budgets`, `holdings`, `dcaPlans`, `importStaging`, `importTemplates`, `priceCache`,
+`budgets`, `holdings`, `dcaPlans`, `importStaging`, `importTemplates`, `importRules`, `priceCache`,
 `fxCache`.
 
 Money engine in `store.js`:

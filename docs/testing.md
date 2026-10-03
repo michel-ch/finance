@@ -79,7 +79,7 @@ npx playwright test --project=mobile-flows
 
 `npm test` runs the entire functional matrix in one command (it used to run only
 `auth-nav`). Last full run: **231 passed, 1 skipped** (~10.4 min, workers=1) plus
-**106 unit tests**.
+**117 unit tests**.
 
 The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded, speaks
 HTTP/1.1 (keep-alive) and raises the listen backlog. Without those, a page opening its
@@ -122,8 +122,8 @@ Run after any change to `webapp/store.js` — it's the fastest regression gate.
 | `crud-flows` | Add/edit transaction (incl. transfer pair + recurring direction), account, goal, budget, recurring, holding — asserts persisted values | 14 |
 | `qa-pages-1` | Home / Accounts / Cards / Transactions — every button, filter chip, row click, empty state | 31 |
 | `qa-pages-2` | Forecast / Simulator / Goals / Budgets / Recurring — horizon picker, sliders, modals, month arrows | 30 |
-| `qa-pages-3` | Investments / Net Worth / Import — CSV + PNG downloads, 3-step import flow | 22 |
-| `insights-rentbuy` | Rent vs. buy verdict + France preset + goal write path; market-data provenance on screen; Insights biggest hits, transfer exclusion, empty state; the Home savings-plan card (behind/unfixable copy, target from Settings), commodity price prefill, the opt-in live chart and its toggle, and the Budgets nudge | 17 |
+| `qa-pages-3` | Investments / Net Worth / Import — CSV + PNG downloads, 3-step import flow, remembered annotations (learn, reapply, forget), PDF statement to review | 24 |
+| `insights-rentbuy` | Rent vs. buy verdict + France preset + goal write path; market-data provenance on screen; Insights biggest hits, transfer exclusion, empty state; the Home savings-plan card (behind/unfixable copy, target from Settings), commodity price prefill, the opt-in live chart and its toggle, Cap it writing a budget, the month-close line and bell item under a pinned clock, and the Budgets nudge | 19 |
 | `smoke-verify` | Each of the 15 desktop pages renders >20 nodes with no page error (mock seed) | 15 |
 | `empty-prod` | Each page renders with only credentials + categories (production safety net) | 13 |
 | `seed-verify` | prod profile starts empty / demo auto-seeds; plus store recompute + restore | 6 |

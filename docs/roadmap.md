@@ -61,7 +61,12 @@ What ships in v1, what doesn't, and the open questions inherited from
   Settings. `FCInsights.savingsPlan` turns it into a spend allowance paced by day of
   month; `FC.SavingsPlanCard` is the first card on Home (desktop and mobile). When behind,
   it names one discretionary category and the cap that closes the gap, or says plainly
-  when no single cut can.
+  when no single cut can. **Cap it** writes that cap as this month's budget in one click.
+- **Month close**: the first five days of a month open with last month's result on the
+  card and in the bell ("September closed at 23%. Target met."); mid-month the bell only
+  speaks when the plan is behind pace.
+- **Income up front**: onboarding step 3 also asks what comes in and on which day, and
+  writes a monthly income rule so the plan runs on rules from day one.
 - **Insights screen**: biggest expenses, category leaks vs a trailing baseline, what the
   habit compounds to, goal impact, wins last.
 - **Nudges** on every money screen via `FC.ScreenNudge`. Home's nudge is silent by design;
@@ -143,6 +148,11 @@ What ships in v1, what doesn't, and the open questions inherited from
 - CSV import auto-detects DMY vs MDY date order from the date column (any
   first-segment > 12 proves DMY; any second-segment > 12 proves MDY). Default
   remains DMY for ambiguous EU bank exports.
+- **Remembered annotations** (`importRules`, `annotate.js`): annotate a merchant once
+  (category, custom description, tags) and every later statement, CSV or PDF, arrives
+  labelled. Rules beat the history-based suggestion; Forget on the source step.
+- **PDF statements**: text PDFs are read with pdf.js and parsed by baseline and column
+  into rows that go straight to review. Scanned PDFs are reported as unreadable.
 
 ### Settings
 - All 9 sections: User, Currencies, Categories, Import templates, Recurring rules, Backup,
@@ -177,7 +187,7 @@ What ships in v1, what doesn't, and the open questions inherited from
   `qa-pages-1/2/3`, `qa-settings`, `crud-flows`, `smoke-verify`, `seed-verify`,
   `demo-seed`, `empty-prod`, `width-check`, `mobile-flows`. `qa-pages-*` fail on any
   uncaught page error.
-- ~240 functional tests + 106 unit tests. CI in
+- ~244 functional tests + 117 unit tests. CI in
   `.github/workflows/test.yml`.
 
 ## Deferred — known gaps

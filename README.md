@@ -39,7 +39,7 @@ for the full diff and how to keep them in sync.
 ## Architecture
 
 Three "flux" views of the runtime, each a filtered slice of one master flux
-table. Component ids and flux ids (`F1..F28`; the rendered diagrams currently stop at
+table. Component ids and flux ids (`F1..F33`; the rendered diagrams currently stop at
 F21, see the sync note in `docs/architecture-fluxes.md`) are stable across all views. Finch
 is **offline and local-only**: there is no backend and no network flux (the one opt-in exception is a TradingView chart on Investments, off by default). Each
 view below is the rendered draw.io diagram (SVG); the editable `.drawio` source

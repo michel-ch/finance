@@ -25,7 +25,7 @@ const { MoneyDisplay, Sparkline, Icon } = window.FC;
 | `Avatar` | Initials in a circle | `initials`, `size`, `color` |
 | `Nudge` | Motivational callout. Renders nothing when handed a falsy nudge, so screens can pass an engine result straight through | `nudge` (`{tone, title, detail, action}`), `onNav`, `style` |
 | `ScreenNudge` | Asks `FCInsights.nudge(id, ctx)` for this screen's single most actionable message and renders it. One line per screen | `id`, `data`, `onNav`, `style` |
-| `SavingsPlanCard` | The first card on Home. Calls `FCInsights.savingsPlan` with `data.profile.savingsTarget` and says, in the Insights voice, the projected rate, the target, the gap in currency and the one cut that fixes it. Spend bar with a pace tick; one-line scoreboard. `data-testid="savings-plan"` | `data`, `blurred`, `onNav`, `compact`, `style` |
+| `SavingsPlanCard` | The first card on Home. Calls `FCInsights.savingsPlan` with `data.profile.savingsTarget` and says, in the Insights voice, the projected rate, the target, the gap in currency and the one cut that fixes it. When that cut can close the gap, a **Cap it** button writes this month's budget for the category at the cap (`fc:budget-saved`). Days 1-5 of a month lead with last month's result (`data-testid="month-close"`). Spend bar with a pace tick; one-line scoreboard. `data-testid="savings-plan"` | `data`, `blurred`, `onNav`, `compact`, `style` |
 
 ### `MoneyDisplay` rules
 
@@ -70,9 +70,15 @@ function HomeScreen({ blurred, density, displayFont, data, onNav }) { ... }
 Some screens were stubbed in the original `extra-screens.jsx`. Functional implementations
 land via files in `webapp/desktop/`:
 
-- `onboarding-flow.jsx` overrides `FC.OnboardingScreen` to wire the 4 steps (base currency, active currencies, savings target, first account) to `FCAuth`
-  and `FCStore`.
-- `import-flow.jsx` overrides `FC.ImportScreen` to implement the real CSV pipeline.
+- `onboarding-flow.jsx` overrides `FC.OnboardingScreen` to wire the 4 steps (base currency, active currencies, savings target + optional monthly income and payday, first account) to `FCAuth`
+  and `FCStore`. An income typed on step 3 becomes a monthly `direction: 'in'` recurring rule on the new account at Finish.
+- `import-flow.jsx` overrides `FC.ImportScreen` to implement the real CSV and PDF pipeline.
+  A PDF statement is read with pdf.js (loaded on `import.html` only) and parsed by
+  `FCAnnotate` into date / description / amount rows that skip the column map. Every
+  staging row passes through the remembered annotations (`importRules`) first; the review
+  step has a **Remember** checkbox per row (ticked by itself when the user edits a row no
+  rule covers), rule-filled rows carry a marker, and the source step lists the rules with
+  a Forget button.
   The parser auto-detects the field separator (`,` / `;` / `\t` / `|`) and whether the
   first row is a header (heuristic: a row is a header iff none of its cells parses as a
   date — toggle exposed in step 2). Step 2 uses content-based field inference for

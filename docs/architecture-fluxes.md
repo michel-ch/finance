@@ -45,7 +45,7 @@ flux** in this model -- this is deliberate, not an omission.
 | insights | window.FCInsights (retrospective + nudge helpers) | App Logic |
 | rentbuy | window.FCRentBuy (rent-vs-buy simulation) | App Logic |
 | ls_auth | fc.profiles / session / pinLocked keys | Local Storage |
-| ls_data | fc.data.{profileId}.{table} (14 tables) | Local Storage |
+| ls_data | fc.data.{profileId}.{table} (15 tables) | Local Storage |
 | none | No network / fully offline | External |
 
 ## Fluxes (F1..F24)
@@ -81,6 +81,11 @@ Solid edges = runtime / auth (the request and authentication path). Dotted edges
 | F23 | Screen nudge | data | Any money screen render | screens -> FC.ScreenNudge -> insights.nudge(screenId) -> one message, or null | picks the most actionable fact; returns null rather than guess | atoms.jsx:339; insights.js:602-780 |
 | F27 | Commodity prefill | data | Holding form ticker change | holding-form -> FCMarket.commodity(ticker) -> price/currency/name prefilled into empty fields; `priceAsOf` stamped on save | never overwrites a typed value | holding-form.jsx; market.js |
 | F28 | Live chart (opt-in) | external | Investments render with profile.liveCharts | LiveChartCard -> inject s3.tradingview.com/tv.js -> TradingView.widget(symbol) | the only network edge; renders nothing when the flag is off | secondary-screens.jsx |
+| F29 | Annotation memory | data | Import staging build; commit with "Remember" ticked | buildStaging -> FCAnnotate.applyRules(rows, importRules) -> labelled rows; commit -> FCAnnotate.ruleFromRow -> FCStore.create/update('importRules'); hits bumped on rules that fired | rule beats history suggestion, never an explicit CSV category; Forget on the source step removes the rule | annotate.js; import-flow.jsx |
+| F30 | PDF statement | data | PDF dropped on Import | FileReader(ArrayBuffer) -> pdfjsLib.getDocument -> getTextContent per page -> FCAnnotate.linesFromTextItems -> parseStatementLines -> 3-column table -> confirmMapping(date, description, amount) -> review (F29 applies) | text PDFs only; pdf.js UMD from unpkg on import.html, same class of load as React | import-flow.jsx (extractPdfRows, handlePdf); annotate.js |
+| F31 | Cap it | data | Home card button when behind and the prescription is fixable | SavingsPlanCard.capIt -> FCStore.create/update('budgets', {categoryId, month, amount: cap}) -> fc:budget-saved | one click from prescription to budget; source: 'savings-plan' | atoms.jsx |
+| F32 | Month close | data | Home render and bell, days 1-5 of a month | insights.savingsPlan.lastMonth {ym, rate, saved, hit} -> card lead line + buildNotifications item (behind-pace item on other days) | silent when on pace mid-month | insights.js; atoms.jsx; desktop-shell.jsx |
+| F33 | Income at onboarding | data | Onboarding step 3 income + payday, written at Finish | FCStore.create('recurring', {direction: 'in', freq: 'monthly', nextDate: next payday, accountId}) | optional; makes savingsPlan.incomeSource 'rules' from day one | onboarding-flow.jsx |
 | F26 | Savings plan | data | Home render; Settings/onboarding write `profile.savingsTarget` | FC.SavingsPlanCard -> insights.savingsPlan(target, bills) -> status + prescription + streak | allowance = income x (1 - target); pace by day; fixed categories (housing regex, recurring rules) never prescribed | atoms.jsx (SavingsPlanCard); insights.js (savingsPlan) |
 | F25 | Market assumptions | data | Page load | market.js -> window.FCMarket -> insights.PROJECTION_RATE + rentbuy.PRESETS defaults, and the provenance card on the Rent vs. buy screen | no I/O; `observed` series are displayed as a contrast, never compounded | market.js:1-110; rentbuy.js:73-98; insights.js:26-32 |
 | F24 | Rent-vs-buy simulation | data | Rent vs. buy screen input change | rentbuy screen -> rentbuy.simulate -> yearly trajectories + verdict | pure monthly-step model, no storage read | rentbuy.js:106-238 |
@@ -116,7 +121,7 @@ Solid edges = runtime / auth (the request and authentication path). Dotted edges
 
 ## Diagram sync status
 
-F22-F28 and the `market` / `insights` / `rentbuy` components are **in this master list but not yet
+F22-F33 and the `market` / `insights` / `rentbuy` / `annotate` components are **in this master list but not yet
 in the rendered diagrams** under `docs/diagrams/`. The `.mmd`, `.drawio` and `.svg` forms
 still show the F1-F21 model. Regenerate all three together when updating them - a partial
 update is worse than a stale one, because the three forms are supposed to agree.

@@ -28,6 +28,7 @@ Finance/
     ├── auth.js                 # Profile + session API (FCAuth)
     ├── store.js                # Per-profile data API (FCStore)
     ├── data.js                 # Mock seed data (FCData)
+    ├── annotate.js             # Statement annotation rules + PDF line parser (FCAnnotate) — import.html only
     ├── market.js               # Dated, sourced market constants (FCMarket) — every page
     ├── insights.js             # Retrospective + nudge helpers (FCInsights) — every page
     ├── rentbuy.js              # Rent-vs-buy simulation (FCRentBuy) — rentbuy.html only
@@ -78,6 +79,8 @@ market.js        → defines window.FCMarket (dated market constants; must prece
                    insights.js and rentbuy.js, which read their defaults from it)
 insights.js      → defines window.FCInsights (retrospective + nudge helpers)
 rentbuy.js       → defines window.FCRentBuy (rentbuy.html only)
+annotate.js      → defines window.FCAnnotate (import.html only; pdf.js UMD is loaded
+                   from unpkg on that page too, for PDF statements)
 components/*.jsx → screens & atoms register on window.FC.*
 desktop/*.jsx    → modals + screen overrides register on window.FC.*
 desktop/page.js  → boots the React app, mounts shell + active screen + modals

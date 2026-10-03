@@ -15,7 +15,9 @@ work. This file is the short orientation layer; where the two overlap, AGENTS.md
   `localStorage`. Adding a remote call breaks the core offline guarantee. The one
   sanctioned exception is the TradingView chart on Investments, which loads `tv.js`
   only when `profile.liveCharts` is on (Settings -> Live market charts, default off)
-  and renders nothing at all otherwise.
+  and renders nothing at all otherwise. CDN libraries loaded by a `<script>` tag at
+  page load (React, Babel, and pdf.js on `import.html` only) are not runtime calls
+  and are fine.
 - **No lint, no formatter, no type-check.** None are configured and none should be added.
   Match the style of the file you are editing by hand and review your own diff.
 - **Two builds.** A sibling repo `C:\Users\mtx\Desktop\Finance-demo` mirrors `webapp/` and
@@ -98,9 +100,17 @@ Three globals, no imports:
   Loaded on every page. Helpers return `null` rather than guess when inputs are thin.
 - `window.FCRentBuy` (`webapp/rentbuy.js`) — rent-vs-buy simulation with a France (2026)
   preset. Loaded only by `desktop/rentbuy.html`.
+- `window.FCAnnotate` (`webapp/annotate.js`) — annotation memory for bank statements
+  and the PDF statement parser. A rule in the `importRules` table is a merchant stem
+  (`stem("CB CARREFOUR MARKET 12/09")` -> `carrefour market`) plus category, custom
+  description and tags; `applyRules` labels staging rows before the history-based
+  suggestion and never overrides a category the CSV supplied. `linesFromTextItems` +
+  `parseStatementLines` turn pdf.js text positions into date/description/amount rows
+  (balance lines dropped, debit/credit split by column). Pure; loaded by
+  `desktop/import.html` only.
 
 Persistence: `localStorage`, per-profile namespaced `fc.data.{profileId}.{table}` across
-14 tables; global keys `fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`.
+15 tables; global keys `fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`.
 
 **Transactions come in two shapes, deliberately.** Seed and demo rows carry `category`
 (a NAME), `account` (a NAME), `amount`, and a precomputed `currencyConverted`. Rows from
@@ -134,7 +144,7 @@ regression test, written red first. Never weaken or skip a test to make the suit
 Code is the source of truth; `docs/` records intent. When they disagree, trust the code
 and flag it. Routing docs: `docs/codex-map.md` (repo map), `docs/context-scopes.md`
 (task → files), `docs/codex-workflows.md`, `docs/verification-matrix.md`. Deep references:
-`docs/architecture.md`, `docs/data-model.md`, `docs/architecture-fluxes.md` (F1..F28 flux
+`docs/architecture.md`, `docs/data-model.md`, `docs/architecture-fluxes.md` (F1..F33 flux
 list; the rendered diagrams still stop at F21) and `docs/diagrams/` (keep `.mmd` and `.drawio` in sync when structure changes).
 
 Keep out of wide searches: `tests/node_modules/`, `tests/playwright-report/`,

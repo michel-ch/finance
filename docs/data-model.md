@@ -19,6 +19,7 @@ The schema follows master-spec §9. Every per-profile row lives in `localStorage
 | `dcaPlans` | Recurring DCA contribution plans | §3, §9 |
 | `importStaging` | CSV rows pending review | §6, §9 |
 | `importTemplates` | Saved bank parser column maps | §9 |
+| `importRules` | Remembered statement annotations: `{ match, categoryId, description, tags[], hits, lastUsed }`, `match` is a merchant stem from `FCAnnotate.stem` | — |
 | `priceCache` | Symbol prices keyed by `(ticker, date, provider)` | §7 |
 | `fxCache` | FX rate cache | §4 |
 

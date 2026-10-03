@@ -1,6 +1,6 @@
 # Statement annotations + closing the savings loop
 
-Date: 2026-10-04. Status: executing.
+Date: 2026-10-04. Status: done (commits c53ca27, ab75e82 + docs). Fluxes F29-F33 in docs/architecture-fluxes.md.
 
 ## Why
 

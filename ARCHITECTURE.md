@@ -15,7 +15,9 @@ Verified: zero `fetch`/XHR/axios/WebSocket calls - do not add a network edge. Th
 opt-in exception is the TradingView chart on Investments (`LiveChartCard` in
 `secondary-screens.jsx`): it injects `s3.tradingview.com/tv.js` only when
 `profile.liveCharts` is true, which Settings -> Live market charts controls and which
-defaults to off. With the flag off not even the script tag exists.
+defaults to off. With the flag off not even the script tag exists. Libraries pulled
+from a CDN by a `<script>` tag at page load are a different thing: React, Babel, and
+pdf.js (`import.html` only, for reading PDF statements) load that way.
 
 ## Two shells, one source tree
 
@@ -65,9 +67,9 @@ forward and bookmarks work and each load re-runs the auth guard.
 ## Persistence
 
 `localStorage`, per-profile namespaced as `fc.data.{profileId}.{table}`. Global auth keys:
-`fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`. 14 tables: `accounts`, `cards`,
+`fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`. 15 tables: `accounts`, `cards`,
 `transactions`, `categories`, `tags`, `recurring`, `goals`, `budgets`, `holdings`,
-`dcaPlans`, `importStaging`, `importTemplates`, `priceCache`, `fxCache`.
+`dcaPlans`, `importStaging`, `importTemplates`, `importRules`, `priceCache`, `fxCache`.
 
 ## Two transaction shapes
 
