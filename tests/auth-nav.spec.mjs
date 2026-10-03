@@ -147,6 +147,9 @@ test('onboarding completes 4 steps and lands on home', async ({ page }) => {
 
   await page.getByRole('button', { name: /Continue/i }).click();
   await page.getByRole('button', { name: /Continue/i }).click();
+  await page.getByLabel('Monthly income').fill('3000');
+  await page.getByLabel('Payday').fill('28');
+  await expect(page.getByText(/That is 600 EUR kept every month/)).toBeVisible();
   await page.getByRole('button', { name: /Continue/i }).click();
   await page.locator('input[placeholder*="Main checking"]').fill('Main');
   await page.locator('input[type="number"]').fill('1000');
@@ -157,6 +160,13 @@ test('onboarding completes 4 steps and lands on home', async ({ page }) => {
   // The target step wrote its default; Home reads it from the profile.
   const target = await page.evaluate(() => JSON.parse(localStorage.getItem('fc.profiles.v1'))[0].savingsTarget);
   expect(target).toBe(0.2);
+  // The income typed on step 3 became a monthly rule on the new account, so the
+  // plan runs on a rule from day one instead of waiting for history.
+  const income = await page.evaluate(() => window.FCStore.list('recurring').filter(r => r.direction === 'in'));
+  expect(income).toHaveLength(1);
+  expect(income[0]).toMatchObject({ amount: 3000, freq: 'monthly', currency: 'EUR' });
+  expect(income[0].nextDate).toMatch(/-28$/);
+  expect(income[0].accountId).toBeTruthy();
 });
 
 // ----- 4. Home loads -----

@@ -231,6 +231,48 @@ test('home: behind pace, the plan card names the cut and admits when one cut is 
   await expect(card).toContainText(/Dining has to give too/);
 });
 
+test('home: Cap it turns the prescription into this month budget in one click', async ({ page }) => {
+  const data = buildFixture();
+  const now = new Date();
+  const ym = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  // Only dining this month, 1,500 by day 10: behind pace, and the cap that
+  // lands exactly on target is allowance minus spend = 2,560 - 1,500 = 1,060.
+  data.transactions = data.transactions.filter(t => !(t.date.startsWith(ym) && t.amount < 0));
+  data.transactions.push({ id: 'tdin', date: ym + '-03', categoryId: 'cat_dining', amount: -1500, amountOriginal: -1500,
+    currency: 'EUR', merchant: 'Restaurants', accountId: 'a1', tags: [] });
+  await page.clock.setFixedTime(new Date(now.getFullYear(), now.getMonth(), 10, 12));
+  await open(page, '/desktop/home.html', data);
+
+  const card = page.getByTestId('savings-plan');
+  await expect(card).toContainText(/Hold Dining under/);
+  const cap = card.getByRole('button', { name: /Cap Dining at/ });
+  await expect(cap).toBeVisible();
+  await cap.click();
+  await expect(card.getByTestId('capped')).toContainText('Capped');
+
+  const budget = await page.evaluate(() => window.FCStore.list('budgets').find(b => b.categoryId === 'cat_dining'));
+  expect(budget).toBeTruthy();
+  expect(budget.month).toBe(ym);
+  expect(budget.amount).toBe(1060);
+  expect(budget.budget).toBe(1060);
+  expect(budget.cat).toBe('Dining');
+});
+
+test('home: in the first days of a month the card and the bell open with last month result', async ({ page }) => {
+  const data = buildFixture();
+  const now = new Date();
+  // Last month in the fixture: 3,200 in, 300 out -> closed at 91%, target met.
+  await page.clock.setFixedTime(new Date(now.getFullYear(), now.getMonth(), 2, 12));
+  await open(page, '/desktop/home.html', data);
+
+  const close = page.getByTestId('month-close');
+  await expect(close).toContainText(/closed at 91%/);
+  await expect(close).toContainText(/Target met/);
+
+  await page.locator('[title$="notifications"], [title$="notification"]').first().click();
+  await expect(page.getByText(/Last month closed at 91%/)).toBeVisible();
+});
+
 test('settings: the savings target persists and Home is held to the new number', async ({ page }) => {
   await open(page, '/desktop/settings.html', buildFixture());
   const input = page.getByLabel('Savings target percent');

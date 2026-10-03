@@ -191,3 +191,15 @@ test('the streak breaks at the first miss, not the worst one', () => {
   assert.equal(p.streak, 3, 'Mar-May count; Feb is behind the break');
   assert.equal(p.monthsOfHistory, 4);
 });
+
+test('lastMonth reports the month that just closed, hit or miss', () => {
+  const eng = makeEngine({ categories: CATEGORIES, transactions: history() });
+  const easy = eng.savingsPlan({ target: 0.2 });
+  assert.equal(easy.lastMonth.ym, '2026-05');
+  assert.ok(approx(easy.lastMonth.rate, 2300 / 3000, 1e-9));
+  assert.equal(easy.lastMonth.saved, 2300);
+  assert.equal(easy.lastMonth.hit, true);
+  assert.equal(eng.savingsPlan({ target: 0.8 }).lastMonth.hit, false);
+  const noHistory = makeEngine({ categories: CATEGORIES, transactions: [tx('2026-06-01', 'cat_income', 3000)] });
+  assert.equal(noHistory.savingsPlan({ target: 0.2 }).lastMonth, null);
+});

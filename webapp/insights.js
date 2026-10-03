@@ -753,6 +753,15 @@
       var lm = byMonth[pastMonths[0]];
       lastMiss = { ym: pastMonths[0], points: Math.round((target - (lm.income - lm.spend) / lm.income) * 100) };
     }
+    // The month that just closed, hit or miss, so the first days of a month
+    // can open with the result instead of a projection built on two days.
+    var lastMonth = null;
+    var prevYm = monthsBefore(ym, 1)[0];
+    if (byMonth[prevYm] && byMonth[prevYm].income > 0) {
+      var pv = byMonth[prevYm];
+      var pvRate = (pv.income - pv.spend) / pv.income;
+      lastMonth = { ym: prevYm, rate: pvRate, saved: pv.income - pv.spend, hit: pvRate >= target };
+    }
 
     return {
       target: target,
@@ -774,6 +783,7 @@
       prescription: prescription,
       streak: streak,
       lastMiss: lastMiss,
+      lastMonth: lastMonth,
       monthsOfHistory: pastMonths.length,
     };
   }

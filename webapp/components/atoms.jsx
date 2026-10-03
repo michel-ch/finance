@@ -353,6 +353,32 @@ FC.SavingsPlanCard = function SavingsPlanCard({ data, blurred, onNav, compact, s
   const pct = (v) => Math.round(v * 100) + '%';
   const money = (v) => blurred ? '\u2022\u2022\u2022' : FC.formatMoney(Math.round(v), currency, { decimals: 0 });
 
+  // "Cap it": turn the prescription into this month's budget for that
+  // category in one click, instead of sending the user to retype the number.
+  const [capped, setCapped] = React.useState(false);
+  React.useEffect(function () { setCapped(false); }, [plan && plan.ym, plan && plan.prescription && plan.prescription.categoryId]);
+  function capIt() {
+    const rx = plan && plan.prescription;
+    if (!rx || !window.FCStore) return;
+    const cat = (d.categories || []).find(c => c.id === rx.categoryId) || {};
+    const amt = Math.round(rx.cap);
+    const existing = (window.FCStore.list('budgets') || []).find(b => b.categoryId === rx.categoryId && (b.month || '').slice(0, 7) === plan.ym);
+    const patch = {
+      categoryId: rx.categoryId, month: plan.ym, amount: amt, currency: currency,
+      isHard: false, rollover: false,
+      cat: cat.name || rx.name, icon: cat.icon || '\u25EF', budget: amt, spent: 0, hard: false,
+      source: 'savings-plan',
+    };
+    if (existing) window.FCStore.update('budgets', existing.id, patch);
+    else window.FCStore.create('budgets', patch);
+    window.dispatchEvent(new CustomEvent('fc:budget-saved'));
+    setCapped(true);
+  }
+
+  // First days of a month: lead with the month that just closed.
+  const monthClose = plan && plan.lastMonth && plan.day <= 5 ? plan.lastMonth : null;
+  const monthName = (ym) => new Date(parseInt(ym.slice(0, 4), 10), parseInt(ym.slice(5, 7), 10) - 1, 1).toLocaleString('en', { month: 'long' });
+
   let tone, title, detail;
   if (!plan) {
     tone = 'neutral';
@@ -409,6 +435,15 @@ FC.SavingsPlanCard = function SavingsPlanCard({ data, blurred, onNav, compact, s
         </div>
         {scoreboard && <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{scoreboard}</div>}
       </div>
+      {monthClose && (
+        <div data-testid="month-close" style={{
+          fontSize: 13, fontWeight: 600, color: monthClose.hit ? 'var(--positive)' : 'var(--negative)',
+        }}>
+          {monthName(monthClose.ym)} closed at {pct(monthClose.rate)}. {monthClose.hit
+            ? 'Target met' + (plan.streak > 1 ? ', ' + plan.streak + ' in a row.' : '.')
+            : 'Target was ' + pct(plan.target) + '. New month, same number.'}
+        </div>
+      )}
       <div style={{ fontSize: compact ? 15 : 17, fontWeight: 600, lineHeight: 1.3, letterSpacing: '-0.01em' }}>{title}</div>
       <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: '19px' }}>{detail}</div>
       {plan && (
@@ -427,7 +462,16 @@ FC.SavingsPlanCard = function SavingsPlanCard({ data, blurred, onNav, compact, s
         </div>
       )}
       {onNav && (
-        <div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {plan && plan.status === 'behind' && plan.prescription && plan.prescription.fixable && (
+            capped
+              ? <span data-testid="capped" style={{ fontSize: 12, color: 'var(--positive)', fontWeight: 600 }}>
+                  Capped. <a href="budgets.html" onClick={e => { e.preventDefault(); onNav('budgets'); }} style={{ color: 'inherit' }}>See budgets</a>
+                </span>
+              : <button className="fc-btn fc-btn-primary" style={{ height: 28, fontSize: 12, padding: '0 10px' }} onClick={capIt}>
+                  Cap {plan.prescription.name} at {money(plan.prescription.cap)}
+                </button>
+          )}
           <button className="fc-btn fc-btn-ghost" style={{ height: 28, fontSize: 12, padding: '0 10px' }}
             onClick={() => onNav(plan && plan.status === 'behind' ? 'insights' : 'settings')}>
             {plan && plan.status === 'behind' ? 'See where it went' : 'Change target'}

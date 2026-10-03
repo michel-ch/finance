@@ -73,6 +73,10 @@
     // Step state
     const [step, setStep] = R.useState(1);
     const [savingsTarget, setSavingsTarget] = R.useState(20);
+    // Step 3 also asks what comes in, so the plan runs on a rule from day one
+    // instead of waiting three months for a median.
+    const [income, setIncome] = R.useState('');
+    const [payday, setPayday] = R.useState(1);
 
     // Step 1: base currency
     const [base, setBase] = R.useState(profile.baseCurrency || guessBaseFromLocale());
@@ -125,7 +129,7 @@
       const safeBalance = isNaN(balanceNum) ? 0 : balanceNum;
       const parsedOpeningDate = new Date(openingDate);
       const safeOpeningDate = isNaN(parsedOpeningDate.getTime()) ? new Date() : parsedOpeningDate;
-      FCStore.create('accounts', {
+      const account = FCStore.create('accounts', {
         name: acctName.trim() || 'My account',
         type: acctType,
         currency: acctCurrency || base,
@@ -135,6 +139,20 @@
         archived: false,
         spark: [],
       });
+      const incomeNum = parseFloat(income);
+      if (incomeNum > 0) {
+        const day = Math.min(28, Math.max(1, parseInt(payday, 10) || 1));
+        const today = new Date();
+        let next = new Date(today.getFullYear(), today.getMonth(), day);
+        if (next < new Date(today.getFullYear(), today.getMonth(), today.getDate())) next = new Date(today.getFullYear(), today.getMonth() + 1, day);
+        const pad = n => String(n).padStart(2, '0');
+        FCStore.create('recurring', {
+          name: 'Income', amount: incomeNum, currency: base, direction: 'in', freq: 'monthly',
+          nextDate: next.getFullYear() + '-' + pad(next.getMonth() + 1) + '-' + pad(next.getDate()),
+          accountId: account ? account.id : null, account: account ? account.name : '',
+          categoryId: null, endDate: null, canSkip: false, icon: '\u20AC',
+        });
+      }
       FCAuth.updateProfile({ onboarded: true });
       location.href = 'home.html';
     }
@@ -164,7 +182,7 @@
           <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
             {step === 1 && 'Net worth and totals will be expressed in this currency. It\'s hard to change later.'}
             {step === 2 && 'These are the currencies you actually transact in. The base is always included.'}
-            {step === 3 && 'The share of each month\'s income you save. Home measures every month against it and tells you what to cut when you slip.'}
+            {step === 3 && 'The share of each month\'s income you save, and what that income is. Home measures every month against it and tells you what to cut when you slip.'}
             {step === 4 && 'A real-world container for money — a bank account, cash, or wallet.'}
           </p>
         </div>
@@ -294,8 +312,26 @@
               <input className="fc-input" type="number" min={1} max={90} step={1} aria-label="Savings target percent"
                 value={savingsTarget} onChange={e => setSavingsTarget(e.target.value)} style={{ width: 140 }} />
             </div>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <div style={{ flex: 2, minWidth: 160 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
+                  What comes in each month ({base})
+                </div>
+                <input className="fc-input" type="number" min={0} step={1} aria-label="Monthly income" placeholder="e.g. 3200"
+                  value={income} onChange={e => setIncome(e.target.value)} style={{ width: '100%' }} />
+              </div>
+              <div style={{ flex: 1, minWidth: 100 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
+                  Payday
+                </div>
+                <input className="fc-input" type="number" min={1} max={28} step={1} aria-label="Payday"
+                  value={payday} onChange={e => setPayday(e.target.value)} style={{ width: '100%' }} />
+              </div>
+            </div>
             <div style={{ fontSize: 12, color: 'var(--text-tertiary)', lineHeight: '18px' }}>
-              20% is the usual answer. Pick the number you will actually be held to — you can change it in Settings.
+              {parseFloat(income) > 0
+                ? 'That is ' + Math.round(parseFloat(income) * (Math.min(90, Math.max(1, parseInt(savingsTarget, 10) || 20)) / 100)) + ' ' + base + ' kept every month. Saved as a monthly income rule you can edit under Recurring.'
+                : '20% is the usual answer. Pick the number you will actually be held to — you can change it in Settings. Income is optional; without it the app learns from your first months.'}
             </div>
           </div>
         )}

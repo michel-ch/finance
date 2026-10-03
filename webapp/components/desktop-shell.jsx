@@ -394,6 +394,31 @@ function buildNotifications() {
     });
   }
 
+  // The savings target: last month's result in the first days of a month,
+  // otherwise only when the month is slipping. Silent when on pace.
+  try {
+    const profile = (window.FCAuth && window.FCAuth.currentProfile()) || {};
+    const plan = window.FCInsights && window.FCInsights.savingsPlan
+      ? window.FCInsights.savingsPlan({ baseCurrency: profile.baseCurrency || 'EUR', target: profile.savingsTarget })
+      : null;
+    if (plan && plan.lastMonth && plan.day <= 5) {
+      items.push({
+        id: 'target-close-' + plan.lastMonth.ym, icon: plan.lastMonth.hit ? '\u2713' : '!',
+        tone: plan.lastMonth.hit ? 'info' : 'warn',
+        title: 'Last month closed at ' + Math.round(plan.lastMonth.rate * 100) + '%',
+        meta: (plan.lastMonth.hit ? 'Target met' : 'Target was ' + Math.round(plan.target * 100) + '%') + ' \u00b7 ' + Math.round(plan.lastMonth.saved) + ' ' + (profile.baseCurrency || 'EUR') + ' kept',
+        nav: 'home',
+      });
+    } else if (plan && plan.status === 'behind') {
+      items.push({
+        id: 'target-behind-' + plan.ym, icon: '!', tone: 'warn',
+        title: 'Behind your savings target',
+        meta: Math.round(plan.gap) + ' ' + (profile.baseCurrency || 'EUR') + ' over pace \u00b7 ' + plan.daysLeft + ' days left',
+        nav: 'home',
+      });
+    }
+  } catch (e) { /* the bell never blocks the shell */ }
+
   (window.FCStore.list('accounts') || []).forEach(a => {
     if (typeof a.balance === 'number' && a.balance < 0 && !a.archived) {
       items.push({
