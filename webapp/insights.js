@@ -100,7 +100,8 @@
       merchant: t.merchant || t.name || '',
       amountBase: amountBase,
       categoryId: categoryId,
-      isTransfer: !!t.transfer,
+      // Imported rows carry the Transfer category, not the flag.
+      isTransfer: !!t.transfer || categoryId === 'cat_transfer',
       isPending: !!t.pending,
     };
   }
@@ -437,7 +438,7 @@
     // A goal with a deadline is off track when the pace will not make it.
     var onTrack = true;
     if (goal.targetDate) {
-      var due = new Date(goal.targetDate);
+      var due = new Date(String(goal.targetDate).slice(0, 10) + 'T00:00:00');
       if (!isNaN(due.getTime())) {
         var monthsAvailable = (due.getFullYear() - new Date().getFullYear()) * 12
           + (due.getMonth() - new Date().getMonth());
@@ -497,25 +498,45 @@
     };
   }
 
-  /** A recurring rule's absolute amount, normalized to a monthly figure. */
-  function monthlyOf(r) {
+  /** Rules keep going until their endDate, if they have one. */
+  function ruleActive(r, now) {
+    if (!r || !r.endDate) return true;
+    var d = now instanceof Date ? now : new Date();
+    var m = d.getMonth() + 1, day = d.getDate();
+    var today = d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+    return String(r.endDate).slice(0, 10) >= today;
+  }
+
+  /**
+   * A recurring rule's absolute amount, normalized to a monthly figure in the
+   * base currency. `fx` is { rate(from, to), base }; without it the amount is
+   * taken as already in base.
+   */
+  function monthlyOf(r, fx) {
     var amount = Math.abs((r && r.amount) || 0);
     if (!amount) return 0;
+    if (fx && fx.rate && r.currency && r.currency !== fx.base) amount *= fx.rate(r.currency, fx.base);
     return r.freq === 'yearly' ? amount / 12
       : r.freq === 'weekly' ? amount * 52 / 12
       : r.freq === 'daily' ? amount * 365 / 12
       : amount;
   }
 
+  function fxOf(o) {
+    var r = resolve(o);
+    return { base: r.base, rate: function (from, to) { return r.store.getFxRate ? r.store.getFxRate(from, to) : 1; } };
+  }
+
   /** What the recurring rules cost as a block, and what that compounds to. */
   function recurringCost(rows, opts) {
     var list = rows || [];
     var o = opts || {};
+    var fx = fxOf(o);
     var perMonth = 0;
     var biggest = null;
     list.forEach(function (r) {
-      if (!r || r.direction === 'in') return;
-      var monthly = monthlyOf(r);
+      if (!r || r.direction === 'in' || !ruleActive(r, o.now)) return;
+      var monthly = monthlyOf(r, fx);
       if (!monthly) return;
       perMonth += monthly;
       if (!biggest || monthly > biggest.perMonth) {
@@ -614,7 +635,10 @@
   var INCOME_LOOKBACK_MONTHS = 3;
   var PACE_TOLERANCE = 0.02;   // within 2% of the allowance counts as on pace
   // Categories a prescription must never target: you cannot "hold rent under".
-  var FIXED_CATEGORY = /rent|loyer|mortgage|pr[e\u00ea]t|loan|cr[e\u00e9]dit|utilit|electric|gas\b|water|eau\b|internet|phone|t[e\u00e9]l[e\u00e9]|insurance|assurance|tax|imp[o\u00f4]t|housing|logement|charges|childcare|cr[e\u00e8]che|school|tuition|medical|health|sant[e\u00e9]|pharma/i;
+  var FIXED_CATEGORY = /\brent\b|loyer|mortgage|pr[e\u00ea]t|\bloan|cr[e\u00e9]dit|utilit|electric|\bgas\b|\bwater\b|\beau\b|internet|\bphone\b|t[e\u00e9]l[e\u00e9]|insurance|assurance|\btax(es)?\b|imp[o\u00f4]t|housing|logement|charges|childcare|cr[e\u00e8]che|school|tuition|medical|health|sant[e\u00e9]|pharma/i;
+  // A positive row in one of these is income; in any other category it is a
+  // refund and nets against spend instead of inflating the allowance.
+  var INCOME_CATEGORY = /income|salary|salaire|revenu|paie|payroll|pension|dividend|interest|int[e\u00e9]r[e\u00ea]t|freelance|bonus|allocation|caf\b/i;
 
   function ymOfDate(d) {
     var m = d.getMonth() + 1;
@@ -633,10 +657,10 @@
    * last three months that had income. Null when neither exists - there is no
    * honest allowance without an income to take it from.
    */
-  function expectedIncome(bills, byMonth, ym) {
+  function expectedIncome(bills, byMonth, ym, fx, now) {
     var fromRules = 0;
     (bills || []).forEach(function (r) {
-      if (r && r.direction === 'in') fromRules += monthlyOf(r);
+      if (r && r.direction === 'in' && ruleActive(r, now)) fromRules += monthlyOf(r, fx);
     });
     if (fromRules > 0) return { amount: fromRules, source: 'rules' };
 
@@ -667,22 +691,62 @@
     var day = now.getDate();
     var daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
 
-    var byMonth = {};
-    txs.forEach(function (t) {
-      if (!byMonth[t.ym]) byMonth[t.ym] = { income: 0, spend: 0 };
-      if (t.amountBase > 0) byMonth[t.ym].income += t.amountBase;
-      else byMonth[t.ym].spend += Math.abs(t.amountBase);
+    var nameOf = {};
+    categories.forEach(function (c) { if (c && c.id) nameOf[c.id] = c.name || c.id; });
+    function isIncomeRow(t) {
+      if (t.categoryId === UNCATEGORIZED) return true;          // bank-imported salary is usually untagged
+      var name = nameOf[t.categoryId] || t.categoryId || '';
+      return INCOME_CATEGORY.test(name);
+    }
+    // Fixed = categories a recurring rule pays, or that read as housing/utilities.
+    // They are counted at what they cost, never projected from a few days.
+    var fixedIds = {};
+    bills.forEach(function (b) {
+      if (!b || b.direction === 'in') return;
+      if (b.categoryId) fixedIds[b.categoryId] = true;
+      var byName = b.cat || b.category;
+      if (byName) categories.forEach(function (c) { if (c && c.name === byName) fixedIds[c.id] = true; });
     });
-    var cur = byMonth[ym] || { income: 0, spend: 0 };
+    function isFixedCat(id) {
+      var name = nameOf[id] || (id === UNCATEGORIZED ? 'Uncategorized' : id);
+      return !!fixedIds[id] || FIXED_CATEGORY.test(name);
+    }
 
-    var expected = expectedIncome(bills, byMonth, ym);
+    var byMonth = {};
+    var fx = fxOf(o);
+    txs.forEach(function (t) {
+      if (!byMonth[t.ym]) byMonth[t.ym] = { income: 0, spend: 0, fixed: 0, disc: 0, uncat: 0, uncatCount: 0 };
+      var m = byMonth[t.ym];
+      if (t.amountBase > 0) {
+        if (isIncomeRow(t)) m.income += t.amountBase;
+        else m.spend -= t.amountBase;                            // a refund
+        return;
+      }
+      var a = Math.abs(t.amountBase);
+      m.spend += a;
+      if (isFixedCat(t.categoryId)) m.fixed += a; else m.disc += a;
+      if (t.categoryId === UNCATEGORIZED) { m.uncat += a; m.uncatCount++; }
+    });
+    Object.keys(byMonth).forEach(function (k) { byMonth[k].spend = Math.max(0, byMonth[k].spend); });
+    var cur = byMonth[ym] || { income: 0, spend: 0, fixed: 0, disc: 0, uncat: 0, uncatCount: 0 };
+
+    var expected = expectedIncome(bills, byMonth, ym, fx, now);
     // If more has already landed than the rules predict, believe the ledger.
     var incomeBase = Math.max(expected ? expected.amount : 0, cur.income);
     if (!(incomeBase > 0)) return null;
 
+    // What the fixed block will cost this month: the rules say so, or what has
+    // already been paid if that is more.
+    var rulesFixed = 0;
+    bills.forEach(function (b) { if (b && b.direction !== 'in' && ruleActive(b, now)) rulesFixed += monthlyOf(b, fx); });
+    var expectedFixed = Math.max(cur.fixed, rulesFixed);
+
     var allowance = incomeBase * (1 - target);
-    var paceAllowance = allowance * day / daysInMonth;
-    var projectedSpend = cur.spend * daysInMonth / day;
+    var discAllowance = Math.max(0, allowance - expectedFixed);
+    // Where you should be today: fixed bills already paid plus a day-paced
+    // share of what is left for everything else.
+    var paceAllowance = Math.min(allowance, cur.fixed + discAllowance * day / daysInMonth);
+    var projectedSpend = expectedFixed + cur.disc * daysInMonth / day;
     var gap = cur.spend - paceAllowance;
     var tolerance = allowance * PACE_TOLERANCE;
     var status = gap > tolerance ? 'behind' : gap < -tolerance ? 'ahead' : 'onPace';
@@ -690,22 +754,14 @@
     // -- Prescription: the biggest discretionary category over its pace --
     var prescription = null;
     if (status === 'behind') {
-      var nameOf = {};
-      categories.forEach(function (c) { if (c && c.id) nameOf[c.id] = c.name || c.id; });
-      var fixedIds = {};
-      bills.forEach(function (b) {
-        if (!b || b.direction === 'in') return;
-        if (b.categoryId) fixedIds[b.categoryId] = true;
-        var byName = b.cat || b.category;
-        if (byName) categories.forEach(function (c) { if (c && c.name === byName) fixedIds[c.id] = true; });
-      });
 
       var priorMonths = monthsBefore(ym, DEFAULT_BASELINE_MONTHS);
       var perCat = {};
       txs.forEach(function (t) {
         if (t.amountBase >= 0) return;
-        var name = nameOf[t.categoryId] || (t.categoryId === UNCATEGORIZED ? 'Uncategorized' : t.categoryId);
-        if (fixedIds[t.categoryId] || FIXED_CATEGORY.test(name)) return;
+        // Uncategorized is not a lever: a budget on it matches nothing.
+        if (t.categoryId === UNCATEGORIZED || isFixedCat(t.categoryId)) return;
+        var name = nameOf[t.categoryId] || t.categoryId;
         if (!perCat[t.categoryId]) perCat[t.categoryId] = { categoryId: t.categoryId, name: name, current: 0, baseline: 0 };
         var a = Math.abs(t.amountBase);
         if (t.ym === ym) perCat[t.categoryId].current += a;
@@ -731,8 +787,9 @@
           name: pick.name,
           currentSpend: pick.current,
           baselinePace: pick.baseline * day / daysInMonth,
-          cap: Math.max(0, cap),
-          fixable: cap >= 0,
+          cap: Math.max(0, cap),                        // what may still be spent on it this month
+          monthCap: pick.current + Math.max(0, cap),    // the whole-month figure a budget needs
+          fixable: cap >= 1,
           shortBy: cap < 0 ? -cap : 0,
           second: ranked[1] ? ranked[1].name : null,
         };
@@ -773,6 +830,10 @@
       incomeSource: cur.income >= (expected ? expected.amount : 0) ? 'ledger' : expected.source,
       incomeSoFar: cur.income,
       spend: cur.spend,
+      fixedSpend: cur.fixed,
+      expectedFixed: expectedFixed,
+      discretionarySpend: cur.disc,
+      uncategorized: { spend: cur.uncat, count: cur.uncatCount },
       allowance: allowance,
       paceAllowance: paceAllowance,
       remainingAllowance: allowance - cur.spend,
@@ -875,10 +936,12 @@
         if (!keys.length) return null;
         var avgSpend = keys.reduce(function (s, k) { return s + spendMonths[k]; }, 0) / keys.length;
         var buffer = avgSpend * EMERGENCY_BUFFER_MONTHS;
+        var fxA = fxOf(opts);
         var cash = accounts.reduce(function (s, a) {
           var kind = a.type || a.kind;
           if (kind && /credit|loan|invest/i.test(kind)) return s;
-          return s + Math.max(0, a.balance || 0);
+          if (a.archived) return s;
+          return s + Math.max(0, a.balance || 0) * fxA.rate(a.currency || fxA.base, fxA.base);
         }, 0);
         var idle = cash - buffer;
         if (idle <= 0) return null;

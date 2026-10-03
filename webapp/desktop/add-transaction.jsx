@@ -215,15 +215,21 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
         transferPairId: pairId,
         transfer: true,
       });
+      // The receiving leg is booked in the destination account's currency;
+      // both legs share the same base amount.
+      const destCurrency = (dest && dest.currency) || currency;
+      const destAmount = destCurrency === currency ? Math.abs(numeric) : Math.abs(numeric) * window.FCStore.getFxRate(currency, destCurrency);
       const inn = Object.assign({}, baseSnapshot, {
         accountId: transferToAccountId,
         account: dest ? dest.name : '',
         card: null,
         cardId: null,
-        amount: Math.abs(numeric),
-        amountOriginal: Math.abs(numeric),
+        amount: destAmount,
+        amountOriginal: destAmount,
+        currency: destCurrency,
+        currencyOriginal: destCurrency,
         amountBase: currency === baseCurrency ? Math.abs(numeric) : Math.abs(numeric) * fxRate,
-        currencyConverted: currency === baseCurrency ? null : Math.abs(numeric) * fxRate,
+        currencyConverted: destCurrency === baseCurrency ? null : (currency === baseCurrency ? Math.abs(numeric) : Math.abs(numeric) * fxRate),
         merchant: 'Transfer ← ' + (acct ? acct.name : 'Account'),
         transferPairId: pairId,
         transfer: true,

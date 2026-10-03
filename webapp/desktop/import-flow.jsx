@@ -1247,8 +1247,10 @@
       // Newly-introduced tags get added to the tags table so future suggestions include them.
       const knownTags = new Set();
       try { FCStore.list('tags').forEach(t => knownTags.add(typeof t === 'string' ? t : t.name)); } catch (e) {}
+      const transferCat = categories.find(c => c.id === 'cat_transfer' || /^transfers?$/i.test(c.name || ''));
       selectedRows.forEach(r => {
         const tags = (r.tags || []).map(t => t.trim()).filter(Boolean);
+        const isTransfer = !!(transferCat && r.categoryId === transferCat.id);
         // Resolve the account properly: ReviewStep already merged the per-import default
         // into r.accountId, so we just look the row up.
         const acctId = r.accountId || (accounts[0] && accounts[0].id) || null;
@@ -1277,6 +1279,9 @@
           currency: txCurrency,
           currencyConverted: txCurrency === baseCurrency ? null : Math.round(amountBase * 100) / 100,
           tags,
+          // The engines key on this flag; the category alone would count the
+          // move to savings as spend here and as income on the other statement.
+          transfer: isTransfer || undefined,
           source: 'import',
           createdAt: nowIso,
         };

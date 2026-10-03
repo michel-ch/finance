@@ -422,7 +422,7 @@ test.describe('import.html', () => {
     await bootstrap(page, DEMO, 'import');
     await expect(page.getByRole('heading', { name: '1. Pick a source' })).toBeVisible();
     await expect(page.getByText('Saved templates')).toBeVisible();
-    await expect(page.getByText('Drop a CSV here, or click to choose')).toBeVisible();
+    await expect(page.getByText('Drop a CSV or PDF statement here, or click to choose')).toBeVisible();
   });
 
   test('import: full 3-step flow — upload CSV, map cols, commit grows tx count', async ({ page }) => {

@@ -18,10 +18,12 @@
 
   function round2(n) { return Math.round(n * 100) / 100; }
 
-  function addMonths(d, n) {
+  function addMonths(d, n, anchorDay) {
     // Roll forward n months without the JS overflow that turns Jan 31 + 1mo into
-    // March 3; clamp to the last valid day of the target month instead.
-    var day = d.getDate();
+    // March 3; clamp to the last valid day of the target month instead. The
+    // anchor is the day the rule was set on: without it a bill due on the 31st
+    // would stay on the 28th forever after passing February.
+    var day = anchorDay || d.getDate();
     d.setDate(1);
     d.setMonth(d.getMonth() + n);
     var lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
@@ -49,6 +51,18 @@
     if (typeof t.amountOriginal === 'number') return t.amountOriginal;
     if (typeof t.amount === 'number') return t.amount;
     return 0;
+  }
+
+  // Internal transfers move money between accounts; they are never spend.
+  // Imported rows carry the Transfer category rather than the flag.
+  function isTransferTx(t) {
+    return !!(t.transfer || t.categoryId === 'cat_transfer' || t.category === 'Transfer');
+  }
+
+  // A planned purchase (simulator) is pending and dated ahead; it belongs to
+  // the forecast, not to today's balance.
+  function isFuturePending(t, todayYmd) {
+    return !!(t.pending && t.date && String(t.date).slice(0, 10) > todayYmd);
   }
 
   function txMatchesAccount(t, a) {
@@ -156,7 +170,19 @@
       // Local calendar month (YYYY-MM). toISOString() is UTC and would bucket
       // cards/cap-spend into the wrong month on the boundary day in non-UTC zones,
       // while budgets compare the local t.date string — keep them consistent.
-      var thisMonth = ymdLocal(new Date()).slice(0, 7);
+      var todayYmd = ymdLocal(new Date());
+      var thisMonth = todayYmd.slice(0, 7);
+      var self = this;
+      var base = (window.FCAuth && FCAuth.currentProfile && (FCAuth.currentProfile() || {}).baseCurrency) || 'EUR';
+      // A transaction's amount expressed in `cur`. Rows written by the modals
+      // carry currencyOriginal; seed/import rows carry currency; a row with
+      // neither is taken to be in the target currency already.
+      function amountIn(t, cur) {
+        var v = txAccountAmount(t);
+        var c = t.currencyOriginal || t.currency || null;
+        if (!c || !cur || c === cur) return v;
+        return v * self.getFxRate(c, cur);
+      }
 
       // True iff the change came from this table on a different row — in that
       // case we leave the row alone so the user only sees what they touched move.
@@ -169,9 +195,15 @@
       var newAccounts = accounts.map(function (a) {
         if (preserves('accounts', a.id)) return a;
         var sum = 0;
-        txs.forEach(function (t) { if (txMatchesAccount(t, a)) sum += txAccountAmount(t); });
+        txs.forEach(function (t) {
+          if (!txMatchesAccount(t, a) || isFuturePending(t, todayYmd)) return;
+          sum += amountIn(t, a.currency || base);
+        });
         var opening;
         if (a._recomputed && a.openingBalance != null) {
+          opening = a.openingBalance;
+        } else if (a.openingBalance != null && a.balance == null) {
+          // A fresh row created with only an opening balance: nothing to preserve.
           opening = a.openingBalance;
         } else {
           // Legacy / seeded accounts: derive opening so visible balance is preserved.
@@ -200,16 +232,20 @@
         if (g.type === 'cap-spend' && g.linkedCategoryId) {
           var capSpent = 0;
           txs.forEach(function (t) {
-            if (t.transfer) return;
+            if (isTransferTx(t) || isFuturePending(t, todayYmd)) return;
             if (t.categoryId !== g.linkedCategoryId) return;
             if (!t.date || t.date.slice(0, 7) !== thisMonth) return;
-            var v = txAccountAmount(t);
+            var v = amountIn(t, g.currency || base);
             if (v < 0) capSpent += -v;
           });
           return Object.assign({}, g, { current: round2(capSpent) });
         }
         if (g.type === 'net-worth') {
-          var nw = newAccounts.reduce(function (s, a) { return s + (a.balance || 0); }, 0);
+          var nwCur = g.currency || base;
+          var nw = newAccounts.reduce(function (s, a) {
+            if (a.archived) return s;
+            return s + (a.balance || 0) * self.getFxRate(a.currency || base, nwCur);
+          }, 0);
           return Object.assign({}, g, { current: round2(nw) });
         }
         return g;
@@ -226,10 +262,10 @@
         var month = String(b.month).slice(0, 7);
         var rawSpent = 0;
         txs.forEach(function (t) {
-          if (t.transfer) return;
+          if (isTransferTx(t) || isFuturePending(t, todayYmd)) return;
           if (t.categoryId !== b.categoryId) return;
           if (!t.date || t.date.slice(0, 7) !== month) return;
-          var v = txAccountAmount(t);
+          var v = amountIn(t, b.currency || base);
           if (v < 0) rawSpent += -v;
         });
         var baseline = b._resetSpent ? rawSpent : (b.spentBaseline || 0);
@@ -247,10 +283,10 @@
         if (preserves('cards', c.id)) return c;
         var cSpent = 0;
         txs.forEach(function (t) {
-          if (t.transfer) return;
+          if (isTransferTx(t) || isFuturePending(t, todayYmd)) return;
           if (!txMatchesCard(t, c)) return;
           if (!t.date || t.date.slice(0, 7) !== thisMonth) return;
-          var v = txAccountAmount(t);
+          var v = amountIn(t, c.currency || base);
           if (v < 0) cSpent += -v;
         });
         return Object.assign({}, c, { cycleSpend: round2(cSpent) });
@@ -264,14 +300,29 @@
       if (!pid) return null;
       var blob = { profileId: pid, exportedAt: new Date().toISOString(), tables: {} };
       TABLES.forEach(function (t) { blob.tables[t] = load(key(pid, t), []); });
-      blob.profile = window.FCAuth.currentProfile();
+      // The profile travels for context (name, currencies, target). Its
+      // secrets do not: a backup ends up in Downloads and cloud sync, and an
+      // unsalted hash of a 4-digit PIN is the PIN.
+      var profile = window.FCAuth && window.FCAuth.currentProfile ? window.FCAuth.currentProfile() : null;
+      blob.profile = profile ? Object.assign({}, profile, { passwordHash: undefined, pin: undefined }) : null;
       return blob;
     },
 
+    // Replace every table with the backup's. Validates before writing anything
+    // so a bad file cannot leave half the tables wiped; the caller decides
+    // whether a file from another profile should be restored at all.
     restore: function (blob) {
-      if (!blob || !blob.tables) throw new Error('Invalid backup file.');
+      if (!blob || !blob.tables || typeof blob.tables !== 'object') throw new Error('Invalid backup file.');
       var pid = this.profileId();
       if (!pid) throw new Error('No active profile.');
+      TABLES.forEach(function (t) {
+        var rows = blob.tables[t];
+        if (rows == null) return;
+        if (!Array.isArray(rows)) throw new Error('Invalid backup file: "' + t + '" is not a list.');
+        rows.forEach(function (r) {
+          if (!r || typeof r !== 'object') throw new Error('Invalid backup file: "' + t + '" has a malformed row.');
+        });
+      });
       TABLES.forEach(function (t) {
         save(key(pid, t), blob.tables[t] || []);
       });
@@ -377,15 +428,22 @@
     getFxRate: function (from, to) {
       if (!from || !to || from === to) return 1;
       var cache = this.list('fxCache');
-      var direct = cache.find(function (r) { return r.from === from && r.to === to; });
-      if (direct && direct.rate) return direct.rate;
-      var inverse = cache.find(function (r) { return r.from === to && r.to === from; });
-      if (inverse && inverse.rate) return 1 / inverse.rate;
-      // Triangulate via EUR.
+      function lookup(f, t) {
+        if (f === t) return 1;
+        var direct = cache.find(function (r) { return r.from === f && r.to === t; });
+        if (direct && direct.rate) return direct.rate;
+        var inverse = cache.find(function (r) { return r.from === t && r.to === f; });
+        if (inverse && inverse.rate) return 1 / inverse.rate;
+        return null;
+      }
+      var hit = lookup(from, to);
+      if (hit != null) return hit;
+      // Triangulate via EUR, but only when both legs are known: one leg alone
+      // would silently treat the missing currency as EUR.
       if (from !== 'EUR' && to !== 'EUR') {
-        var fromEur = this.getFxRate(from, 'EUR');
-        var eurTo = this.getFxRate('EUR', to);
-        if (fromEur !== 1 || eurTo !== 1) return fromEur * eurTo;
+        var fromEur = lookup(from, 'EUR');
+        var eurTo = lookup('EUR', to);
+        if (fromEur != null && eurTo != null) return fromEur * eurTo;
       }
       // No rate available: degrade to 1:1, but warn so a missing rate is visible
       // instead of silently treating foreign money as base currency.
@@ -434,11 +492,11 @@
       });
 
       function ymd(d) { return ymdLocal(d); }
-      function bumpFreq(d, freq) {
+      function bumpFreq(d, freq, anchor) {
         if (freq === 'daily')      d.setDate(d.getDate() + 1);
         else if (freq === 'weekly')d.setDate(d.getDate() + 7);
         else if (freq === 'yearly')d.setFullYear(d.getFullYear() + 1);
-        else                       addMonths(d, 1);
+        else                       addMonths(d, 1, anchor);
       }
 
       var today = new Date(); today.setHours(0, 0, 0, 0);
@@ -449,6 +507,8 @@
         if (r.freq === 'custom') return;
         var d = parseLocalDate(r.nextDate);
         if (isNaN(d.getTime())) return;
+        var anchor = r.dayOfMonth || d.getDate();
+        var end = r.endDate ? String(r.endDate).slice(0, 10) : null;
         var horizon = new Date(today); horizon.setDate(horizon.getDate() + days);
         var fx = self.getFxRate(r.currency || base, base);
         var raw = r.amount || 0;
@@ -457,8 +517,9 @@
         var amt = signed * fx;
         var guard = 0;
         while (d <= horizon && guard++ < 1200) {
+          if (end && ymd(d) > end) break;
           if (d >= today) events.push({ date: ymd(d), t: amt >= 0 ? 'in' : 'out', n: r.name || r.merchant || 'Recurring', a: amt });
-          bumpFreq(d, r.freq);
+          bumpFreq(d, r.freq, anchor);
         }
       });
       events.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
@@ -495,18 +556,26 @@
         if (!r || !r.nextDate || !r.freq || r.freq === 'custom') return r;
         var d = parseLocalDate(r.nextDate);
         if (isNaN(d.getTime())) return r;
+        // The day the rule was set on survives the clamp (Jan 31 -> Feb 28 -> Mar 31).
+        var anchor = r.dayOfMonth || d.getDate();
+        var end = r.endDate ? String(r.endDate).slice(0, 10) : null;
         var bumped = false;
         var guard = 0;
         while (d < today && guard++ < 600) {
-          if (r.freq === 'daily')      d.setDate(d.getDate() + 1);
-          else if (r.freq === 'weekly')d.setDate(d.getDate() + 7);
-          else if (r.freq === 'yearly')d.setFullYear(d.getFullYear() + 1);
-          else                         addMonths(d, 1);
+          var n = new Date(d.getTime());
+          if (r.freq === 'daily')      n.setDate(n.getDate() + 1);
+          else if (r.freq === 'weekly')n.setDate(n.getDate() + 7);
+          else if (r.freq === 'yearly')n.setFullYear(n.getFullYear() + 1);
+          else                         addMonths(n, 1, anchor);
+          if (end && ymdLocal(n) > end) break;   // the rule has ended; leave its last date
+          d = n;
           bumped = true;
         }
         if (!bumped) return r;
         changed++;
-        return Object.assign({}, r, { nextDate: ymdLocal(d) });
+        var patch = { nextDate: ymdLocal(d) };
+        if (r.freq === 'monthly' && !r.dayOfMonth) patch.dayOfMonth = anchor;
+        return Object.assign({}, r, patch);
       });
       if (changed) save(key(pid, 'recurring'), next);
       return changed;

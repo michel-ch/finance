@@ -184,7 +184,7 @@ test('tickRecurring: rolls past-due monthly/weekly forward, skips custom & undat
 
   const changed = FCStore.tickRecurring();
   assert.equal(changed, 2, 'only the two past-due dated rules roll');
-  assert.equal(FCStore.get('recurring', 'r1').nextDate, '2026-06-28'); // clamps along the way
+  assert.equal(FCStore.get('recurring', 'r1').nextDate, '2026-06-30'); // clamps per month, anchored on the 31st
   assert.equal(FCStore.get('recurring', 'r4').nextDate, '2026-06-16');
   assert.equal(FCStore.get('recurring', 'r2').nextDate, '2020-01-01'); // custom untouched
   assert.equal(FCStore.get('recurring', 'r3').nextDate, undefined);    // undated untouched

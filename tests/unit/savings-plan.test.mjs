@@ -140,10 +140,13 @@ test('behind: prescribes the category most over its own pace, with a cap that cl
 });
 
 test('fixed categories are never prescribed: housing by name, bills by recurring rule', () => {
+  // Rent and gym are fixed, so they are counted, not paced. What is left for
+  // everything else is 2400 - 1600 = 800; 400 on dining by day 10 is well
+  // over a third of that.
   const rows = history().concat([
     tx('2026-06-01', 'cat_rent', -1200),   // matches the housing regex
     tx('2026-06-02', 'cat_gym', -400),     // tied to a recurring rule below
-    tx('2026-06-03', 'cat_dining', -120),
+    tx('2026-06-03', 'cat_dining', -400),
   ]);
   const p = makeEngine({ categories: CATEGORIES, transactions: rows }).savingsPlan({
     target: 0.2,
@@ -154,9 +157,11 @@ test('fixed categories are never prescribed: housing by name, bills by recurring
 });
 
 test('when no single cut can close the gap, it says so instead of inventing a cap', () => {
+  // Rent takes 2000 of the 2400 allowance; dining at 500 by day 10 projects
+  // to 1500. Even zero dining from here leaves 2500 > 2400.
   const rows = history().concat([
     tx('2026-06-01', 'cat_rent', -2000),
-    tx('2026-06-03', 'cat_dining', -200),
+    tx('2026-06-03', 'cat_dining', -500),
   ]);
   const p = makeEngine({ categories: CATEGORIES, transactions: rows }).savingsPlan({ target: 0.2 });
   assert.equal(p.status, 'behind');

@@ -117,14 +117,15 @@
   }
 
   var DATE_RE = /^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?$|^(\d{4})-(\d{2})-(\d{2})$/;
-  var AMOUNT_RE = /^[-+]?\d{1,3}(?:[ . ']\d{3})*(?:[.,]\d{2})?[-+]?$|^[-+]?\d+[.,]\d{2}[-+]?$/;
+  var AMOUNT_RE = /^[-+]?\d{1,3}(?:[ .\u00a0\u202f']\d{3})*(?:[.,]\d{2})?[-+]?$|^[-+]?\d+[.,]\d{2}[-+]?$/;
 
   function parseAmountToken(tok) {
-    var s = String(tok).replace(/[  ']/g, '');
+    var s = String(tok).replace(/[ \u00a0\u202f']/g, '');
     var neg = /^-|-$/.test(s);
     s = s.replace(/[-+]/g, '');
     // 1.234,56 -> 1234.56 ; 1,234.56 -> 1234.56 ; 12,50 -> 12.50
     if (/,\d{2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(?:[.,]\d{3})+$/.test(s)) s = s.replace(/[.,]/g, '');   // grouped whole number
     else s = s.replace(/,/g, '');
     var v = parseFloat(s);
     if (isNaN(v)) return NaN;
