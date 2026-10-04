@@ -254,6 +254,12 @@ test.describe('investments.html', () => {
 
   test('investments: Export CSV triggers download with expected filename + headers', async ({ page }) => {
     await bootstrap(page, DEMO, 'investments');
+    // A ticker that is a spreadsheet formula must come out neutralised.
+    await page.evaluate(() => {
+      window.FCStore.create('holdings', { ticker: '=HYPERLINK("http://evil")', name: 'QA Formula', currency: 'EUR', qty: 1, avgCost: 1, price: 1 });
+      window.dispatchEvent(new CustomEvent('fc:holdings-changed'));
+    });
+    await page.waitForTimeout(300);
     const downloadPromise = page.waitForEvent('download', { timeout: 8000 });
     await page.locator('button.fc-btn-secondary', { hasText: 'Export CSV' }).click();
     const download = await downloadPromise;
@@ -265,6 +271,9 @@ test.describe('investments.html', () => {
     const buf = readFileSync(tmpPath, 'utf8');
     const expectedHeader = 'Ticker,Name,Quantity,Currency,Average buy price,Current price,Cost basis,Current value,Unrealized P/L,P/L %';
     expect(buf.split(/\r?\n/)[0], 'header row matches spec').toBe(expectedHeader);
+    const formulaLine = buf.split(/\r?\n/).find(l => l.includes('HYPERLINK'));
+    expect(formulaLine, 'the formula ticker is in the file').toBeTruthy();
+    expect(formulaLine.startsWith('"\'=HYPERLINK'), 'leading = is escaped with an apostrophe and quoted: ' + formulaLine).toBe(true);
   });
 
   test('investments: Choose benchmark button is explicitly disabled (placeholder)', async ({ page }) => {
@@ -618,10 +627,36 @@ test.describe('import.html', () => {
     const excludeBtn = page.locator('button.fc-btn-ghost', { hasText: /Exclude duplicates \(1\)/ });
     await expect(excludeBtn).toBeVisible();
     await excludeBtn.click();
-    await page.waitForTimeout(150);
-    // After clicking, that dup row's checkbox should be cleared. Hard to assert; just confirm
-    // the page didn't crash and the button is still present.
-    await expect(page.locator('button.fc-btn-ghost', { hasText: 'Select all' })).toBeVisible();
+    // The duplicate row is deselected and stays out of the commit.
+    const dupRow = page.locator('tbody tr', { hasText: 'QA dup target' });
+    await expect(dupRow.getByRole('checkbox').first()).not.toBeChecked();
+    await expect(page.getByText(/1 of 2 selected/)).toBeVisible();
+    await page.locator('button.fc-btn-primary', { hasText: /Commit 1 transaction/ }).click();
+    await expect(page.getByRole('heading', { name: '1. Pick a source' })).toBeVisible();
+    const copies = await page.evaluate(() => window.FCStore.list('transactions').filter(t => (t.description || '') === 'QA dup target').length);
+    expect(copies).toBe(1);
+  });
+
+  test('import: a row in the Transfer category commits flagged and stays out of the savings plan', async ({ page }) => {
+    await bootstrap(page, PROD, 'import');
+    await page.evaluate(() => { window.FCStore.set('importStaging', []); window.FCStore.set('importRules', []); });
+    const ym = new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0');
+    const csv = ['Date,Description,Amount,Category', `${ym}-01,QA Salary,3000,Income`, `${ym}-02,QA Move to savings,-1500,Transfer`].join('\n');
+    await page.locator('input[type="file"]').setInputFiles({ name: 'transfer.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
+    await expect(page.getByRole('heading', { name: '2. Map columns' })).toBeVisible({ timeout: 6000 });
+    await page.locator('button.fc-btn-primary', { hasText: 'Continue to review' }).click();
+    await expect(page.getByRole('heading', { name: '3. Review staging' })).toBeVisible({ timeout: 5000 });
+    await page.locator('button.fc-btn-primary', { hasText: /Commit \d+ transaction/ }).click();
+    await expect(page.getByRole('heading', { name: '1. Pick a source' })).toBeVisible();
+
+    const result = await page.evaluate(() => {
+      const move = window.FCStore.list('transactions').find(t => t.merchant === 'QA Move to savings');
+      const plan = window.FCInsights.savingsPlan({ baseCurrency: 'EUR', target: 0.2 });
+      return { transfer: move && move.transfer, spend: plan && plan.spend, income: plan && plan.incomeBase };
+    });
+    expect(result.transfer).toBe(true);
+    expect(result.spend).toBe(0);        // the 1,500 move is not spending
+    expect(result.income).toBe(3000);
   });
   // ── Annotation memory ──────────────────────────────────────────────
   // Annotate a merchant once; the next statement with that merchant is

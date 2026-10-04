@@ -7,7 +7,7 @@
 // Run from C:\Users\mtx\desktop\Finance:
 //   npx playwright test tests/crud-flows.spec.mjs --reporter=line
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './no-page-errors.mjs';
 
 const PROFILE = {
   id: 'p_test',

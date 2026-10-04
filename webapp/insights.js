@@ -468,7 +468,7 @@
     var o = opts || {};
     var now = o.now ? new Date(o.now) : new Date();
     var ym = String(budget.month || '').slice(0, 7);
-    var isCurrentMonth = ym === currentYm();
+    var isCurrentMonth = ym === ymOfDate(now);   // same clock as `day`, not the wall clock
 
     var daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     var day = isCurrentMonth ? now.getDate() : daysInMonth;

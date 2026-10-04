@@ -628,12 +628,12 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({ blurred, data, displa
                 padding: '3px 7px', borderRadius: 6, justifySelf: 'start',
               }}>{h.ticker}</span>
               <span>{h.name}</span>
-              <span className="tabular" style={{textAlign:'right'}}>{h.qty}</span>
+              <span className="tabular" style={{textAlign:'right'}}>{blurred ? '\u2022\u2022\u2022' : h.qty}</span>
               <span className="tabular" style={{textAlign:'right', color: 'var(--text-secondary)'}}>
-                {h.basis ? formatMoney(h.basis, h.currency) : '—'}
+                {blurred ? '\u2022\u2022\u2022' : (h.basis ? formatMoney(h.basis, h.currency) : '—')}
               </span>
               <span className="tabular" style={{textAlign:'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>{formatMoney(h.price, h.currency)}</span>
+                <span style={{ color: 'var(--text-secondary)' }}>{blurred ? '\u2022\u2022\u2022' : formatMoney(h.price, h.currency)}</span>
                 {h.basis ? (
                   <span style={{ fontSize: 10, color: priceChangePct >= 0 ? 'var(--positive)' : 'var(--negative)', fontWeight: 600 }}>
                     {(priceChangePct >= 0 ? '+' : '') + (priceChangePct * 100).toFixed(1) + '%'}
@@ -655,8 +655,11 @@ function exportHoldings(holdings, baseCurrency) {
   const headers = ['Ticker', 'Name', 'Quantity', 'Currency', 'Average buy price', 'Current price', 'Cost basis', 'Current value', 'Unrealized P/L', 'P/L %'];
   function csvCell(v) {
     if (v == null) return '';
-    const s = String(v);
-    if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    let s = String(v);
+    // A cell starting with = + - @ (or a tab/CR) is a formula to Excel and
+    // Sheets. A ticker or name from an import could carry one; neutralise it.
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    if (/[",\n']/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
     return s;
   }
   const rows = holdings.map(h => {

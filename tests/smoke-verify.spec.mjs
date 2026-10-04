@@ -7,12 +7,21 @@ const seed = `
 `;
 
 const PAGES = ['home','accounts','transactions','forecast','goals','budgets','cards','recurring','investments','networth','import','simulator','rentbuy','insights','settings'];
+const MOBILE_PAGES = ['home','transactions','forecast','goals','add','more'];
 
-for (const p of PAGES) {
-  test(`${p} renders without crash`, async ({ page }) => {
+// The offline contract, enforced: the only hosts a page may talk to are the
+// local server and the pinned CDN libraries. Fonts used to go to Google on
+// every navigation; this is what catches the next such regression.
+const ALLOWED_HOSTS = new Set(['127.0.0.1', 'localhost', 'unpkg.com']);
+
+const ALL = PAGES.map(p => ['desktop', p]).concat(MOBILE_PAGES.map(p => ['mobile', p]));
+for (const [shell, p] of ALL) {
+  test(`${shell}/${p} renders without crash and talks only to allowed hosts`, async ({ page }) => {
     const errors = [];
+    const hosts = new Set();
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(`${BASE}/desktop/${p}.html`);
+    page.on('request', r => { try { hosts.add(new URL(r.url()).hostname); } catch (e) {} });
+    await page.goto(`${BASE}/${shell}/${p}.html`);
     await page.evaluate(seed);
     await page.reload();
     await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 8000 });
@@ -20,5 +29,9 @@ for (const p of PAGES) {
     const childrenCount = await page.evaluate(() => document.querySelector('#root').querySelectorAll('*').length);
     expect(childrenCount, 'page should render substantial content').toBeGreaterThan(20);
     expect(errors.filter(e => !/babel/i.test(e)), `console errors on ${p}`).toEqual([]);
+    // local.adguard.org is the AdGuard desktop proxy injecting its assistant into
+    // every page on this machine; it resolves to loopback and is not the app's doing.
+    const foreign = Array.from(hosts).filter(h => !ALLOWED_HOSTS.has(h) && !/\.adguard\.org$/.test(h));
+    expect(foreign, `${shell}/${p} reached hosts outside the offline contract`).toEqual([]);
   });
 }

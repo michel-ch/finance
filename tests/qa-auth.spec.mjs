@@ -2,7 +2,7 @@
 // Scope: index.html, signup.html, login.html, pin.html, desktop/onboarding.html.
 // Does NOT modify webapp source. Writes a cumulative JSON report at qa-auth-report.json.
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './no-page-errors.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -2,7 +2,7 @@
 // Records console + page errors per page into auth-nav-report.json.
 // Does NOT modify webapp source.
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './no-page-errors.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

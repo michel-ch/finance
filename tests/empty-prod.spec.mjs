@@ -7,7 +7,7 @@ const seedEmpty = `
   localStorage.setItem('fc.session.v1', JSON.stringify({profileId:'p_e',loggedInAt:new Date().toISOString()}));
   localStorage.setItem('fc.data.p_e.categories', JSON.stringify([{id:'cat_dining',name:'Dining',icon:'🍽',color:'#f59e0b'}]));
 `;
-const PAGES = ['home','accounts','transactions','forecast','goals','budgets','cards','recurring','investments','networth','import','simulator','settings'];
+const PAGES = ['home','accounts','transactions','forecast','goals','budgets','cards','recurring','investments','networth','import','simulator','rentbuy','insights','settings'];
 
 for (const p of PAGES) {
   test(`prod empty: ${p} renders without crash`, async ({ page }) => {

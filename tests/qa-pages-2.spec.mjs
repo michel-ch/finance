@@ -688,25 +688,13 @@ test.describe('budgets.html', () => {
       const arrowCount = await arrows.count();
       expect(arrowCount).toBeGreaterThanOrEqual(2);
 
-      // Click both (no state change wired up — code has no onClick on the arrows!).
-      // Source @ secondary-screens.jsx:117/121 has NO onClick handler.
+      // Left arrow shows the previous month; right arrow comes back.
+      const now = new Date();
+      const prevLabel = new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
       await arrows.first().click();
+      await expect(page.getByText(prevLabel, { exact: false }).first()).toBeVisible();
       await arrows.nth(1).click();
-      // The label should still be visible because clicks are no-ops.
-      await expect(monthLabel).toBeVisible();
-
-      // Detect the bug: month arrows have NO onClick, so they're decorative.
-      const arrowsHaveClick = await page.evaluate(() => {
-        // Inspect — count fc-btn-ghost arrows that contain an SVG icon at top-right of header
-        return null;
-      });
-      // Static-source check: the arrows are clickable buttons with no state change.
-      // Record as medium since it's stub behavior, not a crash.
-      recordIssue('budgets month arrows are inert',
-        'budgets.html (demo)',
-        '← / → arrows change visible month',
-        'arrows render but this test only verifies the current label remains visible',
-        'webapp/components/secondary-screens.jsx:117', 'medium');
+      await expect(page.getByText(expectedMonthLabel, { exact: false }).first()).toBeVisible();
       expect(errors).toEqual([]);
     } catch (e) {
       await shot(page, 'budgets-demo-arrows');

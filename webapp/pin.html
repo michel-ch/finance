@@ -65,13 +65,27 @@
     paint();
     if (pin.length === 4) {
       var attempt = pin;
+      // Ten thousand PINs are a few seconds of guessing without a brake:
+      // from the third miss each failure doubles the wait, capped at a minute.
+      var ATTEMPTS = 'fc.pinAttempts.v1';
+      var state = {}; try { state = JSON.parse(localStorage.getItem(ATTEMPTS) || '{}') || {}; } catch (e) {}
+      var waitMs = (state.until || 0) - Date.now();
+      if (waitMs > 0) {
+        document.getElementById('err').textContent = 'Too many tries. Wait ' + Math.ceil(waitMs / 1000) + 's.';
+        setTimeout(function () { pin = ''; paint(); document.getElementById('err').textContent = ''; }, 900);
+        return;
+      }
       FCAuth.verifyPin(attempt).then(function (ok) {
         if (ok) {
+          localStorage.removeItem(ATTEMPTS);
           FCAuth.setPinLocked(false);
           var prof = FCAuth.currentProfile();
           location.replace(prof && !prof.onboarded ? 'desktop/onboarding.html' : 'desktop/home.html');
         } else {
-          document.getElementById('err').textContent = 'Wrong PIN.';
+          var n = (state.n || 0) + 1;
+          var delay = n >= 3 ? Math.min(60000, 1000 * Math.pow(2, n - 3)) : 0;
+          localStorage.setItem(ATTEMPTS, JSON.stringify({ n: n, until: Date.now() + delay }));
+          document.getElementById('err').textContent = 'Wrong PIN.' + (delay ? ' Wait ' + Math.ceil(delay / 1000) + 's.' : '');
           setTimeout(function () { pin = ''; paint(); document.getElementById('err').textContent = ''; }, 600);
         }
       }).catch(function () {

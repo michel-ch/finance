@@ -8,7 +8,7 @@
 // Run from C:\Users\mtx\desktop\Finance\tests:
 //   npx playwright test --project=insights-rentbuy --reporter=line
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './no-page-errors.mjs';
 
 const PROFILE = {
   id: 'p_test',
@@ -69,7 +69,16 @@ function buildFixture() {
 // Seed through addInitScript rather than a separate visit to login.html:
 // it runs before the page's own scripts, so one navigation per test is enough.
 // Each page pulls ~20 scripts, so halving navigations halves the load.
+// Every test runs on the 15th at noon unless it pinned the clock itself
+// (set page.__clockSet in that case). The fixture dates rows on the 1st-5th
+// of the month; on those days they would be "future" rows and the pace
+// assertions would depend on the calendar.
 async function open(page, path, data) {
+  if (!page.__clockSet) {
+    const now = new Date();
+    await page.clock.setFixedTime(new Date(now.getFullYear(), now.getMonth(), 15, 12));
+    page.__clockSet = true;
+  }
   await page.addInitScript(({ profile, tables }) => {
     localStorage.clear();
     localStorage.setItem('fc.profiles.v1', JSON.stringify([profile]));
@@ -253,6 +262,7 @@ test('home: Cap it turns the prescription into this month budget in one click', 
   data.transactions.push({ id: 'tdin', date: ym + '-03', categoryId: 'cat_dining', amount: -1500, amountOriginal: -1500,
     currency: 'EUR', merchant: 'Restaurants', accountId: 'a1', tags: [] });
   await page.clock.setFixedTime(new Date(now.getFullYear(), now.getMonth(), 10, 12));
+  page.__clockSet = true;
   await open(page, '/desktop/home.html', data);
 
   const card = page.getByTestId('savings-plan');
@@ -316,6 +326,7 @@ test('home: in the first days of a month the card and the bell open with last mo
   const now = new Date();
   // Last month in the fixture: 3,200 in, 300 out -> closed at 91%, target met.
   await page.clock.setFixedTime(new Date(now.getFullYear(), now.getMonth(), 2, 12));
+  page.__clockSet = true;
   await open(page, '/desktop/home.html', data);
 
   const close = page.getByTestId('month-close');
@@ -354,8 +365,9 @@ test('budgets: warns from pace before the cap is actually breached', async ({ pa
   const now = new Date();
   const cur = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  // Spend enough that the projection overshoots, whatever day the suite runs on.
-  const spent = Math.ceil(300 * (now.getDate() / daysInMonth) * 1.5) + 10;
+  // open() pins the browser clock to the 15th; spend enough that the
+  // projection from day 15 overshoots the cap.
+  const spent = Math.ceil(300 * (15 / daysInMonth) * 1.5) + 10;
   data.budgets = [{
     id: 'b1', categoryId: 'cat_dining', cat: 'Dining', icon: 'D',
     month: cur, amount: 300, budget: 300, spent, spentBaseline: 0,

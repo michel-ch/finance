@@ -206,7 +206,9 @@
     const lib = window.pdfjsLib;
     if (!lib || !window.FCAnnotate) throw new Error('PDF support did not load');
     if (lib.GlobalWorkerOptions && !lib.GlobalWorkerOptions.workerSrc) lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
-    const doc = await lib.getDocument({ data: buffer }).promise;
+    // isEvalSupported: false closes the font-program eval path (CVE-2024-4367
+    // class) in 3.x; text extraction does not need it.
+    const doc = await lib.getDocument({ data: buffer, isEvalSupported: false }).promise;
     let rows = [];
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p);
@@ -914,14 +916,14 @@
                     )}
                   </td>
                   {visibleCols.map(ci => (
-                    <td key={'c' + ci} title={(r._raw && r._raw[ci]) || ''} style={Object.assign({}, tdStyle, {
+                    <td key={'c' + ci} title={blurred ? undefined : ((r._raw && r._raw[ci]) || '')} style={Object.assign({}, tdStyle, {
                       fontFamily: 'var(--font-mono)',
                       color: map[ci] === 'ignore' ? 'var(--text-tertiary)' : 'var(--text-primary)',
                     })}>
                       {(r._raw && r._raw[ci]) || ''}
                     </td>
                   ))}
-                  <td title={r.descriptionOriginal || ''} style={Object.assign({}, tdStyle, {
+                  <td title={blurred ? undefined : (r.descriptionOriginal || '')} style={Object.assign({}, tdStyle, {
                     borderLeft: '2px solid var(--accent)',
                     fontFamily: 'var(--font-mono)',
                     color: r.descriptionOriginal ? 'var(--text-primary)' : 'var(--text-tertiary)',

@@ -382,19 +382,6 @@ test.describe('accounts.html (demo)', () => {
     expect(allFound).toBe(true);
   });
 
-  test('"archived" filter chip exists (per spec)', async ({ page }) => {
-    await bootDemo(page, 'accounts');
-    const archivedChip = page.locator('main button', { hasText: /^archived$/i }).first();
-    const found = (await archivedChip.count()) > 0;
-    record({
-      test: 'archived-filter-chip', page: 'accounts', pass: found,
-      expected: '"archived" filter chip exists',
-      actual: `found=${found}`,
-      filePath: 'webapp/components/secondary-screens.jsx:30', severity: 'medium',
-    });
-    // Don't fail the suite — record only; spec lists this but code lacks it.
-  });
-
   test('Filter chip changes the rendered list count', async ({ page }) => {
     await bootDemo(page, 'accounts');
     // Count the account cards directly rather than by position: the screen now

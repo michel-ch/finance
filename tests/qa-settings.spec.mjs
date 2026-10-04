@@ -2,7 +2,7 @@
 // Scope: ONLY this agent's surface. Does NOT modify webapp source.
 // Output: tests/qa-settings-report.json + screenshots/qa-settings/*.png on failures.
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './no-page-errors.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -836,6 +836,78 @@ test('settings Backup: Restore from JSON has a file input', async ({ page }) => 
       severity: 'medium',
     });
   }
+});
+
+test('settings Backup: a malformed file is refused before anything is written', async ({ page }) => {
+  await seedAndGoto(page, '/desktop/settings.html');
+  await page.evaluate(() => window.FCStore.set('accounts', [{ id: 'a_keep', name: 'Keep me', currency: 'EUR', balance: 10, openingBalance: 10, _recomputed: true }]));
+  const dialogs = [];
+  page.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
+  await page.locator('input[type="file"][accept="application/json"]').setInputFiles({
+    name: 'bad.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ profileId: 'p_q', tables: { accounts: 'oops', transactions: [{ id: 't1' }, 42] } })),
+  });
+  await expect.poll(() => dialogs.length).toBeGreaterThan(0);
+  expect(dialogs.some(m => /Restore failed/.test(m))).toBe(true);
+  const kept = await page.evaluate(() => window.FCStore.list('accounts').map(a => a.name));
+  expect(kept).toEqual(['Keep me']);
+});
+
+test('settings Backup: restoring another profile\'s file asks first', async ({ page }) => {
+  await seedAndGoto(page, '/desktop/settings.html');
+  const dialogs = [];
+  page.on('dialog', d => { dialogs.push(d.message()); d.dismiss(); });
+  await page.locator('input[type="file"][accept="application/json"]').setInputFiles({
+    name: 'other.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ profileId: 'p_other', profile: { name: 'Someone Else' }, tables: { accounts: [] } })),
+  });
+  await expect.poll(() => dialogs.length).toBeGreaterThan(0);
+  expect(dialogs[0]).toMatch(/different profile/);
+  expect(dialogs[0]).toMatch(/Someone Else/);
+});
+
+test('settings Privacy: changing a PIN asks for the current one first', async ({ page }) => {
+  await seedAndGoto(page, '/desktop/settings.html');
+  await page.evaluate(() => window.FCAuth.setPin('1234'));
+  await page.reload();
+  await page.waitForSelector('header', { timeout: 15_000 });
+  const prompts = [];
+  page.on('dialog', d => { prompts.push(d.message()); d.dismiss(); });
+  await page.getByRole('button', { name: /Change PIN/i }).click();
+  await expect.poll(() => prompts.length).toBeGreaterThan(0);
+  expect(prompts[0]).toMatch(/Current PIN/);
+  const still = await page.evaluate(() => !!JSON.parse(localStorage.getItem('fc.profiles.v1'))[0].pin);
+  expect(still, 'dismissing the prompt leaves the PIN in place').toBe(true);
+});
+
+test('idle lock: a quiet session is sent to pin.html, and wrong PINs cost time', async ({ page }) => {
+  await seedAndGoto(page, '/desktop/settings.html');
+  await page.evaluate(() => window.FCAuth.setPin('1234'));
+  await page.evaluate(() => window.FCAuth.updateProfile({ idleLockMinutes: 0.02 }));   // 1.2 s
+  await page.goto('/desktop/home.html');
+  await page.waitForURL(/\/pin\.html$/, { timeout: 15_000 });
+  const locked = await page.evaluate(() => localStorage.getItem('fc.pinLocked.v1'));
+  expect(locked).toBe('true');
+
+  // Three misses: the third one starts the delay and the fourth is refused outright.
+  async function tryPin(code) {
+    for (const ch of code) await page.locator('button', { hasText: new RegExp('^' + ch + '$') }).first().click();
+    await page.waitForTimeout(250);
+  }
+  await tryPin('0000'); await page.waitForTimeout(700);
+  await tryPin('0001'); await page.waitForTimeout(700);
+  await tryPin('0002');
+  await expect(page.locator('#err')).toContainText(/Wrong PIN\. Wait/);
+  const state = await page.evaluate(() => JSON.parse(localStorage.getItem('fc.pinAttempts.v1')));
+  expect(state.n).toBe(3);
+  expect(state.until).toBeGreaterThan(Date.now() - 5000);
+  // While a delay is pending even the right PIN is refused. The third miss
+  // only buys one second, so pin a longer one rather than race the clock.
+  await page.evaluate(() => localStorage.setItem('fc.pinAttempts.v1', JSON.stringify({ n: 6, until: Date.now() + 60000 })));
+  await page.waitForTimeout(700);
+  await tryPin('1234');
+  await expect(page.locator('#err')).toContainText(/Too many tries/);
+  expect(page.url()).toMatch(/pin\.html$/);
 });
 
 test('settings Backup: Clear all data wipes user-data tables, keeps categories', async ({ page }) => {

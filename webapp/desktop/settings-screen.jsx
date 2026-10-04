@@ -149,7 +149,18 @@
       var reader = new FileReader();
       reader.onload = function () {
         try {
-          window.FCStore.restore(JSON.parse(reader.result));
+          var blob = JSON.parse(reader.result);
+          if (!blob || !blob.tables || typeof blob.tables !== 'object') throw new Error('not a Finch backup.');
+          var counts = Object.keys(blob.tables).map(function (t) {
+            return Array.isArray(blob.tables[t]) ? blob.tables[t].length + ' ' + t : null;
+          }).filter(Boolean).join(', ');
+          var foreign = blob.profileId && blob.profileId !== p.id;
+          var msg = (foreign
+            ? 'This backup was exported from a different profile' + (blob.profile && blob.profile.name ? ' (' + blob.profile.name + ')' : '') + '. '
+            : '') + 'Replace everything in this profile with it? (' + (counts || 'empty') + ')\n\nA copy of the current data is downloaded first.';
+          if (!confirm(msg)) return;
+          exportBackup();   // irreversible otherwise
+          window.FCStore.restore(blob);
           alert('Backup restored. Reloading…');
           location.reload();
         } catch (ex) { alert('Restore failed: ' + ex.message); }
@@ -165,11 +176,22 @@
     }
 
     function setPin() {
-      var pin = prompt('Set 4-digit PIN (leave blank to remove):');
-      if (pin === null) return;
-      if (pin && !/^\d{4}$/.test(pin)) return alert('PIN must be 4 digits.');
-      Promise.resolve(window.FCAuth.setPin(pin || null)).then(function () {
-        setProfile(Object.assign({}, p, { pin: pin ? '***' : null }));
+      // Changing or removing a PIN proves the current one first; otherwise
+      // anyone at an unlocked session could swap it.
+      var gate = p.pin
+        ? Promise.resolve(prompt('Current PIN:')).then(function (cur) {
+            if (cur === null) return false;
+            return window.FCAuth.verifyPin(cur).then(function (ok) { if (!ok) alert('Wrong PIN.'); return ok; });
+          })
+        : Promise.resolve(true);
+      gate.then(function (ok) {
+        if (!ok) return;
+        var pin = prompt('Set 4-digit PIN (leave blank to remove):');
+        if (pin === null) return;
+        if (pin && !/^\d{4}$/.test(pin)) return alert('PIN must be 4 digits.');
+        Promise.resolve(window.FCAuth.setPin(pin || null)).then(function () {
+          setProfile(Object.assign({}, p, { pin: pin ? '***' : null }));
+        });
       });
     }
 
