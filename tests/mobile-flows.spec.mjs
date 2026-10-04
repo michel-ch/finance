@@ -43,6 +43,17 @@ test('mobile add: foreign-currency tx converts amountBase via getFxRate (not raw
   expect(tx.currencyConverted).toBeCloseTo(-92, 5);
 });
 
+test('mobile add: the Income toggle saves a positive amount', async ({ page }) => {
+  await boot(page, 'add');
+  await page.locator('input[type="number"]').first().fill('3000');
+  await page.getByRole('button', { name: 'Income' }).click();
+  await page.getByRole('button', { name: 'Save transaction' }).click();
+  await page.waitForURL(/\/mobile\/transactions\.html$/, { timeout: 8_000 });
+  const tx = await page.evaluate(() => JSON.parse(localStorage.getItem('fc.data.p_m.transactions') || '[]').find(t => Math.abs(t.amountOriginal) === 3000));
+  expect(tx.amountOriginal).toBe(3000);   // was always negative
+  expect(tx.categoryId).toBe('');          // no silent first-category default
+});
+
 test('mobile forecast: a recurring occurrence renders its name and days-out', async ({ page }) => {
   const extra = `
     var d = new Date(Date.now() + 10*86400000).toISOString().slice(0,10);

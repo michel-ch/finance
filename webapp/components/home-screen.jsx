@@ -69,9 +69,13 @@ window.FC.HomeScreen = function HomeScreen({ blurred, density, displayFont, data
           action={<button className="fc-btn fc-btn-ghost" onClick={() => onNav('recurring')} style={{ height: 28, padding: '0 8px', fontSize: 13 }}>View all <Icon name="chevron" size={14}/></button>}
         >
           <div className="fc-card" style={{ padding: 4 }}>
-            {data.bills.map((bill, i) => (
-              <BillRow key={bill.id} bill={bill} blurred={blurred} last={i === data.bills.length - 1} />
-            ))}
+            {(() => {
+              const upcoming = window.FC.upcomingBills(data.bills, 5, 30);
+              if (!upcoming.length) return <div style={{ padding: 16, textAlign: 'center', fontSize: 12, color: 'var(--text-tertiary)' }}>Nothing due in the next 30 days.</div>;
+              return upcoming.map((bill, i) => (
+                <BillRow key={bill.id} bill={bill} blurred={blurred} last={i === upcoming.length - 1} />
+              ));
+            })()}
           </div>
         </Section>
       </div>
@@ -301,7 +305,7 @@ function AccountCard({ account, blurred, onNav }) {
 // ── Goal mini card ──────────────────────────
 function GoalMiniCard({ goal, blurred }) {
   const progress = goal.current / goal.target;
-  const deadline = new Date(goal.deadline);
+  const deadline = window.FC.localDate(goal.deadline);
   return (
     <div className="fc-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
@@ -333,9 +337,10 @@ function GoalMiniCard({ goal, blurred }) {
 
 // ── Bill row ────────────────────────────────
 function BillRow({ bill, blurred, last }) {
-  const date = new Date(bill.nextDate || bill.date);
-  const today = new Date();
+  const date = window.FC.localDate(bill.nextDate || bill.date);
+  const today = window.FC.localDate(window.FC.todayIso());
   const days = Math.round((date - today) / 86400000);
+  const signed = bill.direction === 'in' ? Math.abs(bill.amount) : -Math.abs(bill.amount);
   return (
     <div style={{
       padding: '10px 12px',
@@ -354,7 +359,7 @@ function BillRow({ bill, blurred, last }) {
           in {days}d · {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
         </div>
       </div>
-      <MoneyDisplay amount={-bill.amount} currency={bill.currency} size="small" blurred={blurred} />
+      <MoneyDisplay amount={signed} currency={bill.currency} size="small" colorize signed blurred={blurred} />
     </div>
   );
 }
@@ -385,7 +390,7 @@ function TxRowCompact({ tx, blurred, last }) {
         </div>
       </div>
       <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
-        {new Date(tx.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+        {window.FC.localDate(tx.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
       </span>
       <MoneyDisplay
         amount={tx.amount}

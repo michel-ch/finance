@@ -113,12 +113,23 @@ window.FC.RentBuyScreen = function RentBuyScreen({ data, blurred, displayFont })
     const store = window.FCStore;
     if (!store || typeof store.create !== 'function') return;
     const target = Math.round(result.upfront);
+    const title = preset === 'france' ? 'Apport + frais' : 'Home down payment';
+    const due = new Date(); due.setFullYear(due.getFullYear() + 3);
+    const deadline = window.FCStore && window.FCStore.ymdLocal ? window.FCStore.ymdLocal(due) : due.toISOString().slice(0, 10);
+    // Same shape GoalFormModal writes, so Goals and Home render it properly.
     store.create('goals', {
-      name: preset === 'france' ? 'Apport + frais' : 'Home down payment',
+      title: title,
+      name: title,
       type: 'save',
       target: target,
       current: 0,
       currency: currency,
+      deadline: deadline,
+      contribMonthly: Math.round(target / 36),
+      icon: '\uD83C\uDFE0',
+      status: 'on-track',
+      linkedAccountId: null,
+      linkedCategoryId: null,
       why: 'Upfront cash for a ' + formatMoney(inputs.price, currency, { decimals: 0 }) + ' home',
     });
     window.dispatchEvent(new CustomEvent('fc:goal-saved'));

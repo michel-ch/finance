@@ -13,7 +13,7 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
   const DATE_OPTIONS = ['all', 'This month', 'Last 30d', 'Last 90d', 'Last 12m'];
   function passesDate(d, filter) {
     if (filter === 'all') return true;
-    const dt = new Date(d);
+    const dt = window.FC.localDate(d);
     const now = new Date();
     if (filter === 'This month') return dt.getFullYear() === now.getFullYear() && dt.getMonth() === now.getMonth();
     const days = filter === 'Last 30d' ? 30 : filter === 'Last 90d' ? 90 : 365;
@@ -237,7 +237,7 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
       {/* List */}
       <div className="fc-card" style={{ padding: 0, overflow: 'hidden' }}>
         {dates.map(date => {
-          const dt = new Date(date);
+          const dt = window.FC.localDate(date);
           const dateLabel = dt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
           const dayTotal = groups[date].filter(t => !t.transfer).reduce((s, t) => s + (t.currencyConverted || t.amount), 0);
           return (
@@ -408,7 +408,7 @@ function TxRow({ tx, blurred, density, selected, onToggle }) {
       </div>
 
       <span className="tabular" style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-        {new Date(tx.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+        {window.FC.localDate(tx.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
       </span>
 
       <div style={{ textAlign: 'right' }}>

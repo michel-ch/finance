@@ -340,6 +340,30 @@ FC.Nudge = function Nudge({ nudge, onNav, style }) {
 // would keep. Reads FCInsights.savingsPlan and says, in one breath, where the
 // month stands and the single cut that fixes it. Same voice as Insights: the
 // number, the target, the gap, the prescription. No cheerleading.
+// 'YYYY-MM-DD' -> local midnight. new Date('YYYY-MM-DD') is UTC midnight, which
+// is the previous evening west of Greenwich and shows every date a day early.
+FC.localDate = function (v) {
+  if (v instanceof Date) return v;
+  if (window.FCStore && FCStore.parseLocalDate) return FCStore.parseLocalDate(v);
+  return new Date(String(v).slice(0, 10) + 'T00:00:00');
+};
+FC.todayIso = function () {
+  const d = new Date();
+  return window.FCStore && FCStore.ymdLocal ? FCStore.ymdLocal(d)
+    : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+
+// Recurring rules due within `days` days, soonest first, at most `limit`.
+FC.upcomingBills = function (bills, limit, days) {
+  const today = FC.todayIso();
+  const end = new Date(FC.localDate(today).getTime() + (days || 30) * 86400000);
+  const endIso = window.FCStore && FCStore.ymdLocal ? FCStore.ymdLocal(end) : end.toISOString().slice(0, 10);
+  return (bills || [])
+    .filter(b => b && b.nextDate && String(b.nextDate).slice(0, 10) >= today && String(b.nextDate).slice(0, 10) <= endIso)
+    .sort((a, b) => String(a.nextDate).localeCompare(String(b.nextDate)))
+    .slice(0, limit || 5);
+};
+
 FC.SavingsPlanCard = function SavingsPlanCard({ data, blurred, onNav, compact, style }) {
   const d = data || {};
   const currency = (d.profile && d.profile.baseCurrency) || 'EUR';
@@ -361,7 +385,9 @@ FC.SavingsPlanCard = function SavingsPlanCard({ data, blurred, onNav, compact, s
     const rx = plan && plan.prescription;
     if (!rx || !window.FCStore) return;
     const cat = (d.categories || []).find(c => c.id === rx.categoryId) || {};
-    const amt = Math.round(rx.cap);
+    // A budget caps the whole month, so it is what is already spent plus
+    // what may still be spent; the card's "hold under" figure is only the latter.
+    const amt = Math.round(rx.monthCap != null ? rx.monthCap : rx.currentSpend + rx.cap);
     const existing = (window.FCStore.list('budgets') || []).find(b => b.categoryId === rx.categoryId && (b.month || '').slice(0, 7) === plan.ym);
     const patch = {
       categoryId: rx.categoryId, month: plan.ym, amount: amt, currency: currency,
@@ -386,18 +412,26 @@ FC.SavingsPlanCard = function SavingsPlanCard({ data, blurred, onNav, compact, s
     detail = 'Log this month\'s income and this card holds you to ' + pct(target) + '.';
   } else if (plan.status === 'behind') {
     const rx = plan.prescription;
-    title = 'Saving ' + pct(plan.projectedRate) + ' this month. You said ' + pct(plan.target) + '.';
-    const lead = money(plan.gap) + ' behind pace with ' + plan.daysLeft + (plan.daysLeft === 1 ? ' day' : ' days') + ' left. ';
+    title = (plan.projectedRate < 0
+      ? 'Spending more than you earn this month.'
+      : 'Saving ' + pct(plan.projectedRate) + ' this month.') + ' You said ' + pct(plan.target) + '.';
+    const left = plan.daysLeft === 0 ? 'today is the last day' : plan.daysLeft + (plan.daysLeft === 1 ? ' day' : ' days') + ' left';
+    const lead = money(plan.gap) + ' behind pace, ' + left + '. ';
+    const rest = plan.daysLeft === 0 ? 'today' : 'for the rest of the month';
     if (!rx) {
       tone = 'bad';
       detail = lead + 'Nothing discretionary to cut: the fixed costs are the problem.';
     } else if (rx.fixable) {
       tone = 'warn';
-      detail = lead + 'Hold ' + rx.name + ' under ' + money(rx.cap) + ' for the rest of the month and you make it.';
+      detail = lead + 'Hold ' + rx.name + ' under ' + money(rx.cap) + ' ' + rest + ' and you make it.';
     } else {
       tone = 'bad';
       detail = lead + 'Even zero on ' + rx.name + ' leaves you ' + money(rx.shortBy) + ' short'
         + (rx.second ? ' \u2014 ' + rx.second + ' has to give too.' : '. This month is gone; make next month count.');
+    }
+    if (plan.uncategorized && plan.uncategorized.spend > 0) {
+      detail += ' ' + money(plan.uncategorized.spend) + ' across ' + plan.uncategorized.count
+        + (plan.uncategorized.count === 1 ? ' row is' : ' rows are') + ' uncategorized; sort that before trusting the cut.';
     }
   } else if (plan.status === 'ahead') {
     tone = 'good';
@@ -456,9 +490,12 @@ FC.SavingsPlanCard = function SavingsPlanCard({ data, blurred, onNav, compact, s
         </div>
       )}
       {plan && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-tertiary)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-tertiary)', gap: 8, flexWrap: 'wrap' }}>
           <span>Spent {money(plan.spend)}</span>
-          <span>Allowance {money(plan.allowance)} at {pct(plan.target)}</span>
+          <span title="Where the income figure comes from">
+            Allowance {money(plan.allowance)} at {pct(plan.target)} of {money(plan.incomeBase)}
+            {' '}({plan.incomeSource === 'rules' ? 'monthly income rule' : plan.incomeSource === 'history' ? '3-month median' : 'this month\'s ledger'})
+          </span>
         </div>
       )}
       {onNav && (
@@ -469,7 +506,7 @@ FC.SavingsPlanCard = function SavingsPlanCard({ data, blurred, onNav, compact, s
                   Capped. <a href="budgets.html" onClick={e => { e.preventDefault(); onNav('budgets'); }} style={{ color: 'inherit' }}>See budgets</a>
                 </span>
               : <button className="fc-btn fc-btn-primary" style={{ height: 28, fontSize: 12, padding: '0 10px' }} onClick={capIt}>
-                  Cap {plan.prescription.name} at {money(plan.prescription.cap)}
+                  Cap {plan.prescription.name} at {money(plan.prescription.monthCap != null ? plan.prescription.monthCap : plan.prescription.currentSpend + plan.prescription.cap)} this month
                 </button>
           )}
           <button className="fc-btn fc-btn-ghost" style={{ height: 28, fontSize: 12, padding: '0 10px' }}

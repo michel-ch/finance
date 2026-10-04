@@ -88,7 +88,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
             <div>
               <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.005em' }}>{g.title}</div>
               <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2 }}>
-                by {new Date(g.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                by {window.FC.localDate(g.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
               </div>
             </div>
             <div>
@@ -205,6 +205,17 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
                       window.dispatchEvent(new CustomEvent('fc:goal-saved'));
                     }}
                   />
+                  {/* A linked goal's progress IS its account balance; a manual
+                      top-up would be overwritten by the next recompute. Money
+                      reaches it through a transfer, so point there instead. */}
+                  {active.linkedAccountId ? (
+                    <Suggestion
+                      label="Move money to it"
+                      detail={`Log a transfer of ${formatMoney(remaining, ccy)} into its account.`}
+                      icon="◆"
+                      onClick={() => { window.dispatchEvent(new CustomEvent('fc:add-transaction')); }}
+                    />
+                  ) : (
                   <Suggestion
                     label="One-time top-up"
                     detail={`${formatMoney(remaining, ccy)} lump closes the gap.`}
@@ -218,6 +229,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
                       window.dispatchEvent(new CustomEvent('fc:goal-saved'));
                     }}
                   />
+                  )}
                   <Suggestion
                     label="Redirect spending"
                     detail={`Trim variable categories by ${formatMoney(extraMonthly, ccy)}/mo.`}
@@ -230,7 +242,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
           })()}
 
           {/* Contribution history mini chart */}
-          <ContribHistory blurred={blurred} />
+          <ContribHistory blurred={blurred} goal={active} transactions={data.transactions || []} />
         </div>
       </div>
     </div>
@@ -246,7 +258,7 @@ function analyzeGoal(g, today) {
   const monthsToTarget = hasContrib ? remaining / contrib : Infinity;
   const projectedDate = new Date(today || Date.now());
   if (isFinite(monthsToTarget)) projectedDate.setMonth(projectedDate.getMonth() + Math.ceil(monthsToTarget));
-  const deadlineDate = new Date(g.deadline);
+  const deadlineDate = window.FC.localDate(g.deadline);
   const slipMonths = isFinite(monthsToTarget)
     ? Math.round((projectedDate - deadlineDate) / (1000 * 60 * 60 * 24 * 30))
     : Infinity;
@@ -296,10 +308,28 @@ function Suggestion({ label, detail, icon, onClick }) {
   );
 }
 
-function ContribHistory({ blurred }) {
-  const months = ['Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May'];
-  const vals = [180, 250, 250, 250, 250, 250, 200];
+// Money that actually reached the goal's linked account, by month, for the
+// last seven months. Nothing is drawn for an unlinked goal or an empty history:
+// a made-up bar chart on a fresh goal is worse than no chart.
+function ContribHistory({ blurred, goal, transactions }) {
+  if (!goal || !goal.linkedAccountId) return null;
+  const now = new Date();
+  const buckets = [];
+  for (let back = 6; back >= 0; back--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - back, 1);
+    buckets.push({ ym: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), label: d.toLocaleString('en', { month: 'short' }), v: 0 });
+  }
+  (transactions || []).forEach(t => {
+    if (t.accountId !== goal.linkedAccountId) return;
+    const amt = typeof t.amountOriginal === 'number' ? t.amountOriginal : (t.amount || 0);
+    if (amt <= 0) return;
+    const b = buckets.find(x => x.ym === String(t.date || '').slice(0, 7));
+    if (b) b.v += amt;
+  });
+  const vals = buckets.map(b => b.v);
+  const months = buckets.map(b => b.label);
   const max = Math.max(...vals);
+  if (!(max > 0)) return null;
   return (
     <div>
       <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 10 }}>

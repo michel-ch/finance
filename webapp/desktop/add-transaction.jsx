@@ -73,7 +73,8 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
   function openModal(id) {
     const FC = window.FCStore;
     const profile = (window.FCAuth && window.FCAuth.currentProfile()) || {};
-    const accts = (FC ? FC.list('accounts') : []).filter(function (a) { return !a.archived; });
+    const allAccts = FC ? FC.list('accounts') : [];
+    const accts = allAccts.filter(function (a) { return !a.archived; });
     const cs = FC ? FC.list('cards') : [];
     const cats = FC ? FC.list('categories') : [];
     const txs = FC ? FC.list('transactions') : [];
@@ -102,7 +103,12 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
       setCurrency(tx.currencyOriginal || tx.currency || 'EUR');
       setDate((tx.date || todayIso()).slice(0, 10));
       // accountId may be the legacy mock-data 'name' or a real id — try to match by name first.
-      setAccountId(resolveAccountId(accts, tx));
+      // A transaction on an archived account keeps that account; it is offered
+      // (marked archived) rather than silently moved to the first live one.
+      const own = allAccts.find(function (a) { return a.id === tx.accountId || (!tx.accountId && a.name === tx.account); });
+      const choices = own && own.archived ? accts.concat([own]) : accts;
+      setAccounts(choices);
+      setAccountId(resolveAccountId(choices, tx));
       setCardId(resolveCardId(cs, tx));
       setCategoryId(tx.categoryId || '');
       setTags(Array.isArray(tx.tags) ? tx.tags.slice() : []);
@@ -808,7 +814,7 @@ function resolveAccountId(accts, tx) {
     const byName = accts.find(function (a) { return a.name === tx.account; });
     if (byName) return byName.id;
   }
-  return accts[0] ? accts[0].id : '';
+  return '';   // never guess an account for an existing transaction
 }
 
 function resolveCardId(cards, tx) {

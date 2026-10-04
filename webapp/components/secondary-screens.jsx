@@ -359,7 +359,7 @@ window.FC.RecurringScreen = function RecurringScreen({ blurred, data }) {
                     <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{r.account}</div>
                   </div>
                   <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    Next {nextDate ? new Date(nextDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'not scheduled'}
+                    Next {nextDate ? window.FC.localDate(nextDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'not scheduled'}
                   </span>
                   <span className="tabular" style={{
                     fontSize: 11, color: 'var(--accent)', fontWeight: 600,
@@ -697,11 +697,18 @@ function FakeChart({ blurred, compare, exportId }) {
   const min = Math.min(...a, ...b), max = Math.max(...a, ...b);
   const range = max - min;
   const path = (vals) => vals.map((v, i) => `${i === 0 ? 'M' : 'L'}${(i/(vals.length-1))*w} ${h - ((v - min)/range)*(h-8) - 4}`).join(' ');
+  // There is no stored price history yet, so this curve is a shape, not data.
+  // It says so rather than passing for the user's own numbers.
   return (
-    <svg width="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" data-export-id={exportId || undefined} style={{ filter: blurred ? 'blur(6px)' : undefined }}>
-      <path d={path(a)} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" />
-      {compare && <path d={path(b)} fill="none" stroke="var(--text-tertiary)" strokeWidth="2" strokeDasharray="3 3" strokeLinecap="round" />}
-    </svg>
+    <div>
+      <svg width="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" data-export-id={exportId || undefined} style={{ filter: blurred ? 'blur(6px)' : undefined, opacity: 0.55 }}>
+        <path d={path(a)} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" />
+        {compare && <path d={path(b)} fill="none" stroke="var(--text-tertiary)" strokeWidth="2" strokeDasharray="3 3" strokeLinecap="round" />}
+      </svg>
+      <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 4 }}>
+        Illustrative curve. Finch keeps no price history yet, so this is not your data.
+      </div>
+    </div>
   );
 }
 

@@ -16,8 +16,9 @@
     return list.slice();
   }
 
-  function todayIso() { return new Date().toISOString().slice(0, 10); }
-  function thisMonth() { return new Date().toISOString().slice(0, 7); }
+  // Local calendar day: toISOString() is UTC and is yesterday before 02:00 in Paris.
+  function todayIso() { return window.FCStore && window.FCStore.ymdLocal ? window.FCStore.ymdLocal(new Date()) : new Date().toISOString().slice(0, 10); }
+  function thisMonth() { return todayIso().slice(0, 7); }
 
   function useEditEvent(eventName) {
     const [open, setOpen] = R.useState(false);

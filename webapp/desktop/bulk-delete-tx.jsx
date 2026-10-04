@@ -8,7 +8,7 @@
   const R = React;
   const FC = window.FC || (window.FC = {});
 
-  function todayIso() { return new Date().toISOString().slice(0, 10); }
+  function todayIso() { return window.FCStore && window.FCStore.ymdLocal ? window.FCStore.ymdLocal(new Date()) : new Date().toISOString().slice(0, 10); }
 
   function fmtMoney(amount, currency) {
     return (FC.formatMoney ? FC.formatMoney(amount, currency || 'EUR') : (amount + ' ' + (currency || '')));

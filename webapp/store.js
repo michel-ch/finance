@@ -87,6 +87,10 @@
   ];
 
   var FCStore = {
+    // Date helpers for the screens: local calendar day in, local midnight out.
+    ymdLocal: ymdLocal,
+    parseLocalDate: parseLocalDate,
+    addMonths: addMonths,
     profileId: function () {
       var p = window.FCAuth && window.FCAuth.currentProfile();
       return p ? p.id : null;

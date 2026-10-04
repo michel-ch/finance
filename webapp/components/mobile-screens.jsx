@@ -275,7 +275,7 @@ window.FC.MobileHome = function MobileHome({ blurred, data, displayFont, onNav, 
                 No recurring bills yet.
               </div>
             )}
-            {data.bills.slice(0, 4).map((b, i) => (
+            {window.FC.upcomingBills(data.bills, 4, 30).map((b, i) => (
               <div key={b.id} style={{
                 padding: '10px 12px',
                 display: 'flex', alignItems: 'center', gap: 12,
@@ -290,10 +290,10 @@ window.FC.MobileHome = function MobileHome({ blurred, data, displayFont, onNav, 
                     {b.name}
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
-                    {new Date(b.nextDate).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                    {window.FC.localDate(b.nextDate).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
                   </div>
                 </div>
-                <MoneyDisplay amount={-b.amount} currency={b.currency} size="small" blurred={blurred} />
+                <MoneyDisplay amount={b.direction === 'in' ? Math.abs(b.amount) : -Math.abs(b.amount)} currency={b.currency} size="small" colorize signed blurred={blurred} />
               </div>
             ))}
           </div>
@@ -426,7 +426,7 @@ window.FC.MobileForecast = function MobileForecast({ blurred, data, onNav, chrom
         <SectionHeader title="Upcoming events" subtitle="next 30 days" />
         <div className="fc-card" style={{ padding: 0, borderRadius: 16, overflow: 'hidden' }}>
           {((data.forecast && data.forecast.events) || []).slice(0, 6).map((ev, i, arr) => {
-            const dt = new Date(ev.date);
+            const dt = window.FC.localDate(ev.date);
             const today0 = new Date(data.today); today0.setHours(0, 0, 0, 0);
             const daysOut = Math.round((dt - today0) / 86400000);
             const positive = ev.a > 0;
@@ -558,7 +558,7 @@ window.FC.MobileTransactions = function MobileTransactions({ blurred, data, onNa
           </div>
         )}
         {dates.map(date => {
-          const dt = new Date(date);
+          const dt = window.FC.localDate(date);
           return (
             <div key={date}>
               <div style={{
@@ -674,9 +674,10 @@ function MobileAddForm({ onNav, data }) {
   const activeCurrencies = (data.profile && data.profile.activeCurrencies) || [baseCurrency];
   const [amount, setAmount] = React.useState('');
   const [currency, setCurrency] = React.useState(baseCurrency);
-  const [date, setDate] = React.useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = React.useState(window.FC.todayIso());
+  const [sign, setSign] = React.useState('-');
   const [accountId, setAccountId] = React.useState(accounts[0] ? accounts[0].id : '');
-  const [categoryId, setCategoryId] = React.useState(categories[0] ? categories[0].id : '');
+  const [categoryId, setCategoryId] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [err, setErr] = React.useState('');
 
@@ -695,6 +696,7 @@ function MobileAddForm({ onNav, data }) {
     const acc = accounts.find(a => a.id === accountId);
     const isBase = currency === baseCurrency;
     const fxRate = window.FCStore.getFxRate(currency, baseCurrency);
+    const signed = sign === '+' ? Math.abs(numeric) : -Math.abs(numeric);
     window.FCStore.create('transactions', {
       accountId,
       account: acc ? acc.name : '',
@@ -705,13 +707,13 @@ function MobileAddForm({ onNav, data }) {
       merchant: description,
       tags: [],
       date,
-      amount: -Math.abs(numeric),
-      amountOriginal: -Math.abs(numeric),
+      amount: signed,
+      amountOriginal: signed,
       currency,
       currencyOriginal: currency,
-      amountBase: isBase ? -Math.abs(numeric) : -Math.abs(numeric) * fxRate,
+      amountBase: isBase ? signed : signed * fxRate,
       fxRateSnapshot: fxRate,
-      currencyConverted: isBase ? null : -Math.abs(numeric) * fxRate,
+      currencyConverted: isBase ? null : signed * fxRate,
       pending: false,
     });
     window.dispatchEvent(new Event('fc:tx-saved'));
@@ -743,6 +745,14 @@ function MobileAddForm({ onNav, data }) {
         </select>
       </div>
 
+      <div role="group" aria-label="Direction" style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+        {[['-', 'Expense'], ['+', 'Income']].map(([v, label]) => (
+          <button key={v} type="button" aria-pressed={sign === v}
+            className={'fc-btn ' + (sign === v ? 'fc-btn-primary' : 'fc-btn-ghost')}
+            onClick={() => setSign(v)} style={{ flex: 1, height: 36 }}>{label}</button>
+        ))}
+      </div>
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>Date</label>
         <input type="date" value={date} onChange={e => setDate(e.target.value)} style={inputStyle} />
@@ -755,7 +765,7 @@ function MobileAddForm({ onNav, data }) {
 
         <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>Category</label>
         <select value={categoryId} onChange={e => setCategoryId(e.target.value)} style={inputStyle}>
-          {categories.length === 0 && <option value="">No categories</option>}
+          <option value="">{categories.length === 0 ? 'No categories' : 'Uncategorized'}</option>
           {categories.map(c => <option key={c.id} value={c.id}>{(c.icon || '•') + '  ' + c.name}</option>)}
         </select>
 

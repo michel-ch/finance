@@ -164,7 +164,18 @@ test('rentbuy: turning the up-front cash into a goal persists it', async ({ page
   const goals = await page.evaluate(() => window.FCStore.list('goals'));
   expect(goals.length).toBe(before + 1);
   expect(goals[0].target).toBeGreaterThan(0);
+  // The Goals screen reads title/deadline/status; a goal without them rendered
+  // "by Invalid Date" and "NaN per month".
+  expect(goals[0].title).toMatch(/down payment|Apport/);
+  expect(goals[0].deadline).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(goals[0].status).toBe('on-track');
+  expect(goals[0].contribMonthly).toBeGreaterThan(0);
   await expect(page.getByText(/Goal created for/)).toBeVisible();
+
+  await page.goto('/desktop/goals.html');
+  await page.waitForSelector('header', { timeout: 20_000 });
+  await expect(page.getByText(/Invalid Date/)).toHaveCount(0);
+  await expect(page.getByText(/NaN/)).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------
@@ -200,14 +211,14 @@ test('insights: a profile with no history gets the empty state, not fake deltas'
 test('home: surfaces a savings-rate nudge once there is history', async ({ page }) => {
   await open(page, '/desktop/home.html', buildFixture());
 
-  await expect(page.getByText(/Saving -?\d+% this month/)).toBeVisible();
+  await expect(page.getByText(/Saving \d+% this month|Spending more than you earn this month/)).toBeVisible();
 });
 
 test('home: stays quiet when there is nothing honest to say', async ({ page }) => {
   await open(page, '/desktop/home.html');
 
   // No income, no months -> savingsMomentum returns null and nothing renders.
-  await expect(page.getByText(/Saving -?\d+% this month/)).toHaveCount(0);
+  await expect(page.getByText(/Saving \d+% this month|Spending more than you earn/)).toHaveCount(0);
   await expect(page.getByTestId('savings-plan')).toContainText('Nothing to measure yet');
 });
 
@@ -225,8 +236,9 @@ test('home: behind pace, the plan card names the cut and admits when one cut is 
   await open(page, '/desktop/home.html', data);
 
   const card = page.getByTestId('savings-plan');
-  await expect(card).toContainText(/Saving -?\d+% this month\. You said 20%\./);
-  await expect(card).toContainText(/behind pace with \d+ days? left/);
+  // A negative projected rate is said in words, not as "Saving -300%".
+  await expect(card).toContainText(/(Saving \d+% this month|Spending more than you earn this month)\. You said 20%\./);
+  await expect(card).toContainText(/behind pace, (\d+ days? left|today is the last day)/);
   await expect(card).toContainText(/Even zero on Shopping leaves you .* short/);
   await expect(card).toContainText(/Dining has to give too/);
 });
@@ -245,17 +257,58 @@ test('home: Cap it turns the prescription into this month budget in one click', 
 
   const card = page.getByTestId('savings-plan');
   await expect(card).toContainText(/Hold Dining under/);
-  const cap = card.getByRole('button', { name: /Cap Dining at/ });
+  await expect(card).toContainText(/monthly income rule|3-month median|this month's ledger/);
+  const cap = card.getByRole('button', { name: /Cap Dining at .* this month/ });
   await expect(cap).toBeVisible();
   await cap.click();
   await expect(card.getByTestId('capped')).toContainText('Capped');
 
+  // The budget caps the whole month: 1,500 already spent + 1,060 still allowed.
+  // A budget at 1,060 would be over cap the moment it was created.
   const budget = await page.evaluate(() => window.FCStore.list('budgets').find(b => b.categoryId === 'cat_dining'));
   expect(budget).toBeTruthy();
   expect(budget.month).toBe(ym);
-  expect(budget.amount).toBe(1060);
-  expect(budget.budget).toBe(1060);
+  expect(budget.amount).toBe(2560);
+  expect(budget.budget).toBe(2560);
   expect(budget.cat).toBe('Dining');
+  expect(budget.spent).toBeLessThanOrEqual(budget.amount);
+  await page.locator('[title$="notifications"], [title$="notification"]').first().click();
+  await expect(page.getByText(/over cap/)).toHaveCount(0);
+});
+
+test('forecast: a transaction saved while the page is open moves the projection without a reload', async ({ page }) => {
+  const data = buildFixture();
+  // A seeded account without _recomputed has its opening balance derived on
+  // the first recompute so the visible balance is preserved; mark it so the
+  // new transaction actually moves the number.
+  data.accounts[0]._recomputed = true;
+  await open(page, '/desktop/forecast.html', data);
+  const tile = page.locator('.fc-card', { hasText: "Today's liquid" }).first();
+  const before = await tile.textContent();
+  await page.evaluate(() => {
+    window.FCStore.create('transactions', { date: window.FCStore.ymdLocal(new Date()), accountId: 'a1', categoryId: 'cat_shopping',
+      amountOriginal: -5000, amount: -5000, currency: 'EUR', currencyOriginal: 'EUR', merchant: 'Sofa', tags: [] });
+    window.dispatchEvent(new CustomEvent('fc:tx-saved'));
+  });
+  await expect(tile).not.toHaveText(before);
+});
+
+test('home: upcoming shows only rules due within 30 days, soonest first, income signed positive', async ({ page }) => {
+  const data = buildFixture();
+  const d = (days) => { const x = new Date(); x.setDate(x.getDate() + days); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  data.recurring = [
+    { id: 'r_far', name: 'FarBill', amount: 10, currency: 'EUR', freq: 'monthly', nextDate: d(45), direction: 'out' },
+    { id: 'r_pay', name: 'Payday', amount: 3200, currency: 'EUR', freq: 'monthly', nextDate: d(3), direction: 'in' },
+    { id: 'r_soon', name: 'SoonBill', amount: 20, currency: 'EUR', freq: 'monthly', nextDate: d(1), direction: 'out' },
+  ];
+  await open(page, '/desktop/home.html', data);
+  const section = page.locator('text=Next 5 bills').locator('..').locator('..');
+  await expect(section).toContainText('SoonBill');
+  await expect(section).toContainText('Payday');
+  await expect(section).not.toContainText('FarBill');
+  const names = await section.locator('div[style*="text-overflow"]').allTextContents();
+  expect(names.indexOf('SoonBill')).toBeLessThan(names.indexOf('Payday'));
+  await expect(section).toContainText('+');
 });
 
 test('home: in the first days of a month the card and the bell open with last month result', async ({ page }) => {

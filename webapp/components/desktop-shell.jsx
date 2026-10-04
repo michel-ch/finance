@@ -344,8 +344,9 @@ function buildNotifications() {
   if (!window.FCStore) return [];
   const items = [];
   const today = new Date();
-  const todayStr = today.toISOString().slice(0, 10);
-  const in7 = new Date(today.getTime() + 7 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const ymd = (d) => window.FCStore && window.FCStore.ymdLocal ? window.FCStore.ymdLocal(d) : d.toISOString().slice(0, 10);
+  const todayStr = ymd(today);
+  const in7 = ymd(new Date(today.getTime() + 7 * 24 * 3600 * 1000));
 
   (window.FCStore.list('recurring') || []).forEach(r => {
     if (!r.nextDate) return;
@@ -413,7 +414,7 @@ function buildNotifications() {
       items.push({
         id: 'target-behind-' + plan.ym, icon: '!', tone: 'warn',
         title: 'Behind your savings target',
-        meta: Math.round(plan.gap) + ' ' + (profile.baseCurrency || 'EUR') + ' over pace \u00b7 ' + plan.daysLeft + ' days left',
+        meta: Math.round(plan.gap) + ' ' + (profile.baseCurrency || 'EUR') + ' over pace \u00b7 ' + (plan.daysLeft === 0 ? 'last day' : plan.daysLeft + (plan.daysLeft === 1 ? ' day' : ' days') + ' left'),
         nav: 'home',
       });
     }

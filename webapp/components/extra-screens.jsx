@@ -275,8 +275,8 @@ window.FC.CardsScreen = function CardsScreen({ blurred, data }) {
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 13, fontWeight: 500 }}>{c.name || 'Card'} {c.last4 ? '•• ' + c.last4 : ''}</div>
                   <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
-                    {c.dueDate ? new Date(c.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}
-                    {c.statementDate ? ' · cycle ends ' + new Date(c.statementDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}
+                    {c.dueDate ? window.FC.localDate(c.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}
+                    {c.statementDate ? ' · cycle ends ' + window.FC.localDate(c.statementDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}
                   </div>
                 </div>
                 <MoneyDisplay amount={-(c.cycleSpend || 0) * (window.FCStore ? window.FCStore.getFxRate(c.currency || baseCurrency, baseCurrency) : 1)} currency={baseCurrency} size="body" colorize blurred={blurred} />
@@ -356,7 +356,7 @@ function CreditCardTile({ card, blurred, baseCurrency }) {
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: 9, opacity: 0.55, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>Settles</div>
           <div style={{ fontSize: 13, fontWeight: 600 }}>
-            {card.dueDate ? new Date(card.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}
+            {card.dueDate ? window.FC.localDate(card.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}
           </div>
         </div>
       </div>
@@ -517,7 +517,10 @@ window.FC.SimulatorScreen = function SimulatorScreen({ data, blurred, displayFon
   const accounts = data.accounts || [];
   const [amount, setAmount] = React.useState(1200);
   const [from, setFrom] = React.useState(accounts[0] ? accounts[0].id : '');
-  const [date, setDate] = React.useState(new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
+  const [date, setDate] = React.useState(() => {
+    const d = new Date(); d.setDate(d.getDate() + 14);
+    return window.FCStore && window.FCStore.ymdLocal ? window.FCStore.ymdLocal(d) : d.toISOString().slice(0, 10);
+  });
   const [recurring, setRecurring] = React.useState(false);
 
   if (!accounts.length) {
@@ -653,7 +656,7 @@ window.FC.SimulatorScreen = function SimulatorScreen({ data, blurred, displayFon
                       <div style={{ fontSize: 13, fontWeight: 500 }}>{g.title}</div>
                       <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
                         {hasContrib
-                          ? <>Slips by ~{slip} days · still {new Date(g.deadline).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</>
+                          ? <>Slips by ~{slip} days · still {window.FC.localDate(g.deadline).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</>
                           : <>No monthly contribution set</>}
                       </div>
                     </div>
@@ -688,10 +691,10 @@ window.FC.SimulatorScreen = function SimulatorScreen({ data, blurred, displayFon
                 if (recurring) {
                   if (!confirm(`Create a monthly recurring rule of ${formatMoney(amount, 'EUR')} starting ${date}?`)) return;
                   window.FCStore.create('recurring', {
-                    name: `Simulator: ${formatMoney(amount, 'EUR')}`,
+                    name: `Simulator: ${formatMoney(amount, acc.currency || 'EUR')}`,
                     amount: Math.abs(amount),
                     direction: 'out',
-                    currency: 'EUR',
+                    currency: acc.currency || 'EUR',
                     freq: 'monthly',
                     nextDate: date,
                     accountId: from,
@@ -700,20 +703,28 @@ window.FC.SimulatorScreen = function SimulatorScreen({ data, blurred, displayFon
                   window.dispatchEvent(new CustomEvent('fc:recurring-saved'));
                   alert('Recurring rule added. View it on the Recurring page.');
                 } else {
-                  if (!confirm(`Add a planned transaction of ${formatMoney(amount, 'EUR')} on ${date}?`)) return;
+                  const cur = acc.currency || 'EUR';
+                  const base = (data.profile && data.profile.baseCurrency) || 'EUR';
+                  const fx = window.FCStore.getFxRate(cur, base);
+                  if (!confirm(`Add a planned transaction of ${formatMoney(amount, cur)} on ${date}?`)) return;
+                  // Pending and dated ahead: the forecast sees it, today's balance does not.
                   window.FCStore.create('transactions', {
                     accountId: from,
                     account: acc.name,
                     description: 'Simulator: planned purchase',
                     merchant: 'Simulator: planned purchase',
+                    categoryId: null,
+                    category: '',
+                    cat_icon: '\u2022',
                     tags: [],
                     date,
                     amount: -Math.abs(amount),
                     amountOriginal: -Math.abs(amount),
-                    currency: 'EUR',
-                    currencyOriginal: 'EUR',
-                    amountBase: -Math.abs(amount),
-                    fxRateSnapshot: 1,
+                    currency: cur,
+                    currencyOriginal: cur,
+                    amountBase: cur === base ? -Math.abs(amount) : -Math.abs(amount) * fx,
+                    currencyConverted: cur === base ? null : -Math.abs(amount) * fx,
+                    fxRateSnapshot: fx,
                     pending: true,
                   });
                   window.dispatchEvent(new Event('fc:tx-saved'));
@@ -737,6 +748,8 @@ function FormRow({ label, children }) {
   );
 }
 
+// A sketch of "balance dips when the purchase lands", not a forecast: the
+// numbers are invented. The caption under it says so.
 function ForecastMini({ amount, blurred }) {
   const w = 600, h = 66;
   const pts = [];
@@ -749,11 +762,14 @@ function ForecastMini({ amount, blurred }) {
   const min = Math.min(...pts), max = Math.max(...pts);
   const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${(i / (pts.length - 1)) * w} ${h - ((p - min) / (max - min || 1)) * (h - 8) - 4}`).join(' ');
   return (
-    <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ filter: blurred ? 'blur(4px)' : undefined }}>
+    <div>
+    <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ filter: blurred ? 'blur(4px)' : undefined, opacity: 0.55 }}>
       <line x1={(14 / 59) * w} y1="0" x2={(14 / 59) * w} y2={h} stroke="var(--negative)" strokeWidth="1" strokeDasharray="2 2" />
       <path d={path} fill="none" stroke="var(--accent)" strokeWidth="1.5" />
       <circle cx={(14 / 59) * w} cy={h - ((pts[14] - min) / (max - min || 1)) * (h - 8) - 4} r="3" fill="var(--negative)" />
     </svg>
+    <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 4 }}>Illustrative shape, not your balance. Use Forecast for the real projection.</div>
+    </div>
   );
 }
 

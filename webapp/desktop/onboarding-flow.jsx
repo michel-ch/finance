@@ -93,7 +93,7 @@
     const [acctType, setAcctType] = R.useState('checking');
     const [acctCurrency, setAcctCurrency] = R.useState(base);
     const [openingBalance, setOpeningBalance] = R.useState('');
-    const [openingDate, setOpeningDate] = R.useState(new Date().toISOString().slice(0, 10));
+    const [openingDate, setOpeningDate] = R.useState(FCStore.ymdLocal ? FCStore.ymdLocal(new Date()) : new Date().toISOString().slice(0, 10));
 
     // Keep base in active set whenever base changes; default account currency to base.
     R.useEffect(() => {
@@ -127,7 +127,7 @@
     function finishAccount() {
       const balanceNum = parseFloat(openingBalance);
       const safeBalance = isNaN(balanceNum) ? 0 : balanceNum;
-      const parsedOpeningDate = new Date(openingDate);
+      const parsedOpeningDate = FCStore.parseLocalDate ? FCStore.parseLocalDate(openingDate) : new Date(openingDate);
       const safeOpeningDate = isNaN(parsedOpeningDate.getTime()) ? new Date() : parsedOpeningDate;
       const account = FCStore.create('accounts', {
         name: acctName.trim() || 'My account',

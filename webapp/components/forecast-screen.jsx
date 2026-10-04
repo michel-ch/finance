@@ -10,6 +10,15 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
   const [activeAccounts, setActiveAccounts] = React.useState(
     Object.fromEntries((data.accounts || []).map(a => [a.id, true]))
   );
+  // Accounts created while this page is open arrive through fc:account-saved;
+  // they start selected like the others instead of silently excluded.
+  React.useEffect(() => {
+    setActiveAccounts(prev => {
+      const next = Object.assign({}, prev);
+      (data.accounts || []).forEach(a => { if (!(a.id in next)) next[a.id] = true; });
+      return next;
+    });
+  }, [data.accounts]);
   const [sim, setSim] = React.useState({ enabled: false, amount: 450, day: 14, currency: baseCurrency });
 
   const horizons = [30, 60, 90, 180, 365];
@@ -24,7 +33,9 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
         ? window.FCStore.buildForecast({ days: horizon, accountIds: selectedIds, baseCurrency })
         : (data.forecast || { history: [], projection: [], events: [] }));
     },
-    [horizon, selectedIds.join(','), baseCurrency]
+    // `data` changes on every fc:*-saved event; without it the projection
+    // would ignore a transaction logged from this page until reload.
+    [horizon, selectedIds.join(','), baseCurrency, data]
   );
   const fHistory = live.history || [];
   const fProjection = live.projection || [];
@@ -174,7 +185,7 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
             </div>
             <div className="fc-scroll" style={{ overflow: 'auto', maxHeight: 320 }}>
               {fEvents.map((ev, i) => {
-                const dt = new Date(ev.date);
+                const dt = window.FC.localDate(ev.date);
                 const today0 = new Date(data.today); today0.setHours(0,0,0,0);
                 const daysOut = Math.round((dt - today0) / 86400000);
                 const positive = ev.a > 0;
