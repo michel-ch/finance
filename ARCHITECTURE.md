@@ -17,7 +17,15 @@ opt-in exception is the TradingView chart on Investments (`LiveChartCard` in
 `profile.liveCharts` is true, which Settings -> Live market charts controls and which
 defaults to off. With the flag off not even the script tag exists. Libraries pulled
 from a CDN by a `<script>` tag at page load are a different thing: React, Babel, and
-pdf.js (`import.html` only, for reading PDF statements) load that way.
+pdf.js (`import.html` only, for reading PDF statements) load that way. Fonts are
+self-hosted under `webapp/fonts/` (they used to come from Google on every page load);
+`smoke-verify` asserts that no page reaches a host other than the local server and
+unpkg.
+
+Threat model, stated plainly: the PIN and the session are `localStorage` flags next to
+the unencrypted data, so they deter a shoulder-surfer, not someone with DevTools on
+the unlocked machine. Wrong PINs are rate-limited (`fc.pinAttempts.v1`), changing a
+PIN asks for the current one, and a backup never contains the password or PIN hash.
 
 ## Two shells, one source tree
 

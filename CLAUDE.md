@@ -17,7 +17,9 @@ work. This file is the short orientation layer; where the two overlap, AGENTS.md
   only when `profile.liveCharts` is on (Settings -> Live market charts, default off)
   and renders nothing at all otherwise. CDN libraries loaded by a `<script>` tag at
   page load (React, Babel, and pdf.js on `import.html` only) are not runtime calls
-  and are fine.
+  and are fine. Fonts are self-hosted (`webapp/fonts.css` + `webapp/fonts/`); do not
+  reintroduce a Google Fonts link. `smoke-verify` fails any page that talks to a host
+  other than the local server and unpkg.
 - **No lint, no formatter, no type-check.** None are configured and none should be added.
   Match the style of the file you are editing by hand and review your own diff.
 - **Two builds.** A sibling repo `C:\Users\mtx\Desktop\Finance-demo` mirrors `webapp/` and
@@ -112,13 +114,19 @@ Three globals, no imports:
 Persistence: `localStorage`, per-profile namespaced `fc.data.{profileId}.{table}` across
 15 tables; global keys `fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`.
 
+**Dates are local.** `FCStore.ymdLocal(d)` / `FCStore.parseLocalDate(s)` (and the
+`FC.localDate` / `FC.todayIso` wrappers in `atoms.jsx`) are the only way to turn a
+`YYYY-MM-DD` string into a Date or back. `new Date('YYYY-MM-DD')` is UTC midnight and
+`toISOString()` is yesterday before 02:00 in Paris; both have bitten before.
+
 **Transactions come in two shapes, deliberately.** Seed and demo rows carry `category`
 (a NAME), `account` (a NAME), `amount`, and a precomputed `currencyConverted`. Rows from
 the CRUD modals carry `categoryId`, `accountId`, `amountOriginal` — `crud-modals.jsx`
 writes both and calls the old fields "legacy mirrors for screens using old shape".
 Grouping by `categoryId` alone returns **nothing** for demo data. `store.js` absorbs this
 via `txAccountAmount`/`txMatchesAccount`; `insights.js` via its own `readTx`. Transfers
-are flagged `t.transfer` (boolean) — there is no `transferId`. Budget caps live in
+are flagged `t.transfer` (boolean) — there is no `transferId`; the engines also treat
+`categoryId === 'cat_transfer'` as a transfer because imported rows carry the category. Budget caps live in
 `amount` (legacy mirror `budget`); goal progress in `current`.
 
 Boot order in `page.js`: `requireSession` (→ `login.html`, or `pin.html` when idle-locked)

@@ -78,6 +78,14 @@ The most important shape — see master-spec §4 (multi-currency) and §9 (data 
 }
 ```
 
+`transfer: true` is set by the transaction modal (both legs) and by the import commit
+for rows in the Transfer category. `recompute()` and `insights.readTx` also treat
+`categoryId === 'cat_transfer'` as a transfer. A `pending` row dated after today (the
+simulator's planned purchase) is excluded from today's balance and consumption.
+
+```js
+```
+
 The "legacy" fields exist because the screen components were written against the mock
 data shape. They are populated by the AddTransactionModal and the seed loader, kept in
 sync with the canonical fields. A future cleanup can drop them once the screen
@@ -200,7 +208,11 @@ human-readable.
 `Restore from JSON` calls `FCStore.restore(blob)`, which overwrites every table for the
 active profile. A page reload immediately follows so the screens pick up the new data.
 
-There is no merge mode — restore is destructive.
+There is no merge mode — restore is destructive. Guards: `restore` validates that every
+table in the file is a list of objects before writing anything; Settings confirms (and
+names the other profile) when the file's `profileId` is not the active one, and
+downloads a copy of the current data before overwriting. The exported `profile` carries
+no `passwordHash` or `pin`.
 
 ## FX rate cache (`fxCache`)
 
@@ -242,7 +254,10 @@ Settings panel for editing them is on the roadmap. Per-transaction snapshots
 
 Called at boot, walks the `recurring` table and rolls each rule's `nextDate`
 forward until it is in the future (daily / weekly / monthly / yearly).
-`custom` and undated rules are left alone. Does **not** create transactions —
+`custom` and undated rules are left alone. A monthly rule keeps the day it was set on
+in `dayOfMonth` (written on the first roll) so Jan 31 -> Feb 28 -> Mar 31 instead of
+drifting to the 28th. Rolling stops at `endDate`; forecast and insights skip ended
+rules. Rule amounts are converted to base before they become expected income or cost. Does **not** create transactions —
 recurring rules in v1 are reminders + forecast inputs, not auto-postings.
 
 ## What's not implemented

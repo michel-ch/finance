@@ -1,6 +1,6 @@
 # Audit fixes
 
-Date: 2026-10-04. Status: executing. Source: four-dimension audit (engine, UI data
+Date: 2026-10-04. Status: done. Phase 3 item 7 went further than planned: the fonts are vendored rather than dropped. Source: four-dimension audit (engine, UI data
 flow, security/offline, tests/product fit) of the same day.
 
 ## Principle

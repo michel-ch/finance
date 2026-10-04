@@ -77,7 +77,10 @@ Babel-standalone → in-browser JSX transform
 data.js          → mock seed data on window.FCData
 market.js        → defines window.FCMarket (dated market constants; must precede
                    insights.js and rentbuy.js, which read their defaults from it)
-insights.js      → defines window.FCInsights (retrospective + nudge helpers)
+insights.js      → defines window.FCInsights (retrospective + nudge helpers;
+                   savingsPlan counts fixed categories at cost and paces only
+                   discretionary spend, never prescribes Uncategorized, and nets
+                   refunds against spend)
 rentbuy.js       → defines window.FCRentBuy (rentbuy.html only)
 annotate.js      → defines window.FCAnnotate (import.html only; pdf.js UMD is loaded
                    from unpkg on that page too, for PDF statements)

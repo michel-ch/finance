@@ -180,14 +180,31 @@ What ships in v1, what doesn't, and the open questions inherited from
   Settings forms now span the available column. Modals, the auth pages (login / signup /
   PIN), and the multi-step Onboarding flow keep their narrow widths intentionally.
 
+### Audit fixes (2026-10-04)
+- Engine: imported transfers flagged and excluded; fixed costs counted, not projected;
+  Uncategorized never prescribed; refunds net against spend; rule currency and
+  `endDate` honoured; `addMonths` anchored on the original day; recompute converts
+  per currency; partial FX triangulation no longer silently treats a currency as EUR.
+- UI: forecast refreshes on save; linked goals get "Move money to it" instead of a
+  top-up that was overwritten; rent-vs-buy goal renders; simulator planned purchase in
+  the account's currency and off today's balance; archived account kept on edit;
+  upcoming bills filtered and sorted; local dates everywhere; placeholder charts
+  labelled as illustrative; mobile income toggle.
+- Security: fonts self-hosted; backup strips secrets and restore validates and
+  confirms; pdf.js without eval; CSV formula escaping; blur on holdings; PIN attempt
+  throttle and re-auth on change.
+- Tests: network egress guard and mobile pages in `smoke-verify`; page-error guard on
+  every spec; three tests that could not fail now can; clock pinned for the plan
+  fixtures. Plan: `docs/superpowers/plans/2026-10-04-audit-fixes.md`.
+
 ### Tests
-- Unit layer (`npm run test:unit`): 21 tests for the store engine — FX, forecast,
-  `addMonths`, `recompute`, `tickRecurring` — no browser or server.
+- Unit layer (`npm run test:unit`): store engine, market data, annotation rules,
+  savings plan, audit regressions — no browser or server.
 - Consolidated Playwright config (one project per spec): `auth-nav`, `qa-auth`,
   `qa-pages-1/2/3`, `qa-settings`, `crud-flows`, `smoke-verify`, `seed-verify`,
   `demo-seed`, `empty-prod`, `width-check`, `mobile-flows`. `qa-pages-*` fail on any
   uncaught page error.
-- ~244 functional tests + 117 unit tests. CI in
+- ~259 functional tests + 135 unit tests. CI in
   `.github/workflows/test.yml`.
 
 ## Deferred — known gaps
@@ -267,7 +284,7 @@ should be resolved before the relevant feature lands.
 | 10 | Accent color final pick | Teal default; indigo + amber available |
 | 11 | Empty-state illustration style | Abstract (no mascots) |
 | 12 | Chart library | Hand-rolled SVG (no Chart.js / Recharts yet) |
-| 13 | Custom display font for hero numbers | Yes — `Fraunces` / `Newsreader` via Google Fonts |
+| 13 | Custom display font for hero numbers | Yes — self-hosted `Newsreader` / `Inter Tight` / `Geist` (`webapp/fonts/`) |
 
 ## Migration notes
 

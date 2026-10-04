@@ -30,6 +30,8 @@ Run npm scripts from `C:/Users/mtx/Desktop/Finance/tests`.
 | Forecast, goals, budgets, recurring, simulator | `rtk npx playwright test --project=qa-pages-2` |
 | Import, investments, net worth | `rtk npx playwright test --project=qa-pages-3` |
 | Annotation rules, PDF statement parser (engine) | `rtk npm run test:unit` (`annotate` file) |
+| Audit regressions: transfers, fixed costs, currency, dates, backup validation (engine) | `rtk npm run test:unit` (`audit-fixes` file) |
+| Offline contract (no foreign hosts), mobile pages render | `rtk npx playwright test --project=smoke-verify` |
 | Cap it, month close, onboarding income rule | `rtk npx playwright test --project=insights-rentbuy --project=auth-nav` |
 | Savings plan / Home card, market data, commodities (engine) | `rtk npm run test:unit` (`savings-plan`, `market-data` files) |
 | Savings target (onboarding step, Settings), Home card copy, live-chart toggle | `rtk npx playwright test --project=insights-rentbuy --project=auth-nav --project=qa-auth` |

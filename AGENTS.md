@@ -35,7 +35,7 @@ bundler, and no network access at runtime. Do not describe or add a backend.
   - Per-suite scripts: `test:auth-nav`, `test:qa-auth`, `test:qa-settings`, `test:crud`,
     `test:width`, `test:mobile`, `test:visual`. Any spec can also be run as a named
     project: `npx playwright test --project=<name>`.
-  - Suite size: ~244 functional tests + 117 unit tests.
+  - Suite size: ~259 functional tests + 135 unit tests.
   - The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded
     with a raised listen backlog because each page opens ~20 connections at once; the
     `--cache` flag drops the dev no-store headers, which would otherwise make every
