@@ -76,6 +76,7 @@
     // Step 3 also asks what comes in, so the plan runs on a rule from day one
     // instead of waiting three months for a median.
     const [income, setIncome] = R.useState('');
+    const [gross, setGross] = R.useState('');
     const [payday, setPayday] = R.useState(1);
 
     // Step 1: base currency
@@ -140,6 +141,10 @@
         spark: [],
       });
       const incomeNum = parseFloat(income);
+      const grossNum = parseFloat(gross);
+      if (incomeNum > 0 || grossNum > 0) {
+        FCAuth.updateProfile({ incomeProfile: { grossMonthly: grossNum > 0 ? grossNum : undefined, netMonthly: incomeNum > 0 ? incomeNum : undefined, taxRate: undefined, updatedAt: new Date().toISOString().slice(0, 10) } });
+      }
       if (incomeNum > 0) {
         const day = Math.min(28, Math.max(1, parseInt(payday, 10) || 1));
         const today = new Date();
@@ -319,6 +324,13 @@
                 </div>
                 <input className="fc-input" type="number" min={0} step={1} aria-label="Monthly income" placeholder="e.g. 3200"
                   value={income} onChange={e => setIncome(e.target.value)} style={{ width: '100%' }} />
+              </div>
+              <div style={{ flex: 1, minWidth: 120 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
+                  Gross (optional)
+                </div>
+                <input className="fc-input" type="number" min={0} step={1} aria-label="Monthly gross income" placeholder="before tax"
+                  value={gross} onChange={e => setGross(e.target.value)} style={{ width: '100%' }} />
               </div>
               <div style={{ flex: 1, minWidth: 100 }}>
                 <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>

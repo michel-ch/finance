@@ -14,6 +14,7 @@ smallest useful context window before opening code.
 | `webapp/store.js` | `localStorage` data API, seed, recompute, forecast | Data, money, seed, restore work |
 | `webapp/data.js` | Demo fixture data on `window.FCData` | Demo seed or visual data work |
 | `webapp/market.js` | `window.FCMarket`: dated, sourced mortgage rates and return outlooks | Refreshing market assumptions, projection rates |
+| `webapp/payroll.js` | `window.FCPayroll`: payslips, gross-to-net waterfall, usual/compare, ledger match, yearly block, payslip PDF parser | Income screen, payslip import |
 | `webapp/annotate.js` | `window.FCAnnotate`: statement annotation rules (`importRules`) and the PDF statement parser | Import labelling, PDF statements, merchant stems |
 | `webapp/insights.js` | `window.FCInsights`: retrospective + the nudge helpers every screen uses | Insights, nudges, pace/ETA, compounding work |
 | `webapp/rentbuy.js` | `window.FCRentBuy`: rent-vs-buy simulation, generic + France presets | Rent-vs-buy work only |

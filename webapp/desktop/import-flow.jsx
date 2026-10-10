@@ -349,7 +349,7 @@
         >
           <Icon name="upload" size={28} color={hover ? 'var(--accent)' : 'var(--text-tertiary)'} />
           <div style={{ fontSize: 15, fontWeight: 600 }}>Drop a CSV or PDF statement here, or click to choose</div>
-          <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>CSV: you map the columns next. PDF: text statements go straight to review.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>CSV: you map the columns next. PDF statements go straight to review; a payslip PDF lands on the Income page.</div>
           <input
             ref={fileRef}
             type="file"
@@ -1185,9 +1185,50 @@
     }
     // PDF: no column mapping to do. Parsed rows become a three-column table
     // and go straight to review with a fixed mapping.
+    // A payslip is not a statement: five labelled totals, no table of rows.
+    async function tryPayslip(buffer) {
+      const lib = window.pdfjsLib;
+      if (!lib || !window.FCAnnotate || !window.FCPayroll) return null;
+      const doc = await lib.getDocument({ data: buffer, isEvalSupported: false }).promise;
+      let lines = [];
+      for (let p = 1; p <= doc.numPages; p++) {
+        const tc = await (await doc.getPage(p)).getTextContent();
+        lines = lines.concat(window.FCAnnotate.linesFromTextItems(tc.items));
+      }
+      const text = lines.map(l => l.text).join('\n');
+      if (!/bulletin de paie|bulletin de salaire|fiche de paie|payslip|net [àa] payer/i.test(text)) return null;
+      return window.FCPayroll.parsePayslip(lines);
+    }
     function handlePdf(name, buffer) {
       setSourceError(null);
-      extractPdfRows(buffer).then(rows => {
+      tryPayslip(buffer.slice(0)).then(ps => {
+        if (!ps) return extractPdfRows(buffer).then(rows => handleStatementRows(name, rows));
+        if (!ps.complete) {
+          setSourceError('This looks like a payslip but only ' + ps.found.length + ' of its totals were readable. Enter it on the Income page.');
+          return;
+        }
+        const f = ps.fields;
+        const today = window.FC.todayIso();
+        const row = {
+          employer: ps.employer || '', periodYm: ps.periodYm || today.slice(0, 7), paidOn: (ps.periodYm || today.slice(0, 7)) + '-28',
+          currency: baseCurrencyOf(), gross: f.gross, employeeContrib: f.employeeContrib || 0, netTaxable: f.netTaxable, tax: f.tax || 0, netPaid: f.netPaid,
+          employerContrib: f.employerContrib, source: 'pdf', file: name,
+        };
+        const dup = FCStore.list('payslips').find(p => p.periodYm === row.periodYm && Math.abs((p.netPaid || 0) - row.netPaid) < 0.01);
+        if (dup) { setSourceError('That payslip (' + row.periodYm + ') is already on the Income page.'); return; }
+        FCStore.create('payslips', row);
+        window.dispatchEvent(new CustomEvent('fc:payslip-saved'));
+        setCommittedMsg('Payslip ' + row.periodYm + ' added: gross ' + Math.round(row.gross) + ', net paid ' + Math.round(row.netPaid) + '. See the Income page.');
+      }).catch(err => {
+        setSourceError('Could not read ' + name + ': ' + (err && err.message ? err.message : 'unknown error') + '.');
+      });
+    }
+    function baseCurrencyOf() {
+      const p = (window.FCAuth && window.FCAuth.currentProfile()) || {};
+      return p.baseCurrency || 'EUR';
+    }
+    function handleStatementRows(name, rows) {
+      (() => {
         if (!rows.length) {
           setSourceError('No transactions found in ' + name + '. Finch reads text statements only; a scanned PDF has no text to read.');
           return;
@@ -1196,9 +1237,7 @@
         setFileName(name);
         setCsvRows(table);
         confirmMapping(table, ['date', 'description', 'amount'], null, true);
-      }).catch(err => {
-        setSourceError('Could not read ' + name + ': ' + (err && err.message ? err.message : 'unknown error') + '. PDF reading needs the pdf.js script, which loads from the network once per page.');
-      });
+      })();
     }
     function handlePickTemplate(t) {
       // Templates store mapping; user still needs a CSV.

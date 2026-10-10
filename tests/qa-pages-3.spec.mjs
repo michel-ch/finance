@@ -718,6 +718,23 @@ test.describe('import.html', () => {
 
   // ── PDF statements ─────────────────────────────────────────────────
   // A text PDF goes straight to review; the rules apply to it like a CSV.
+  test('import: a payslip PDF lands on the Income page, not in staging', async ({ page }) => {
+    test.setTimeout(60_000);
+    await bootstrap(page, PROD, 'import');
+    await page.evaluate(() => { window.FCStore.set('importStaging', []); window.FCStore.set('payslips', []); });
+    await page.locator('input[type="file"]').setInputFiles(path.join(__dirname, 'fixtures', 'payslip.pdf'));
+    await expect(page.getByText(/Payslip 2026-09 added/)).toBeVisible({ timeout: 30_000 });
+    const slips = await page.evaluate(() => window.FCStore.list('payslips'));
+    expect(slips).toHaveLength(1);
+    expect(slips[0]).toMatchObject({ periodYm: '2026-09', gross: 2400, employeeContrib: 540, netTaxable: 1860, tax: 48, netPaid: 1812, employerContrib: 1020.33, source: 'pdf' });
+    expect(slips[0].employer).toMatch(/FINCH ENERGIE/);
+    const staging = await page.evaluate(() => window.FCStore.list('importStaging').length);
+    expect(staging).toBe(0);
+    // the same payslip again (under another name, so the input fires) is refused as a duplicate
+    await page.locator('input[type="file"]').setInputFiles({ name: 'payslip-again.pdf', mimeType: 'application/pdf', buffer: readFileSync(path.join(__dirname, 'fixtures', 'payslip.pdf')) });
+    await expect(page.getByTestId('import-error')).toContainText(/already on the Income page/);
+  });
+
   test('import: a PDF statement parses straight to review with rules applied', async ({ page }) => {
     test.setTimeout(60_000); // pdf.js comes from unpkg on first use
     await bootstrap(page, PROD, 'import');

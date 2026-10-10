@@ -29,6 +29,8 @@ Run npm scripts from `C:/Users/mtx/Desktop/Finance/tests`.
 | Home, accounts, cards, transactions | `rtk npx playwright test --project=qa-pages-1` |
 | Forecast, goals, budgets, recurring, simulator | `rtk npx playwright test --project=qa-pages-2` |
 | Import, investments, net worth | `rtk npx playwright test --project=qa-pages-3` |
+| Income model: payslip completion, usual/compare, match, year, parser (engine) | `rtk npm run test:unit` (`payroll` file) |
+| Income page, payslip PDF import, Insights year block | `rtk npx playwright test --project=insights-rentbuy --project=qa-pages-3` |
 | Annotation rules, PDF statement parser (engine) | `rtk npm run test:unit` (`annotate` file) |
 | Audit regressions: transfers, fixed costs, currency, dates, backup validation (engine) | `rtk npm run test:unit` (`audit-fixes` file) |
 | Offline contract (no foreign hosts), mobile pages render | `rtk npx playwright test --project=smoke-verify` |

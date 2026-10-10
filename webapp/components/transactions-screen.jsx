@@ -3,6 +3,17 @@
 const { MoneyDisplay, StatusPill, Icon, formatMoney, ScreenNudge } = window.FC;
 
 window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, data }) {
+  // Ledger rows a payslip landed as: matched by amount and date, else by employer.
+  const payslipRows = React.useMemo(() => {
+    const set = new Set();
+    const P = window.FCPayroll;
+    if (!P) return set;
+    (data.payslips || []).forEach(p => {
+      const m = p.transactionId ? { id: p.transactionId } : P.match(p, data.transactions || []);
+      if (m) set.add(m.id);
+    });
+    return set;
+  }, [data]);
   const [filterAccount, setFilterAccount] = React.useState('all');
   const [filterCategory, setFilterCategory] = React.useState('all');
   const [filterDate, setFilterDate] = React.useState('all');
@@ -261,6 +272,7 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
                 <TxRow
                   key={tx.id}
                   tx={tx}
+                  payslip={payslipRows.has(tx.id)}
                   blurred={blurred}
                   density={density}
                   selected={selected.has(tx.id)}
@@ -340,7 +352,7 @@ function FilterChip({ label, value, options, onChange }) {
   );
 }
 
-function TxRow({ tx, blurred, density, selected, onToggle }) {
+function TxRow({ tx, blurred, density, selected, onToggle, payslip }) {
   const isTransfer = tx.transfer;
   const compact = density === 'compact';
   const py = compact ? 8 : 12;
@@ -376,6 +388,12 @@ function TxRow({ tx, blurred, density, selected, onToggle }) {
 
       <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {payslip && (
+            <span data-testid="payslip-marker" title="Matches a payslip on the Income page" style={{
+              fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--positive)',
+              border: '1px solid var(--positive)', borderRadius: 4, padding: '1px 4px', flexShrink: 0,
+            }}>payslip</span>
+          )}
           <span style={{ fontSize: 14, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {tx.merchant}
           </span>

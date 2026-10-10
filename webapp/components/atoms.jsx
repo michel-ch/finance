@@ -495,6 +495,8 @@ FC.SavingsPlanCard = function SavingsPlanCard({ data, blurred, onNav, compact, s
           <span title="Where the income figure comes from">
             Allowance {money(plan.allowance)} at {pct(plan.target)} of {money(plan.incomeBase)}
             {' '}({plan.incomeSource === 'rules' ? 'monthly income rule' : plan.incomeSource === 'history' ? '3-month median' : 'this month\'s ledger'})
+            {d.profile && d.profile.incomeProfile && d.profile.incomeProfile.grossMonthly > 0
+              ? ', net of a ' + money(d.profile.incomeProfile.grossMonthly) + ' gross' : ''}
           </span>
         </div>
       )}

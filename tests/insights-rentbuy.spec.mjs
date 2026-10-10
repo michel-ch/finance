@@ -305,7 +305,9 @@ test('forecast: a transaction saved while the page is open moves the projection 
 
 test('home: upcoming shows only rules due within 30 days, soonest first, income signed positive', async ({ page }) => {
   const data = buildFixture();
-  const d = (days) => { const x = new Date(); x.setDate(x.getDate() + days); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  // open() pins the browser clock to the 15th; date the rules from there so
+  // tickRecurring does not roll them before the page renders.
+  const d = (days) => { const x = new Date(); x.setDate(15); x.setDate(x.getDate() + days); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
   data.recurring = [
     { id: 'r_far', name: 'FarBill', amount: 10, currency: 'EUR', freq: 'monthly', nextDate: d(45), direction: 'out' },
     { id: 'r_pay', name: 'Payday', amount: 3200, currency: 'EUR', freq: 'monthly', nextDate: d(3), direction: 'in' },
@@ -335,6 +337,66 @@ test('home: in the first days of a month the card and the bell open with last mo
 
   await page.locator('[title$="notifications"], [title$="notification"]').first().click();
   await expect(page.getByText(/Last month closed at 91%/)).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------
+// Income: gross to net, and whether the bank saw it
+// ---------------------------------------------------------------------------
+
+function payslips() {
+  const now = new Date();
+  const ym = (back) => { const d = new Date(now.getFullYear(), now.getMonth() - back, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  const slip = (b, over) => Object.assign({ id: 'ps' + b, employer: 'Electricite de France', periodYm: ym(b), paidOn: ym(b) + '-28', currency: 'EUR',
+    gross: 2400, employeeContrib: 540, netTaxable: 1860, tax: 48, netPaid: 1812, source: 'manual' }, over || {});
+  return [slip(3), slip(2), slip(1, { employeeContrib: 640, netTaxable: 1760, netPaid: 1712 })];
+}
+
+test('income: the latest payslip is explained against the usual one and matched to the bank', async ({ page }) => {
+  const data = buildFixture();
+  data.payslips = payslips();
+  // the bank saw last month's net: a credit of 1,712 from the employer
+  const last = data.payslips[2];
+  data.transactions.push({ id: 'tpay', date: last.paidOn, categoryId: 'cat_income', amount: 1712, amountOriginal: 1712, currency: 'EUR', merchant: 'VIREMENT ELECTRICITE DE FRANCE', accountId: 'a1', tags: [] });
+  await open(page, '/desktop/income.html', data);
+
+  await expect(page.getByTestId('payslip-compare')).toContainText(/Net is 100 under your usual/);
+  await expect(page.getByTestId('payslip-compare')).toContainText(/contributions rose by 100/);
+  await expect(page.getByTestId('payslip-waterfall')).toContainText(/Landed in the bank on/);
+  await expect(page.getByTestId('payslip-waterfall')).toContainText(/You keep 71% of gross/);
+  await expect(page.getByTestId('payslip-table').locator('tbody tr')).toHaveCount(3);
+
+  // the ledger row carries the marker on Transactions
+  await page.goto('/desktop/transactions.html');
+  await page.waitForSelector('header', { timeout: 20_000 });
+  await expect(page.getByTestId('payslip-marker').first()).toBeVisible();
+});
+
+test('income: a payslip entered by hand derives the missing field and updates the profile', async ({ page }) => {
+  await open(page, '/desktop/income.html', buildFixture());
+  await expect(page.getByText('No payslip yet')).toBeVisible();
+  await page.getByRole('button', { name: /Add payslip/ }).click();
+  await page.getByLabel('Employer', { exact: true }).fill('Finch Energie');
+  await page.getByLabel('Period (YYYY-MM)').fill('2026-09');
+  await page.getByLabel('Gross').fill('2400');
+  await page.getByLabel('Employee contributions').fill('540');
+  await page.getByLabel('Tax at source').fill('48');
+  await page.getByRole('button', { name: 'Save payslip' }).click();
+
+  const stored = await page.evaluate(() => window.FCStore.list('payslips')[0]);
+  expect(stored.netTaxable).toBe(1860);
+  expect(stored.netPaid).toBe(1812);
+  const profile = await page.evaluate(() => JSON.parse(localStorage.getItem('fc.profiles.v1'))[0].incomeProfile);
+  expect(profile.grossMonthly).toBe(2400);
+  expect(profile.netMonthly).toBe(1812);
+  await expect(page.getByTestId('payslip-waterfall')).toContainText(/2026-09/);
+});
+
+test('insights: the year block appears once payslips exist', async ({ page }) => {
+  const data = buildFixture();
+  data.payslips = payslips();
+  await open(page, '/desktop/insights.html', data);
+  await expect(page.getByText('What you earned')).toBeVisible();
+  await expect(page.getByTestId('income-year-' + new Date().getFullYear())).toContainText(/Gross earned/);
 });
 
 test('settings: the savings target persists and Home is held to the new number', async ({ page }) => {

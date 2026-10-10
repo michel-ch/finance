@@ -19,7 +19,7 @@ Two layers live under `tests/`:
    auto-starts both static servers (prod `127.0.0.1:8765`, demo `127.0.0.1:8766`),
    reusing any already running. Demo projects need the sibling `Finance-demo` checkout.
 
-Suite size: ~259 functional tests + 135 unit tests.
+Suite size: ~265 functional tests + 143 unit tests.
 
 The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded, speaks
 HTTP/1.1 (keep-alive) and raises the listen backlog: each page opens ~20 connections, and

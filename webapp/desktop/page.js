@@ -61,6 +61,7 @@
         activeCurrencies: profile.activeCurrencies || ['EUR'],
         savingsTarget: typeof profile.savingsTarget === 'number' ? profile.savingsTarget : undefined,
         liveCharts: !!profile.liveCharts,
+        incomeProfile: profile.incomeProfile || null,
       },
       accounts: accounts,
       cards: cards,
@@ -68,6 +69,7 @@
       goals: fc.list('goals'),
       budgets: fc.list('budgets'),
       bills: fc.list('recurring'),
+      payslips: fc.list('payslips'),
       holdings: holdings,
       categories: fc.list('categories'),
       forecast: fc.buildForecast({ days: 30, baseCurrency: base }),
@@ -87,7 +89,7 @@
     goals:'GoalsScreen', accounts:'AccountsScreen', budgets:'BudgetsScreen',
     recurring:'RecurringScreen', investments:'InvestmentsScreen', networth:'NetWorthScreen',
     cards:'CardsScreen', import:'ImportScreen', simulator:'SimulatorScreen',
-    rentbuy:'RentBuyScreen', insights:'InsightsScreen',
+    rentbuy:'RentBuyScreen', insights:'InsightsScreen', income:'IncomeScreen',
     profiles:'ProfilePickerScreen', onboarding:'OnboardingScreen',
     settings:'SettingsScreen',
   };
@@ -170,6 +172,7 @@
           'fc:tx-saved', 'fc:account-saved', 'fc:card-saved',
           'fc:goal-saved', 'fc:budget-saved', 'fc:recurring-saved',
           'fc:holdings-changed',
+          'fc:payslip-saved',
         ];
         events.forEach(function (ev) { window.addEventListener(ev, onSaved); });
         return function () { events.forEach(function (ev) { window.removeEventListener(ev, onSaved); }); };

@@ -1,6 +1,6 @@
 # Income model: gross, net, taxes, and what actually lands
 
-Date: 2026-10-11. Status: proposed.
+Date: 2026-10-11. Status: done (phases 1-4; the mobile route falls back to the desktop Income page like Insights does).
 
 ## Why
 

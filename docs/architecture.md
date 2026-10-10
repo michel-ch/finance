@@ -29,6 +29,7 @@ Finance/
     ├── store.js                # Per-profile data API (FCStore)
     ├── data.js                 # Mock seed data (FCData)
     ├── annotate.js             # Statement annotation rules + PDF line parser (FCAnnotate) — import.html only
+    ├── payroll.js              # Income model: payslips, gross to net (FCPayroll) — every page
     ├── market.js               # Dated, sourced market constants (FCMarket) — every page
     ├── insights.js             # Retrospective + nudge helpers (FCInsights) — every page
     ├── rentbuy.js              # Rent-vs-buy simulation (FCRentBuy) — rentbuy.html only
@@ -82,6 +83,7 @@ insights.js      → defines window.FCInsights (retrospective + nudge helpers;
                    discretionary spend, never prescribes Uncategorized, and nets
                    refunds against spend)
 rentbuy.js       → defines window.FCRentBuy (rentbuy.html only)
+payroll.js       → defines window.FCPayroll (payslips: gross to net, usual, match, year, parser)
 annotate.js      → defines window.FCAnnotate (import.html only; pdf.js UMD is loaded
                    from unpkg on that page too, for PDF statements)
 components/*.jsx → screens & atoms register on window.FC.*

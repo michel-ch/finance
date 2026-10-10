@@ -21,6 +21,8 @@ window.FC.InsightsScreen = function InsightsScreen({ data, blurred, displayFont 
 
   const money = (v) => formatMoney(Math.round(v), currency, { decimals: 0 });
   const blur = blurred ? { filter: 'blur(6px)' } : undefined;
+  const payslips = (data && data.payslips) || [];
+  const thisYear = String(new Date().getFullYear());
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24, minWidth: 0 }}>
@@ -48,6 +50,11 @@ window.FC.InsightsScreen = function InsightsScreen({ data, blurred, displayFont 
                     + (insights.monthsOfHistory === 1 ? ' month' : ' months') + ' so far - come back in a few weeks.'} />}
             {insights.hasBaseline && <LeakCost insights={insights} money={money} blur={blur} />}
             {insights.goalImpact && <GoalImpact insights={insights} money={money} blur={blur} />}
+            {payslips.length > 0 && window.FC.IncomeYearBlock && (
+              <Section title="What you earned" hint="gross to net, from your payslips">
+                <window.FC.IncomeYearBlock year={thisYear} payslips={payslips} txs={data.transactions || []} money={(v) => blurred ? '•••' : money(v)} blur={blur} />
+              </Section>
+            )}
             <Wins insights={insights} blur={blur} />
           </>
         )}

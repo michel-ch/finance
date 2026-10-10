@@ -75,9 +75,9 @@ forward and bookmarks work and each load re-runs the auth guard.
 ## Persistence
 
 `localStorage`, per-profile namespaced as `fc.data.{profileId}.{table}`. Global auth keys:
-`fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`. 15 tables: `accounts`, `cards`,
+`fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`. 16 tables: `accounts`, `cards`,
 `transactions`, `categories`, `tags`, `recurring`, `goals`, `budgets`, `holdings`,
-`dcaPlans`, `importStaging`, `importTemplates`, `importRules`, `priceCache`, `fxCache`.
+`dcaPlans`, `importStaging`, `importTemplates`, `importRules`, `payslips`, `priceCache`, `fxCache`.
 
 ## Two transaction shapes
 

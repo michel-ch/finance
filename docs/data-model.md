@@ -19,6 +19,7 @@ The schema follows master-spec §9. Every per-profile row lives in `localStorage
 | `dcaPlans` | Recurring DCA contribution plans | §3, §9 |
 | `importStaging` | CSV rows pending review | §6, §9 |
 | `importTemplates` | Saved bank parser column maps | §9 |
+| `payslips` | One row per pay period: `{ employer, periodYm, paidOn, currency, gross, employeeContrib, netTaxable, tax, netPaid, employerContrib?, transactionId?, source: 'manual' | 'pdf' }`. Read by `FCPayroll` | — |
 | `importRules` | Remembered statement annotations: `{ match, categoryId, description, tags[], hits, lastUsed }`, `match` is a merchant stem from `FCAnnotate.stem` | — |
 | `priceCache` | Symbol prices keyed by `(ticker, date, provider)` | §7 |
 | `fxCache` | FX rate cache | §4 |
@@ -51,6 +52,13 @@ under the profile id for simplicity. Promote them when implementing `PriceProvid
   onboarded: true,
 }
 ```
+
+## Profile: `incomeProfile`
+
+`{ employer, grossMonthly, netMonthly, taxRate, updatedAt }`, the "usual" figures.
+Written by the payslip form from the median of the last three payslips, and by
+onboarding step 3 when a gross is typed. Read by the Home card ("net of a 2,400 gross")
+and by nothing that changes the savings rate.
 
 ## Transaction shape
 

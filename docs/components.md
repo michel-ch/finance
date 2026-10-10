@@ -58,6 +58,7 @@ function HomeScreen({ blurred, density, displayFont, data, onNav }) { ... }
 | `ForecastScreen` | `forecast-screen.jsx` | §18.9 |
 | `InvestmentsScreen` | `secondary-screens.jsx` | §18.10 |
 | `NetWorthScreen` | `secondary-screens.jsx` | §18.11 |
+| `IncomeScreen` | `components/income-screen.jsx` | Latest payslip waterfall (gross -> contributions -> taxable -> tax -> net paid) with the one-line comparison to the usual payslip and whether the bank saw it; twelve-month table; a `YearBlock` per calendar year (also rendered on Insights as "What you earned"); `PayslipForm` for manual entry. `data-testid`: `payslip-waterfall`, `payslip-compare`, `payslip-table`, `payslip-form`, `income-year-YYYY` |
 | `SettingsScreen` | `desktop/settings-screen.jsx` | §18.12, plus Savings target and Live market charts sections |
 | `OnboardingScreen` | `extra-screens.jsx`, overridden by `desktop/onboarding-flow.jsx` | §18.1 |
 | `CardsScreen` | `extra-screens.jsx` | §18.3 (cards subsection) |
@@ -74,6 +75,9 @@ land via files in `webapp/desktop/`:
 - `onboarding-flow.jsx` overrides `FC.OnboardingScreen` to wire the 4 steps (base currency, active currencies, savings target + optional monthly income and payday, first account) to `FCAuth`
   and `FCStore`. An income typed on step 3 becomes a monthly `direction: 'in'` recurring rule on the new account at Finish.
 - `import-flow.jsx` overrides `FC.ImportScreen` to implement the real CSV and PDF pipeline.
+  A PDF that reads as a payslip (bulletin de paie, net à payer) is parsed by `FCPayroll`
+  and saved to `payslips` instead of staging; a second copy of the same period and net
+  is refused.
   A PDF statement is read with pdf.js (loaded on `import.html` only) and parsed by
   `FCAnnotate` into date / description / amount rows that skip the column map. Every
   staging row passes through the remembered annotations (`importRules`) first; the review

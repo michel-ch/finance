@@ -6,7 +6,7 @@ const seed = `
   localStorage.setItem('fc.session.v1', JSON.stringify({profileId:'p_t',loggedInAt:new Date().toISOString()}));
 `;
 
-const PAGES = ['home','accounts','transactions','forecast','goals','budgets','cards','recurring','investments','networth','import','simulator','rentbuy','insights','settings'];
+const PAGES = ['home','accounts','transactions','forecast','goals','budgets','cards','recurring','investments','networth','import','simulator','rentbuy','insights','income','settings'];
 const MOBILE_PAGES = ['home','transactions','forecast','goals','add','more'];
 
 // The offline contract, enforced: the only hosts a page may talk to are the

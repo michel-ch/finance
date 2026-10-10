@@ -180,6 +180,16 @@ What ships in v1, what doesn't, and the open questions inherited from
   Settings forms now span the available column. Modals, the auth pages (login / signup /
   PIN), and the multi-step Onboarding flow keep their narrow widths intentionally.
 
+### Income model (2026-10-11)
+- `payslips` table and `FCPayroll`: gross, employee contributions, taxable net, tax at
+  source, net paid; a missing field is derived. Income screen with the waterfall, the
+  comparison to the usual payslip, whether the bank saw it, a twelve-month table and
+  the calendar-year block (gross earned, net kept, saved per the bank). Payslip PDFs
+  import from the Import page; Transactions marks the row a payslip landed as; Insights
+  shows "What you earned"; onboarding takes an optional gross. The savings rate is
+  untouched: payslips are context on top of net-received income.
+  Plan: `docs/superpowers/plans/2026-10-11-income-model.md`.
+
 ### Audit fixes (2026-10-04)
 - Engine: imported transfers flagged and excluded; fixed costs counted, not projected;
   Uncategorized never prescribed; refunds net against spend; rule currency and
@@ -204,7 +214,7 @@ What ships in v1, what doesn't, and the open questions inherited from
   `qa-pages-1/2/3`, `qa-settings`, `crud-flows`, `smoke-verify`, `seed-verify`,
   `demo-seed`, `empty-prod`, `width-check`, `mobile-flows`. `qa-pages-*` fail on any
   uncaught page error.
-- ~259 functional tests + 135 unit tests. CI in
+- ~265 functional tests + 143 unit tests. CI in
   `.github/workflows/test.yml`.
 
 ## Deferred — known gaps

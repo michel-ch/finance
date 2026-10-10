@@ -68,7 +68,7 @@ Two shells over one source tree, each route a real `.html` page that mounts the 
 React shell with a different active screen (`onNav(id)` sets `location.href = id+'.html'`
 — real navigation, no SPA router, so every page load re-runs the auth guard).
 
-- `webapp/desktop/page.js` — sidebar shell, `screenMap` of 17 screen keys. The boot
+- `webapp/desktop/page.js` — sidebar shell, `screenMap` of 18 screen keys. The boot
   guard waits for the *active* screen before rendering: Babel transpiles the JSX files
   in order, so a late-loading screen would otherwise lose the race and silently fall
   back to Home.
@@ -110,9 +110,18 @@ Three globals, no imports:
   `parseStatementLines` turn pdf.js text positions into date/description/amount rows
   (balance lines dropped, debit/credit split by column). Pure; loaded by
   `desktop/import.html` only.
+- `window.FCPayroll` (`webapp/payroll.js`) — the income model. A row in the
+  `payslips` table is gross, employee contributions, taxable net, tax at source
+  and net paid (`complete()` derives a missing one), plus employer and period.
+  `waterfall`, `usual` (median of the last three), `compare` (one sentence on this
+  payslip against the usual), `match` (the ledger credit it landed as), `year`
+  (gross earned, net kept, and what the ledger saved) and `parsePayslip` (French
+  bulletin de paie vocabulary, from pdf.js lines). The savings rate stays on
+  net-received income; payslips are context, never a second denominator. Loaded
+  on every page after `insights.js`; the Income screen is `components/income-screen.jsx`.
 
 Persistence: `localStorage`, per-profile namespaced `fc.data.{profileId}.{table}` across
-15 tables; global keys `fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`.
+16 tables; global keys `fc.profiles.v1`, `fc.session.v1`, `fc.pinLocked.v1`.
 
 **Dates are local.** `FCStore.ymdLocal(d)` / `FCStore.parseLocalDate(s)` (and the
 `FC.localDate` / `FC.todayIso` wrappers in `atoms.jsx`) are the only way to turn a
@@ -135,7 +144,7 @@ Boot order in `page.js`: `requireSession` (→ `login.html`, or `pin.html` when 
 
 Refresh-on-save is event-driven, not prop-driven: modals dispatch custom DOM events
 (`fc:tx-saved`, `fc:account-saved`, `fc:goal-saved`, `fc:budget-saved`,
-`fc:recurring-saved`, `fc:card-saved`, `fc:holdings-changed`, plus `fc:edit-*` openers)
+`fc:recurring-saved`, `fc:card-saved`, `fc:holdings-changed`, `fc:payslip-saved`, plus `fc:edit-*` openers)
 and `page.js` re-runs `buildLiveData`. Do not bypass this with direct DOM data flow, and
 do not touch `localStorage` directly when an `FCStore` method exists.
 
@@ -152,7 +161,7 @@ regression test, written red first. Never weaken or skip a test to make the suit
 Code is the source of truth; `docs/` records intent. When they disagree, trust the code
 and flag it. Routing docs: `docs/codex-map.md` (repo map), `docs/context-scopes.md`
 (task → files), `docs/codex-workflows.md`, `docs/verification-matrix.md`. Deep references:
-`docs/architecture.md`, `docs/data-model.md`, `docs/architecture-fluxes.md` (F1..F33 flux
+`docs/architecture.md`, `docs/data-model.md`, `docs/architecture-fluxes.md` (F1..F36 flux
 list; the rendered diagrams still stop at F21) and `docs/diagrams/` (keep `.mmd` and `.drawio` in sync when structure changes).
 
 Keep out of wide searches: `tests/node_modules/`, `tests/playwright-report/`,

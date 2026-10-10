@@ -55,6 +55,7 @@ window.FC.DesktopShell = function DesktopShell({
     { id: 'goals',        label: 'Goals',        icon: 'target' },
     { id: 'budgets',      label: 'Budgets',      icon: 'pie' },
     { id: 'insights',     label: 'Insights',     icon: 'zap' },
+    { id: 'income',       label: 'Income',       icon: 'coins' },
     { id: 'recurring',    label: 'Recurring',    icon: 'repeat' },
     { id: 'investments',  label: 'Investments',  icon: 'chart' },
     { id: 'networth',     label: 'Net Worth',    icon: 'coins' },
