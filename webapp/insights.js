@@ -759,9 +759,11 @@
       var perCat = {};
       txs.forEach(function (t) {
         if (t.amountBase >= 0) return;
-        // Uncategorized is not a lever: a budget on it matches nothing.
+        // Uncategorized is not a lever: a budget on it matches nothing. Nor is
+        // an income category: a debit filed there is a reversal, not a habit.
         if (t.categoryId === UNCATEGORIZED || isFixedCat(t.categoryId)) return;
         var name = nameOf[t.categoryId] || t.categoryId;
+        if (INCOME_CATEGORY.test(name)) return;
         if (!perCat[t.categoryId]) perCat[t.categoryId] = { categoryId: t.categoryId, name: name, current: 0, baseline: 0 };
         var a = Math.abs(t.amountBase);
         if (t.ym === ym) perCat[t.categoryId].current += a;

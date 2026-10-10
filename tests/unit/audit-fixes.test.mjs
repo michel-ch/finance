@@ -253,3 +253,15 @@ test('parseAmountToken reads dot or space grouped whole numbers as thousands', (
   assert.equal(A.parseAmountToken('1\u202f234,50'), 1234.5);
   assert.equal(A.parseAmountToken('12.50'), 12.5, 'two decimals is still a decimal');
 });
+
+test('a debit filed under an income category is never the prescription', () => {
+  // Real-statement case: an outgoing transfer labelled like the employer landed in Income.
+  const rows = history().concat([
+    tx('2026-06-01', 'cat_income', 3000),
+    tx('2026-06-02', 'cat_income', -1800),
+    tx('2026-06-03', 'cat_dining', -500),
+  ]);
+  const p = engine({ categories: CATEGORIES, transactions: rows }).savingsPlan({ target: 0.2 });
+  assert.equal(p.status, 'behind');
+  assert.equal(p.prescription.name, 'Dining');
+});
