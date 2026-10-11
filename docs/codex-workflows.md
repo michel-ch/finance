@@ -21,8 +21,9 @@ Before opening source, answer:
 
 ## Finch facts that shape implementation
 
-- There is no app build step.
-- Pages are static HTML files that load React UMD and Babel standalone.
+- The only build is `npm run build:jsx` in `tests/`, which compiles the `.jsx` into
+  committed `webapp/build/**/*.js`; run it after any screen edit.
+- Pages are static HTML files that load React UMD and the compiled scripts.
 - JSX files register screens and helpers on `window.FC`.
 - `webapp/auth.js` exposes `window.FCAuth`.
 - `webapp/store.js` exposes `window.FCStore`.

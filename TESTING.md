@@ -19,13 +19,13 @@ Two layers live under `tests/`:
    auto-starts both static servers (prod `127.0.0.1:8765`, demo `127.0.0.1:8766`),
    reusing any already running. Demo projects need the sibling `Finance-demo` checkout.
 
-Suite size: ~265 functional tests + 143 unit tests.
+Suite size: ~265 functional tests + 146 unit tests.
 
 The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded, speaks
 HTTP/1.1 (keep-alive) and raises the listen backlog: each page opens ~20 connections, and
 without those the OS resets the surplus, which surfaces as a randomly missing script and a
-blank page. `--cache` drops the dev `no-store` headers, which would otherwise make every
-navigation re-download and re-transpile every script.
+blank page. `--cache` uses plain http.server heuristics instead of the default
+revalidate headers; JSX is compiled offline, so nothing is transpiled per navigation.
 
 ## Commands
 

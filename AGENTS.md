@@ -5,8 +5,9 @@ at the real directory tree before editing anything. This is a standard format re
 most coding agents. Focused splits of this file exist as `ARCHITECTURE.md`, `TESTING.md`,
 and `CLEAN-CODE.md`; this file is the complete, self-contained version.
 
-Finch is a static, no-build, offline personal-finance app. It is plain HTML + JSX with
-React loaded from a CDN and JSX transpiled in the browser. There is no server, no
+Finch is a static, offline personal-finance app. It is plain HTML + JSX with React
+loaded from a CDN; the JSX is compiled offline into committed scripts
+(`webapp/build/`), nothing is transpiled in the browser. There is no server, no
 bundler, and no network access at runtime. Do not describe or add a backend.
 
 ## Project facts
@@ -37,7 +38,7 @@ bundler, and no network access at runtime. Do not describe or add a backend.
   - Per-suite scripts: `test:auth-nav`, `test:qa-auth`, `test:qa-settings`, `test:crud`,
     `test:width`, `test:mobile`, `test:visual`. Any spec can also be run as a named
     project: `npx playwright test --project=<name>`.
-  - Suite size: ~265 functional tests + 143 unit tests.
+  - Suite size: ~265 functional tests + 146 unit tests.
   - The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded
     with a raised listen backlog because each page opens ~20 connections at once; the
     `--cache` flag uses plain http.server heuristics instead of the default
@@ -141,9 +142,9 @@ The step-by-step method (Mermaid authoring, conversion, verification) is documen
 
 Two shells over the same source tree:
 
-- **Desktop** - `webapp/desktop/page.js` boots; sidebar navigation; a `screenMap` of 17
+- **Desktop** - `webapp/desktop/page.js` boots; sidebar navigation; a `screenMap` of 18
   keys: `home`, `forecast`, `transactions`, `goals`, `accounts`, `budgets`, `recurring`,
-  `investments`, `networth`, `cards`, `import`, `simulator`, `rentbuy`, `insights`,
+  `investments`, `networth`, `cards`, `import`, `simulator`, `rentbuy`, `insights`, `income`,
   `profiles`, `onboarding`, `settings`.
 - **Mobile** - `webapp/mobile/page.js` boots; 6 bottom tabs: `home`, `transactions`,
   `forecast`, `goals`, `add`, `more`.
@@ -220,9 +221,11 @@ Deeper references: `docs/architecture.md` (runtime composition, boot, data flow)
   API method exists, and do not add direct DOM data flow that bypasses the `fc:*` events.
 - **Match local style.** Follow the patterns, naming, and JSX idioms already in the file
   you are editing. There is no linter to normalize style, so consistency is manual.
-- **Keep the no-build constraint.** Do not add a bundler, a transpile step, ES module
-  `import`/`export`, or a `package.json` for the app. Components are registered on
-  `window.FC` by IIFEs and consumed globally; keep that pattern.
+- **One compile step, no bundler.** The only build is `npm run build:jsx` in `tests/`
+  (JSX to `webapp/build/`, output committed). Do not add a bundler, ES module
+  `import`/`export`, or a `package.json` for the app, and never edit `webapp/build/`
+  by hand. Components are registered on `window.FC` by IIFEs and consumed globally;
+  keep that pattern.
 - **Keep the two builds in sync.** A sibling build at
   `C:\Users\mtx\desktop\Finance-demo` mirrors `webapp/` and `docs/`. Changes that affect
   shared source should be applied to both; see `docs/demo-vs-production.md`. The demo runs

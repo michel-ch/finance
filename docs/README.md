@@ -63,9 +63,10 @@ full-page captures of every desktop and mobile page in the app.
 
 ## One-paragraph summary
 
-The app loads in any modern browser. There is **no build step**: pages are plain
-HTML that pull React + Babel from a CDN, then evaluate the JSX components in
-`webapp/components/` and `webapp/desktop/*.jsx`. Persistence is `localStorage`
+The app loads in any modern browser. Nothing is built at run time: pages are plain
+HTML that pull React from a CDN and load the screens compiled offline from
+`webapp/components/` and `webapp/desktop/*.jsx` into `webapp/build/`
+(`npm run build:jsx` in `tests/`). Persistence is `localStorage`
 only, namespaced per profile. The schema is multi-user-ready (every row has
 `profileId` + `householdId`) but the v1 UX is single-profile; there is no
 profile picker. Run `start.bat` from the project root and you'll land on the

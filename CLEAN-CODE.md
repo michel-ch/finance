@@ -29,8 +29,8 @@ finishing.
 
 - **Idiomatic JS/React, no new patterns.** Components register on `window.FC.*` via IIFEs
   and are consumed globally. Keep that pattern - do not add ES module `import`/`export`, a
-  bundler, a transpile step, or a `package.json` for the app. The no-build constraint is a
-  feature.
+  bundler, or a `package.json` for the app. The one compile step is `npm run build:jsx`
+  (JSX to committed `webapp/build/`); nothing else is built, and that is a feature.
 - **Go through the APIs.** Read and write data via `FCStore`; do not touch `localStorage`
   directly when a method exists. Auth goes through `FCAuth`. Trigger screen refreshes by
   dispatching the existing `fc:*` events, not by mutating React state across pages.

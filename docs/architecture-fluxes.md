@@ -5,8 +5,8 @@ Every diagram under `docs/diagrams/` is a filtered view of the tables below. The
 component ids and the `F#` flux ids are stable and identical across every view --
 never renumber per diagram.
 
-Finch is an **offline, local-only** static React app: HTML pages plus
-Babel-in-the-browser, with all state in `localStorage`. There is **no backend,
+Finch is an **offline, local-only** static React app: HTML pages plus screens
+compiled offline from JSX, with all state in `localStorage`. There is **no backend,
 no network, and no external integration**. There is therefore **no network
 flux** in this model -- this is deliberate, not an omission.
 

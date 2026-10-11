@@ -30,9 +30,9 @@ PIN asks for the current one, and a backup never contains the password or PIN ha
 
 ## Two shells, one source tree
 
-- **Desktop** - boots from `webapp/desktop/page.js`; sidebar nav; `screenMap` of 17
+- **Desktop** - boots from `webapp/desktop/page.js`; sidebar nav; `screenMap` of 18
   keys: `home`, `forecast`, `transactions`, `goals`, `accounts`, `budgets`, `recurring`,
-  `investments`, `networth`, `cards`, `import`, `simulator`, `rentbuy`, `insights`,
+  `investments`, `networth`, `cards`, `import`, `simulator`, `rentbuy`, `insights`, `income`,
   `profiles`, `onboarding`, `settings`.
 
   The boot guard waits for the **active** screen before rendering; a page whose script

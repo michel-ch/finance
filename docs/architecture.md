@@ -156,7 +156,7 @@ Recompute is scope-aware: a self-mutation (`update('budgets', id, ...)`) only re
 that one row, while a tx mutation cascades across every dependent row. See
 `docs/data-model.md` § "Cached fields and `recompute()`" for the formula details.
 
-## Why no build step
+## Why one compile step and no bundler
 
 Until 2026-10-11 the browser transpiled the JSX with Babel-standalone; measured, that
 cost 1.1 to 1.5 s of every page load (`docs/perf-audit-2026-10-11.md`). The `.jsx` are

@@ -180,6 +180,12 @@ What ships in v1, what doesn't, and the open questions inherited from
   Settings forms now span the available column. Modals, the auth pages (login / signup /
   PIN), and the multi-step Onboarding flow keep their narrow widths intentionally.
 
+### Navigation speed (2026-10-11)
+- Measured in `docs/perf-audit-2026-10-11.md`: a warm sidebar click spent 1.1 to 1.5 s in
+  Babel. Now: JSX compiled offline into committed `webapp/build/` (one compile step, no
+  bundler), each page loads only its own screen file, production React, Transactions
+  paged at 200 rows, server revalidates instead of `no-store`.
+
 ### Income model (2026-10-11)
 - `payslips` table and `FCPayroll`: gross, employee contributions, taxable net, tax at
   source, net paid; a missing field is derived. Income screen with the waterfall, the
@@ -214,7 +220,7 @@ What ships in v1, what doesn't, and the open questions inherited from
   `qa-pages-1/2/3`, `qa-settings`, `crud-flows`, `smoke-verify`, `seed-verify`,
   `demo-seed`, `empty-prod`, `width-check`, `mobile-flows`. `qa-pages-*` fail on any
   uncaught page error.
-- ~265 functional tests + 143 unit tests. CI in
+- ~265 functional tests + 146 unit tests. CI in
   `.github/workflows/test.yml`.
 
 ## Deferred — known gaps

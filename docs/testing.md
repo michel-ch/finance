@@ -79,15 +79,16 @@ npx playwright test --project=mobile-flows
 
 `npm test` runs the entire functional matrix in one command (it used to run only
 `auth-nav`). Last full run: **231 passed, 1 skipped** (~10.4 min, workers=1) plus
-**143 unit tests**.
+**146 unit tests**.
 
 The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded, speaks
 HTTP/1.1 (keep-alive) and raises the listen backlog. Without those, a page opening its
 ~20 script tags overflows the default backlog of 5, the OS resets the surplus connections,
 and a random script goes missing — which showed up as blank pages and wildly variable
 results rather than as an error. Fixing it took the suite from ~43 min to ~10 min and,
-more importantly, from 176 tests actually completing to 232. `--cache` drops the dev
-`no-store` headers so each navigation does not re-download and re-transpile everything.
+more importantly, from 176 tests actually completing to 232. `--cache` uses plain
+http.server heuristics instead of the default revalidate headers. Since the JSX is
+compiled offline nothing is transpiled per navigation either way.
 
 ## Fail-on-page-error
 
