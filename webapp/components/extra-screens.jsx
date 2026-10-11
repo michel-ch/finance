@@ -1,7 +1,7 @@
 // Additional screens: Profile picker, Onboarding, Cards, Import, Simulator,
 // plus ETF benchmark compare. All exported to window.FC.
 
-const { MoneyDisplay, Sparkline, StatusPill, Icon, Avatar, formatMoney, ScreenNudge } = window.FC;
+var { MoneyDisplay, Sparkline, StatusPill, Icon, Avatar, formatMoney, ScreenNudge } = window.FC;
 
 // ────────────────────────────────────────────────────────────
 // Profile picker — Netflix-style, full bleed.

@@ -399,6 +399,25 @@ test('insights: the year block appears once payslips exist', async ({ page }) =>
   await expect(page.getByTestId('income-year-' + new Date().getFullYear())).toContainText(/Gross earned/);
 });
 
+test('transactions: a long ledger renders the newest 200 rows and a show-more button, not 30,000 nodes', async ({ page }) => {
+  const data = buildFixture();
+  const now = new Date();
+  // 450 rows spread over the last 15 months, newest first once grouped
+  for (let i = 0; i < 450; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), 15 - Math.floor(i / 1));
+    const date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    data.transactions.push({ id: 'bulk' + i, date, categoryId: 'cat_dining', amount: -3, amountOriginal: -3, currency: 'EUR', merchant: 'Bulk ' + i, accountId: 'a1', tags: [] });
+  }
+  await open(page, '/desktop/transactions.html', data);
+  const rows = page.locator('[data-testid="payslip-marker"], div[style*="grid-template-columns: 20px 28px"]');
+  const before = await rows.count();
+  expect(before).toBeLessThanOrEqual(210);
+  const more = page.getByTestId('tx-show-more');
+  await expect(more).toContainText(/older rows/);
+  await more.click();
+  await expect.poll(() => rows.count()).toBeGreaterThan(before);
+});
+
 test('settings: the savings target persists and Home is held to the new number', async ({ page }) => {
   await open(page, '/desktop/settings.html', buildFixture());
   const input = page.getByLabel('Savings target percent');

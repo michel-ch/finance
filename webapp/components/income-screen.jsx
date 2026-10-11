@@ -8,7 +8,7 @@
 // The savings rate elsewhere stays on net-received income; nothing here is a
 // second denominator.
 
-const { Icon, formatMoney, MoneyDisplay } = window.FC;
+var { Icon, formatMoney, MoneyDisplay } = window.FC;
 
 window.FC.IncomeScreen = function IncomeScreen({ data, blurred, displayFont, onNav }) {
   const P = window.FCPayroll;

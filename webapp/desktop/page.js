@@ -102,8 +102,9 @@
     // JSX files in order, so a screen defined in a late file (rentbuy,
     // insights) would otherwise lose the race and silently fall back to Home.
     var wanted = screenMap[window.FC_ACTIVE || 'home'];
-    var ready = window.FC && window.FC.DesktopShell && window.FC.HomeScreen
-      && (!wanted || window.FC[wanted]);
+    // Pages load only their own screen now, so HomeScreen is not a proxy for
+    // "everything transpiled": wait for the shell and the active screen.
+    var ready = window.FC && window.FC.DesktopShell && (!wanted || window.FC[wanted]);
     if (!ready && bootWaits++ < MAX_BOOT_WAITS) {
       setTimeout(boot, 30);
       return;
@@ -199,7 +200,9 @@
       }, []);
 
       var mapKey = window.FC_ACTIVE || 'home';
-      var Screen = window.FC[screenMap[mapKey]] || window.FC.HomeScreen;
+      var Screen = window.FC[screenMap[mapKey]] || window.FC.HomeScreen || function MissingScreen() {
+        return R.createElement('div', { style: { padding: 24 } }, 'This page did not load its screen file (' + (screenMap[mapKey] || mapKey) + '). Check the script list in the HTML.');
+      };
 
       return R.createElement(R.Fragment, null,
         R.createElement(window.FC.DesktopShell, {

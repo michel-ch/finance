@@ -22,8 +22,9 @@ There are two builds that can run side by side:
 Each `start.bat`:
 
 1. Detects Python (or falls back to Node).
-2. Starts `webapp/serve.py` — a static file host with `Cache-Control: no-store` so JSX
-   edits land on a normal refresh.
+2. Starts `webapp/serve.py` — a static file host with `Cache-Control: no-cache`
+   (the browser revalidates every file, so JSX edits land on a normal refresh and
+   unchanged files cost a 304).
 3. Opens the splash page in your default browser.
 
 If a port is already in use, edit the relevant `start.bat` and change `set PORT=...`.

@@ -38,8 +38,10 @@ bundler, and no network access at runtime. Do not describe or add a backend.
   - Suite size: ~265 functional tests + 143 unit tests.
   - The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded
     with a raised listen backlog because each page opens ~20 connections at once; the
-    `--cache` flag drops the dev no-store headers, which would otherwise make every
-    navigation re-download and re-transpile every script.
+    `--cache` flag uses plain http.server heuristics instead of the default
+    revalidate (`no-cache`) headers. Babel re-transpiles on every load regardless of
+    HTTP caching; the suite's speed comes from `data-presets="react"` and per-page
+    script lists (see `docs/perf-audit-2026-10-11.md`).
 - **Type-check:** None. This is plain JavaScript; there is no TypeScript and no `tsc`.
 
 ## Navigation

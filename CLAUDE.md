@@ -38,9 +38,17 @@ py -3 serve.py 8765  :: manual equivalent, run from webapp/
 
 `serve.py` is threaded, speaks HTTP/1.1 (keep-alive), and raises the listen backlog —
 each page opens ~20 connections, and without those three the OS resets the surplus and a
-random script goes missing. It sends `no-store` so JSX edits land on refresh; the test
-config passes `--cache` to turn that off, since re-transpiling every script on every
-navigation is what made the suite slow.
+random script goes missing. It sends `Cache-Control: no-cache` (revalidate, 304 when a
+file is unchanged) so JSX edits still land on refresh; `--no-store` is the old
+belt-and-braces mode and the test config passes `--cache` for plain heuristics.
+
+Navigation speed (measured in `docs/perf-audit-2026-10-11.md`): every Babel tag carries
+`data-presets="react"` (the default `es2015` preset was two thirds of the transpile),
+each desktop page loads only atoms, the shell, its own screen file and the four modal
+files, and React ships as the production build. Keep all three when adding a page;
+`smoke-verify` fails a page whose screen file is missing. Because script-level `const`
+is no longer down-levelled, the shared destructure at the top of a JSX file must be
+`var { Icon, ... } = window.FC;` or the second file to declare the name throws.
 
 Tests (from `tests/` — the only place npm is used; `npm install` there once):
 

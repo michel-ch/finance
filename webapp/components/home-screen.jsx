@@ -1,7 +1,7 @@
 // Home / Dashboard — desktop.
 // Hero net worth, account row, forecast peek, goals strip, upcoming bills, recent transactions.
 
-const { MoneyDisplay, Sparkline, StatusPill, ProgressRing, Icon, Avatar, formatMoney, ScreenNudge, SavingsPlanCard } = window.FC;
+var { MoneyDisplay, Sparkline, StatusPill, ProgressRing, Icon, Avatar, formatMoney, ScreenNudge, SavingsPlanCard } = window.FC;
 
 window.FC.HomeScreen = function HomeScreen({ blurred, density, displayFont, data, onNav }) {
   const compact = density === 'compact';

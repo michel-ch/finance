@@ -1,7 +1,7 @@
 // Lighter screens for the rest: Accounts, Budgets, Recurring, Investments, Net Worth.
 // Each is full-fidelity but we don't repeat the deep complexity of Forecast/Goals.
 
-const { MoneyDisplay, Sparkline, StatusPill, Icon, formatMoney, ScreenNudge } = window.FC;
+var { MoneyDisplay, Sparkline, StatusPill, Icon, formatMoney, ScreenNudge } = window.FC;
 
 // ──────────────────────────────────────────────────────────
 // Accounts

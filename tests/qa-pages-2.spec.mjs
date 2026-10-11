@@ -252,7 +252,7 @@ test.describe('forecast.html', () => {
       await gotoOn(page, DEMO, 'forecast.html');
 
       // Stat tile labelled "Lowest point"
-      await expect(page.getByText('Lowest point', { exact: false })).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByText('Lowest point', { exact: true })).toBeVisible({ timeout: 5_000 });
       // Today's liquid + Projected end + Net flow tiles should also be there
       await expect(page.getByText("Today's liquid", { exact: false })).toBeVisible();
       await expect(page.getByText('Projected end', { exact: false })).toBeVisible();

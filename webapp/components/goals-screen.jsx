@@ -1,6 +1,6 @@
 // Goals screen — list with progress rings + status pills, and a detail view.
 
-const { MoneyDisplay, StatusPill, ProgressRing, Icon, formatMoney, ScreenNudge } = window.FC;
+var { MoneyDisplay, StatusPill, ProgressRing, Icon, formatMoney, ScreenNudge } = window.FC;
 
 window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
   const goals = data.goals || [];

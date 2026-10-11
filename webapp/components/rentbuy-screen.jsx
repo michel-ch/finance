@@ -4,7 +4,7 @@
 // data once, to prefill (rent, apport, currency), then the controls own the
 // state. The single write path is "turn the down payment into a goal".
 
-const { Icon, formatMoney } = window.FC;
+var { Icon, formatMoney } = window.FC;
 
 // Fields shown per preset, in display order. Keeping this as data rather than
 // two hand-written forms means the France branch cannot drift out of sync with

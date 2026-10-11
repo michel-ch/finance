@@ -2,7 +2,7 @@
 // Aggregate balance line: solid past, dashed future, variance band, event markers,
 // red zone shading, goal overlays, and a "Simulate purchase" what-if input.
 
-const { MoneyDisplay, StatusPill, Icon, formatMoney, ScreenNudge } = window.FC;
+var { MoneyDisplay, StatusPill, Icon, formatMoney, ScreenNudge } = window.FC;
 
 window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont }) {
   const [horizon, setHorizon] = React.useState(60);

@@ -23,7 +23,7 @@ function useViewportWidth() {
   return w;
 }
 
-const { MoneyDisplay, Sparkline, StatusPill, ProgressRing, Icon, Avatar } = window.FC;
+var { MoneyDisplay, Sparkline, StatusPill, ProgressRing, Icon, Avatar } = window.FC;
 
 window.FC.DesktopShell = function DesktopShell({
   active, onNav, onTogglePrivacy, blurred,

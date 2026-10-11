@@ -40,6 +40,16 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class RevalidateHandler(QuietHandler):
+    # Default: the browser may keep a copy but must ask before using it. The
+    # If-Modified-Since round trip returns 304 for an untouched file and the new
+    # bytes for an edited one, so JSX edits still land on refresh while the
+    # ~25 files of an unchanged page cost one header exchange each.
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+
 class NoCacheHandler(QuietHandler):
     def end_headers(self):
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
@@ -50,13 +60,13 @@ class NoCacheHandler(QuietHandler):
 
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    # --cache keeps the default caching behaviour. Only the Playwright suite uses
-    # it: every navigation there would otherwise re-download and re-transpile all
-    # ~17 script tags, which pushes page loads past the navigation timeout.
+    # --cache: plain http.server heuristics (the Playwright suite). --no-store:
+    # the old belt-and-braces mode for when a stale file is suspected.
     cached = "--cache" in sys.argv
-    handler = QuietHandler if cached else NoCacheHandler
+    no_store = "--no-store" in sys.argv
+    handler = QuietHandler if cached else (NoCacheHandler if no_store else RevalidateHandler)
     with ThreadedServer(("127.0.0.1", port), handler) as httpd:
-        mode = "cached" if cached else "no-cache"
+        mode = "cached" if cached else ("no-store" if no_store else "revalidate")
         print(f"[Finch] Static server ({mode}) on http://localhost:{port}/")
         try:
             httpd.serve_forever()

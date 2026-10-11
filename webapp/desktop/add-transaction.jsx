@@ -16,7 +16,7 @@
 // the canonical §9 snapshot fields (amountOriginal, currencyOriginal, amountBase,
 // fxRateSnapshot, categoryId).
 
-const { Icon } = window.FC;
+var { Icon } = window.FC;
 
 window.FC.AddTransactionModal = function AddTransactionModal() {
   const R = React;

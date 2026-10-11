@@ -1,6 +1,6 @@
 // Transactions screen — search, filters, grouped-by-day list, multi-currency rows.
 
-const { MoneyDisplay, StatusPill, Icon, formatMoney, ScreenNudge } = window.FC;
+var { MoneyDisplay, StatusPill, Icon, formatMoney, ScreenNudge } = window.FC;
 
 window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, data }) {
   // Ledger rows a payslip landed as: matched by amount and date, else by employer.
@@ -89,7 +89,23 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
   // Group by date
   const groups = {};
   txs.forEach(t => { (groups[t.date] = groups[t.date] || []).push(t); });
-  const dates = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+  const allDates = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+
+  // Render the newest PAGE_ROWS rows and a "show more" button. With a few
+  // years of statements the full list is 30,000 DOM nodes in one commit, and
+  // it is the part of this page the user scrolls least.
+  const PAGE_ROWS = 200;
+  const [rowLimit, setRowLimit] = React.useState(PAGE_ROWS);
+  const filterKey = [filterAccount, filterCategory, filterDate, filterCurrency, search].join('|');
+  React.useEffect(() => { setRowLimit(PAGE_ROWS); }, [filterKey]);
+  const dates = [];
+  let shownRows = 0;
+  for (const d of allDates) {
+    if (shownRows >= rowLimit) break;
+    dates.push(d);
+    shownRows += groups[d].length;
+  }
+  const hiddenRows = txs.length - shownRows;
 
   const totalSpend = txs.filter(t => t.amount < 0 && !t.transfer).reduce((s, t) => s + (t.currencyConverted || t.amount), 0);
   const totalInflow = txs.filter(t => t.amount > 0 && !t.transfer).reduce((s, t) => s + (t.currencyConverted || t.amount), 0);
@@ -288,6 +304,13 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
             </div>
           );
         })}
+        {hiddenRows > 0 && (
+          <div style={{ padding: 14, textAlign: 'center', borderTop: '1px solid var(--border)' }}>
+            <button className="fc-btn fc-btn-ghost" data-testid="tx-show-more" onClick={() => setRowLimit(l => l + PAGE_ROWS)}>
+              Show {Math.min(PAGE_ROWS, hiddenRows)} more of {hiddenRows} older rows
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

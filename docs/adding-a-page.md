@@ -61,18 +61,31 @@ Copy `webapp/desktop/_template.html` to `webapp/desktop/reports.html` and:
 
 - Replace `__TITLE__` with `Finch — Reports`.
 - Replace `__ACTIVE__` with `reports`.
-- Add your screen file to the script chain, after the screen components and before
-  `page.js`:
+- Replace `__SCREEN_FILE__` with your screen file. A page loads only atoms, the shell,
+  its own screen file and the four modal files; every Babel tag carries
+  `data-presets="react"` (the default also down-levels to ES2015, which was two thirds
+  of the transpile time, see `docs/perf-audit-2026-10-11.md`):
 
 ```html
-<script type="text/babel" src="../components/atoms.jsx"></script>
-<!-- ... existing screen scripts ... -->
-<script type="text/babel" src="reports-screen.jsx"></script>
-<script type="text/babel" src="add-transaction.jsx"></script>
-<script type="text/babel" src="crud-modals.jsx"></script>
-<script type="text/babel" src="holding-form.jsx"></script>
+<script type="text/babel" data-presets="react" src="../components/atoms.jsx"></script>
+<script type="text/babel" data-presets="react" src="../components/desktop-shell.jsx"></script>
+<script type="text/babel" data-presets="react" src="reports-screen.jsx"></script>
+<script type="text/babel" data-presets="react" src="add-transaction.jsx"></script>
+<script type="text/babel" data-presets="react" src="crud-modals.jsx"></script>
+<script type="text/babel" data-presets="react" src="holding-form.jsx"></script>
+<script type="text/babel" data-presets="react" src="bulk-delete-tx.jsx"></script>
 <script src="page.js"></script>
 ```
+
+If your screen needs a component another screen file defines (Insights uses the
+Income screen's year block), load that file too; `smoke-verify` fails a page whose
+screen never registers.
+
+Top of a screen file: `var { Icon, formatMoney } = window.FC;`, with `var`, not
+`const`. Each JSX file is a separate script in the same global scope, and with the
+`react`-only preset a script-level `const` is no longer down-levelled, so two files
+declaring `const Icon` throw "Identifier 'Icon' has already been declared". `var` may
+be redeclared by the next script.
 
 The template already carries the engine chain. If you hand-roll a page instead of
 copying `_template.html`, keep `market.js` **before** `insights.js` and `rentbuy.js` —

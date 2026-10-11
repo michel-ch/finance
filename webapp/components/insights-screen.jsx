@@ -8,7 +8,7 @@
 // from a wide desktop down to a 320px phone without a media query, because
 // mobile/page.js routes un-ported screens to their desktop page.
 
-const { Icon, formatMoney, ProgressRing } = window.FC;
+var { Icon, formatMoney, ProgressRing } = window.FC;
 
 window.FC.InsightsScreen = function InsightsScreen({ data, blurred, displayFont }) {
   const currency = (data && data.profile && data.profile.baseCurrency) || 'EUR';

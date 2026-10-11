@@ -1,7 +1,7 @@
 // Mobile screens — Home, Forecast, Transactions, plus a generic phone frame.
 // Bottom tab bar, FAB, sheet-style add transaction.
 
-const { MoneyDisplay, Sparkline, StatusPill, ProgressRing, Icon, Avatar, formatMoney } = window.FC;
+var { MoneyDisplay, Sparkline, StatusPill, ProgressRing, Icon, Avatar, formatMoney } = window.FC;
 
 // ──────────────────────────────────────────────────────────
 // Phone frame (custom — not iOS-branded; lets us style chrome)

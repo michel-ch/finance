@@ -1,5 +1,10 @@
 # Why sidebar navigation is slow (measured 2026-10-11)
 
+Status: fixes 1, 2, 3, 4 and 6 applied the same day (react-only preset, per-page script
+lists, production React, Transactions paging at 200 rows, revalidate instead of no-store).
+Fix 5 (offline precompile) and 7 (service worker) are not applied; 5 needs a decision on
+the "no build step" rule.
+
 Method: headless Chromium, logged-in profile with 1,600 transactions (realistic since the
 LCL import), five pages, cold and warm, cached and no-store server, dev and production
 React. Per-script execution timed by injected marks; per-JSX-file transpile timed by
