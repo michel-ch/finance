@@ -1,9 +1,9 @@
 # Why sidebar navigation is slow (measured 2026-10-11)
 
-Status: fixes 1, 2, 3, 4 and 6 applied the same day (react-only preset, per-page script
-lists, production React, Transactions paging at 200 rows, revalidate instead of no-store).
-Fix 5 (offline precompile) and 7 (service worker) are not applied; 5 needs a decision on
-the "no build step" rule.
+Status: fixes 1 to 6 applied the same day. Fix 5 (offline precompile into committed
+`webapp/build/`, `tests/build-jsx.mjs`) superseded fix 1 and removed Babel-standalone
+from every page; the "no build step" rule became "one compile step, no bundler". Fix 7
+(service worker) is unnecessary once nothing is transpiled at run time.
 
 Method: headless Chromium, logged-in profile with 1,600 transactions (realistic since the
 LCL import), five pages, cold and warm, cached and no-store server, dev and production

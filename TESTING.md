@@ -69,8 +69,10 @@ Use `docs/verification-matrix.md` to map a change type to the single smallest ch
   internals.
 - Keep tests deterministic: use the unit harness's pinned clock for date math; do not rely
   on wall-clock time or run order.
-- An uncaught page error fails the test via the `no-page-errors.mjs` fixture (Babel
-  transform noise is ignored). This is the guard against render-crash regressions.
+- An uncaught page error fails the test via the `no-page-errors.mjs` fixture. This is
+  the guard against render-crash regressions.
+- `tests/unit/jsx-build.test.mjs` fails when `webapp/build/` is older than the `.jsx`
+  or a page still references a `.jsx`; `npm run build:jsx` fixes the first.
 - Add a new spec as a `project` entry in `tests/playwright.config.mjs`. Use Playwright for
   flows and `node --test` for the engine; do not introduce another framework.
 - Do not weaken, skip, or delete an existing test to go green. Do not leave `skip` /

@@ -7,8 +7,9 @@ Either of:
 - **Python 3** (any 3.x) — already shipped with most Windows installs as `py` or `python`.
 - **Node.js** with `npx` — falls back to `npx http-server` if Python is missing.
 
-That's it. There is no build step, no `npm install`, no compiler. The browser does the
-JSX transform via Babel-standalone at load time.
+That's it. Nothing is built at run time: the pages load compiled scripts from
+`webapp/build/`, which are committed. Only if you edit a `.jsx` do you need
+`npm install` once in `tests/` and `npm run build:jsx` after each change.
 
 ## Run
 
@@ -101,9 +102,9 @@ the UI; the shortcuts themselves still work):
 
 ## Common issues
 
-- **Pages render blank** — check the console for a Babel error. Most often it's a JSX
-  file that failed to parse; the file path will be in the message. The page won't crash
-  but the screen registered after the broken file won't load.
+- **Pages render blank or show "This page did not load its screen file"** — the page's
+  script list is missing the screen, or `webapp/build/` is stale after a `.jsx` edit.
+  Run `npm run build:jsx` in `tests/`; `npm run test:unit` names the stale file.
 - **"Wrong email or password" after signup** — passwords are case-sensitive and there is
   no recovery flow in v1. Use the reset block above to start over.
 - **Server starts but browser opens to a 404** — confirm you ran `start.bat` from the

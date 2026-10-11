@@ -58,6 +58,7 @@ desktop.ini
 # Build / generated output
 dist/
 build/
+!webapp/build/
 out/
 .next/
 .nuxt/

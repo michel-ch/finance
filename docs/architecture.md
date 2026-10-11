@@ -74,7 +74,7 @@ Every desktop HTML loads the same script chain:
 auth.js          → defines window.FCAuth (login/logout/PIN/profile)
 store.js         → defines window.FCStore (per-profile CRUD)
 React UMD        → React + ReactDOM
-Babel-standalone → in-browser JSX transform
+build/**/*.js    → the screens, compiled offline from the .jsx (tests/build-jsx.mjs)
 data.js          → mock seed data on window.FCData
 market.js        → defines window.FCMarket (dated market constants; must precede
                    insights.js and rentbuy.js, which read their defaults from it)
@@ -158,15 +158,20 @@ that one row, while a tx mutation cascades across every dependent row. See
 
 ## Why no build step
 
-The choice trades runtime cost (Babel parses JSX in the browser, ~250ms cold) for zero
-toolchain. There is no `package.json` for the app itself, no `npm install`, no
-TypeScript compile. `start.bat` works on a fresh Windows install with just Python.
+Until 2026-10-11 the browser transpiled the JSX with Babel-standalone; measured, that
+cost 1.1 to 1.5 s of every page load (`docs/perf-audit-2026-10-11.md`). The `.jsx` are
+now compiled offline by `tests/build-jsx.mjs` (Babel, `preset-react` only, deterministic)
+into `webapp/build/`, which is committed. So there is still no `package.json` for the
+app, no bundler and nothing built at run time: `start.bat` works on a fresh Windows
+install with just Python. The cost moved to the developer: edit a `.jsx`, run
+`npm run build:jsx` in `tests/` (or the `:watch` variant), and the unit suite fails when
+the output is stale.
 
 This is appropriate because:
 
 - The spec is local-first; the user runs the app locally, not from a CDN.
-- The screen surface is small; the Babel cost is paid once per page load.
-- Replacing Babel-standalone with a Vite build is a 1-day refactor when needed.
+- The output is plain scripts in one global scope, exactly what the browser ran before.
+- Replacing the step with a Vite build remains a short refactor when needed.
 
 ## What `start.bat` does
 

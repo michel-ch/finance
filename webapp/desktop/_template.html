@@ -18,18 +18,17 @@
 <script src="../payroll.js"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
-<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" crossorigin="anonymous"></script>
 <script src="../data.js"></script>
-<!-- Each page loads only the screen it renders (plus atoms, the shell and the modals):
-     replace __SCREEN_FILE__ with e.g. ../components/reports-screen.jsx. data-presets="react"
-     skips Babel's ES2015 down-levelling, which was two thirds of the transpile time. -->
-<script type="text/babel" data-presets="react" src="../components/atoms.jsx"></script>
-<script type="text/babel" data-presets="react" src="../components/desktop-shell.jsx"></script>
-<script type="text/babel" data-presets="react" src="__SCREEN_FILE__"></script>
-<script type="text/babel" data-presets="react" src="add-transaction.jsx"></script>
-<script type="text/babel" data-presets="react" src="crud-modals.jsx"></script>
-<script type="text/babel" data-presets="react" src="holding-form.jsx"></script>
-<script type="text/babel" data-presets="react" src="bulk-delete-tx.jsx"></script>
+<!-- Each page loads only the screen it renders (plus atoms, the shell and the modals).
+     Scripts come from webapp/build, compiled from the .jsx by `npm run build:jsx` in tests/:
+     replace __SCREEN_FILE__ with e.g. ../build/components/reports-screen.js. -->
+<script src="../build/components/atoms.js"></script>
+<script src="../build/components/desktop-shell.js"></script>
+<script src="__SCREEN_FILE__"></script>
+<script src="../build/desktop/add-transaction.js"></script>
+<script src="../build/desktop/crud-modals.js"></script>
+<script src="../build/desktop/holding-form.js"></script>
+<script src="../build/desktop/bulk-delete-tx.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

@@ -11,9 +11,11 @@ bundler, and no network access at runtime. Do not describe or add a backend.
 
 ## Project facts
 
-- **Language / runtime:** Vanilla JavaScript + JSX. JSX is transpiled in the browser by
-  Babel-standalone (no compile step). No Node runtime for the app itself; Node is used
-  only to run the test tooling under `tests/`.
+- **Language / runtime:** Vanilla JavaScript + JSX. The `.jsx` are compiled offline to
+  `webapp/build/**/*.js` by `tests/build-jsx.mjs` (`npm run build:jsx`; Babel
+  `preset-react` only; output committed). The pages load the compiled files; nothing is
+  transpiled in the browser. No Node runtime for the app itself; Node runs the compile
+  step and the test tooling under `tests/`.
 - **Framework:** React + ReactDOM loaded as UMD bundles from a CDN. No JSX build, no SPA
   router. Each route is its own static `.html` page that mounts the same React shell with
   a different active screen.
@@ -39,9 +41,8 @@ bundler, and no network access at runtime. Do not describe or add a backend.
   - The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded
     with a raised listen backlog because each page opens ~20 connections at once; the
     `--cache` flag uses plain http.server heuristics instead of the default
-    revalidate (`no-cache`) headers. Babel re-transpiles on every load regardless of
-    HTTP caching; the suite's speed comes from `data-presets="react"` and per-page
-    script lists (see `docs/perf-audit-2026-10-11.md`).
+    revalidate (`no-cache`) headers. The suite's speed comes from precompiled JSX and
+    per-page script lists (see `docs/perf-audit-2026-10-11.md`).
 - **Type-check:** None. This is plain JavaScript; there is no TypeScript and no `tsc`.
 
 ## Navigation
@@ -89,8 +90,9 @@ Keep these out of wide searches; open a specific file only when the task needs i
 
 - **Dependencies & build output:** `tests/node_modules/`, `tests/playwright-report/`,
   `tests/test-results/`, `tests/screenshots/`.
-- **Generated / minified:** anything pulled from a CDN at runtime (React, Babel) is not
-  in the repo; do not look for it locally.
+- **Generated / minified:** anything pulled from a CDN at runtime (React) is not in
+  the repo. `webapp/build/` is generated from the `.jsx`: never edit it by hand, rebuild
+  it; `tests/unit/jsx-build.test.mjs` fails when it is stale.
 - **Lock files:** `tests/package-lock.json` (open to check a version; never scan in bulk).
 - **Binary & media:** images under `screenshots/` and `export_UI/`, fonts, archives.
 - **Tooling / CI:** `.github/` (only when the task is about CI).

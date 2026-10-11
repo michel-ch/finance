@@ -2,8 +2,9 @@
 
 Local-first personal finance cockpit. Multi-account, multi-currency, with
 forecasting, budgets, goals, recurring rules, investments, and a privacy-blur
-toggle. **No build step, no backend** — JSX is transformed in the browser via
-Babel-standalone, and all data lives in `localStorage`, namespaced per profile.
+toggle. **No bundler, no backend** — the JSX is compiled offline into committed
+scripts (`npm run build:jsx` in `tests/`), and all data lives in `localStorage`,
+namespaced per profile.
 
 <p align="center">
   <img src="screenshots/desktop/01-home.png" alt="Finch home dashboard" width="900">
@@ -247,10 +248,13 @@ The complete developer reference lives in [`docs/`](docs/README.md):
 
 ## Tech choices, briefly
 
-- **Why no build step?** Trades a one-time ~250 ms Babel parse for zero
-  toolchain — no `npm install`, no TypeScript compile. `start.bat` works on a
-  fresh Windows install with just Python. Replacing Babel-standalone with a Vite
-  build is a 1-day refactor when needed.
+- **Why a compile step but no bundler?** The app ran Babel in the browser until
+  2026-10-11; measured, that was 1.1 to 1.5 s of every page load
+  (`docs/perf-audit-2026-10-11.md`). The `.jsx` are now compiled offline with the
+  React preset only and the output is committed, so `start.bat` still works on a
+  fresh Windows install with just Python: nothing is built at run time. Editing a
+  screen means running `npm run build:jsx` in `tests/`; the unit suite fails when the
+  output is stale.
 - **Why static HTML pages?** Each "page" is a real `.html` file that loads the
   same React shell with a different active screen. Browser back/forward and
   bookmarks work; each reload re-runs the auth guard. No SPA router needed.

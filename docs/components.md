@@ -5,7 +5,7 @@ The component library follows master-spec §19. Atoms live in
 `webapp/components/`; modals and overrides are in `webapp/desktop/*.jsx`.
 
 All components register on `window.FC.*` rather than via JS modules. This is a
-consequence of using Babel-standalone — there are no imports. To use a component,
+consequence of compiling each file to a plain script — there are no imports. To use a component,
 read it off `window.FC` at call time.
 
 ```js

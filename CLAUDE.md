@@ -8,15 +8,19 @@ work. This file is the short orientation layer; where the two overlap, AGENTS.md
 
 ## Hard constraints
 
-- **No build step.** JSX is transpiled in the browser by Babel-standalone; React/ReactDOM
-  come from a CDN as UMD bundles. Do not add a bundler, ES module `import`/`export`, or a
-  `package.json` for the app. Components are IIFEs that register on `window.FC.*`.
+- **One compile step, no bundler.** The `.jsx` under `webapp/components/` and
+  `webapp/desktop/` are the source; pages load the compiled `webapp/build/**/*.js`,
+  produced by `npm run build:jsx` in `tests/` (Babel, `preset-react` only, deterministic,
+  committed). After editing a `.jsx` run the build (or `npm run build:jsx:watch`); the
+  unit suite fails when the output is stale. React/ReactDOM come from a CDN as UMD
+  bundles. No bundler, no ES module `import`/`export`, no `package.json` for the app.
+  Components are IIFEs that register on `window.FC.*`.
 - **No backend, no network.** Zero `fetch`/XHR/WebSocket anywhere; all state is
   `localStorage`. Adding a remote call breaks the core offline guarantee. The one
   sanctioned exception is the TradingView chart on Investments, which loads `tv.js`
   only when `profile.liveCharts` is on (Settings -> Live market charts, default off)
   and renders nothing at all otherwise. CDN libraries loaded by a `<script>` tag at
-  page load (React, Babel, and pdf.js on `import.html` only) are not runtime calls
+  page load (React, and pdf.js on `import.html` only) are not runtime calls
   and are fine. Fonts are self-hosted (`webapp/fonts.css` + `webapp/fonts/`); do not
   reintroduce a Google Fonts link. `smoke-verify` fails any page that talks to a host
   other than the local server and unpkg.
@@ -42,12 +46,12 @@ random script goes missing. It sends `Cache-Control: no-cache` (revalidate, 304 
 file is unchanged) so JSX edits still land on refresh; `--no-store` is the old
 belt-and-braces mode and the test config passes `--cache` for plain heuristics.
 
-Navigation speed (measured in `docs/perf-audit-2026-10-11.md`): every Babel tag carries
-`data-presets="react"` (the default `es2015` preset was two thirds of the transpile),
-each desktop page loads only atoms, the shell, its own screen file and the four modal
-files, and React ships as the production build. Keep all three when adding a page;
-`smoke-verify` fails a page whose screen file is missing. Because script-level `const`
-is no longer down-levelled, the shared destructure at the top of a JSX file must be
+Navigation speed (measured in `docs/perf-audit-2026-10-11.md`): JSX is compiled
+offline (nothing is transpiled in the browser and Babel-standalone is gone), each
+desktop page loads only atoms, the shell, its own screen file and the four modal files,
+and React ships as the production build. Keep both when adding a page; `smoke-verify`
+fails a page whose screen file is missing. The compiled files are plain scripts in one
+global scope, so the shared destructure at the top of a JSX file must be
 `var { Icon, ... } = window.FC;` or the second file to declare the name throws.
 
 Tests (from `tests/` — the only place npm is used; `npm install` there once):
@@ -77,9 +81,8 @@ React shell with a different active screen (`onNav(id)` sets `location.href = id
 — real navigation, no SPA router, so every page load re-runs the auth guard).
 
 - `webapp/desktop/page.js` — sidebar shell, `screenMap` of 18 screen keys. The boot
-  guard waits for the *active* screen before rendering: Babel transpiles the JSX files
-  in order, so a late-loading screen would otherwise lose the race and silently fall
-  back to Home.
+  guard waits for the *active* screen before rendering, and a page whose screen file
+  is missing from its script list renders a message naming it.
 - `webapp/mobile/page.js` — 6 bottom tabs (`home`, `transactions`, `forecast`, `goals`,
   `add`, `more`).
 

@@ -92,8 +92,7 @@ more importantly, from 176 tests actually completing to 232. `--cache` drops the
 ## Fail-on-page-error
 
 `no-page-errors.mjs` extends Playwright's `test` with an auto fixture: any uncaught page
-error (a real runtime `ReferenceError`, etc. — Babel-transform noise matching `/babel/i`
-is ignored) **fails the test**. `qa-pages-1/2/3` import `test` and `expect` from it, so a
+error (a real runtime `ReferenceError`, etc.) **fails the test**. `qa-pages-1/2/3` import `test` and `expect` from it, so a
 render crash is now a red test instead of a line buried in a JSON report. This is the
 guard that catches the investments legacy-holding `ReferenceError` class of bug.
 

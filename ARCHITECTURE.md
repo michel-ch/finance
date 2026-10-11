@@ -8,15 +8,16 @@ source of truth; when this doc and the code disagree, trust the code and flag it
 
 ## What it is
 
-A static, no-build, fully offline personal-finance app. Plain HTML pages load React +
-ReactDOM (UMD, from a CDN) and Babel-standalone, which transpiles JSX in the browser.
-There is no bundler, no SPA router, and no backend. Persistence is `localStorage` only.
+A static, fully offline personal-finance app. Plain HTML pages load React + ReactDOM
+(UMD, from a CDN) and the compiled screens from `webapp/build/`, produced offline from
+the `.jsx` by `npm run build:jsx` (Babel, React preset only, committed). There is no
+bundler, no SPA router, and no backend. Persistence is `localStorage` only.
 Verified: zero `fetch`/XHR/axios/WebSocket calls - do not add a network edge. The one
 opt-in exception is the TradingView chart on Investments (`LiveChartCard` in
 `secondary-screens.jsx`): it injects `s3.tradingview.com/tv.js` only when
 `profile.liveCharts` is true, which Settings -> Live market charts controls and which
 defaults to off. With the flag off not even the script tag exists. Libraries pulled
-from a CDN by a `<script>` tag at page load are a different thing: React, Babel, and
+from a CDN by a `<script>` tag at page load are a different thing: React and
 pdf.js (`import.html` only, for reading PDF statements) load that way. Fonts are
 self-hosted under `webapp/fonts/` (they used to come from Google on every page load);
 `smoke-verify` asserts that no page reaches a host other than the local server and
@@ -34,9 +35,8 @@ PIN asks for the current one, and a backup never contains the password or PIN ha
   `investments`, `networth`, `cards`, `import`, `simulator`, `rentbuy`, `insights`,
   `profiles`, `onboarding`, `settings`.
 
-  The boot guard waits for the **active** screen before rendering. Babel transpiles the
-  JSX files in source order, so a screen defined in a late file would otherwise lose the
-  race and the page would silently fall back to Home.
+  The boot guard waits for the **active** screen before rendering; a page whose script
+  list lacks its screen file renders a message naming the missing file.
 - **Mobile** - boots from `webapp/mobile/page.js`; 6 bottom tabs: `home`, `transactions`,
   `forecast`, `goals`, `add`, `more`.
 
