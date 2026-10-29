@@ -79,7 +79,7 @@ npx playwright test --project=mobile-flows
 
 `npm test` runs the entire functional matrix in one command (it used to run only
 `auth-nav`). Last full run: **231 passed, 1 skipped** (~10.4 min, workers=1) plus
-**146 unit tests**.
+**150 unit tests**.
 
 The suite serves the app with `webapp/serve.py ... --cache`. serve.py is threaded, speaks
 HTTP/1.1 (keep-alive) and raises the listen backlog. Without those, a page opening its

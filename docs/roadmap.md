@@ -180,6 +180,16 @@ What ships in v1, what doesn't, and the open questions inherited from
   Settings forms now span the available column. Modals, the auth pages (login / signup /
   PIN), and the multi-step Onboarding flow keep their narrow widths intentionally.
 
+### Apply to similar transactions (2026-10-29)
+- `FCAnnotate.similarTransactions`: the same merchant-stem match the Import flow uses
+  for `importRules`, applied to the ledger instead of a staging row. Editing an existing
+  transaction and picking a category shows "apply this category to N other transactions
+  from the same seller" when others share its stem; ticking it updates only those rows'
+  category on save (never amount, date, account or tags, never a new row). `annotate.js`
+  is now loaded on every desktop page, not just Import, for this. Two-word stems favor
+  precision over recall by design — a bank's inconsistent truncation of the same
+  merchant is a known miss, not a bug; two different merchants never merge.
+
 ### Navigation speed (2026-10-11)
 - Measured in `docs/perf-audit-2026-10-11.md`: a warm sidebar click spent 1.1 to 1.5 s in
   Babel. Now: JSX compiled offline into committed `webapp/build/` (one compile step, no
@@ -220,7 +230,7 @@ What ships in v1, what doesn't, and the open questions inherited from
   `qa-pages-1/2/3`, `qa-settings`, `crud-flows`, `smoke-verify`, `seed-verify`,
   `demo-seed`, `empty-prod`, `width-check`, `mobile-flows`. `qa-pages-*` fail on any
   uncaught page error.
-- ~265 functional tests + 146 unit tests. CI in
+- ~266 functional tests + 150 unit tests. CI in
   `.github/workflows/test.yml`.
 
 ## Deferred — known gaps

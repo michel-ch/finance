@@ -3,11 +3,14 @@
 // The import flow lets the user annotate a statement row (category, custom
 // description, tags). This module is what makes that annotation reusable: a
 // rule keyed on a merchant stem ("carrefour", "netflix") that is applied to
-// every later statement, CSV or PDF, before anything else gets a say.
+// every later statement, CSV or PDF, before anything else gets a say. The
+// same stem match also powers "apply to similar transactions" in the Edit
+// Transaction modal, for rows already in the ledger.
 //
 // Everything here is pure and synchronous so it runs under the node:vm unit
 // harness. Rules live in the `importRules` table (store.js); this file never
-// touches storage. Loaded by desktop/import.html only.
+// touches storage. Loaded by desktop/import.html, and by every other desktop
+// page for the Edit Transaction modal's "apply to similar" button.
 (function () {
   'use strict';
 
@@ -50,6 +53,29 @@
       if (!best || m.length > normalize(best.match).length) best = r;
     });
     return best;
+  }
+
+  /**
+   * Other transactions whose merchant stem matches `desc`'s — the candidates
+   * an "apply to similar transactions" action would retro-categorize. Reads
+   * a row's bank text off `descriptionOriginal`, falling back to `merchant`
+   * then `description` (manually-added rows carry neither of the first two).
+   * Excludes the row being edited (`excludeId`) and, when `categoryId` is
+   * given, any row already filed under it (nothing to change there).
+   * Two words is a precision-first match: it misses same-merchant rows that
+   * a bank truncates differently ("PAYPAL *CARREFOUR" vs "*CARREFOU"), but
+   * never merges two different merchants, which matters more for a bulk
+   * write than catching every variant.
+   */
+  function similarTransactions(desc, rows, excludeId, categoryId) {
+    var target = stem(desc);
+    if (!target) return [];
+    return (rows || []).filter(function (r) {
+      if (!r || r.id === excludeId) return false;
+      if (categoryId != null && r.categoryId === categoryId) return false;
+      var rdesc = r.descriptionOriginal || r.merchant || r.description;
+      return stem(rdesc) === target;
+    });
   }
 
   /**
@@ -215,6 +241,7 @@
     normalize: normalize,
     stem: stem,
     findRule: findRule,
+    similarTransactions: similarTransactions,
     applyRules: applyRules,
     ruleFromRow: ruleFromRow,
     linesFromTextItems: linesFromTextItems,

@@ -231,6 +231,56 @@ test('changing a transfer to a normal transaction removes the paired leg', async
   expect(edited.transferPairId).toBeFalsy();
 });
 
+test('edit transaction: "apply to similar" recategorizes other same-seller rows, leaves unrelated ones alone', async ({ page }) => {
+  await gotoFresh(page, '/desktop/transactions.html');
+  await page.evaluate(() => {
+    window.FCStore.create('accounts', {
+      id: 'acct_similar', name: 'Similar Checking', type: 'checking', currency: 'EUR',
+      balance: 0, openingBalance: 0, archived: false,
+    });
+    const base = {
+      accountId: 'acct_similar', account: 'Similar Checking', currency: 'EUR', currencyOriginal: 'EUR',
+      fxRateSnapshot: 1, categoryId: null, category: '', cat_icon: '•', tags: [],
+    };
+    // Same merchant (Netflix, via two differently-dated bank lines) twice, plus
+    // an unrelated merchant that must not be swept up by the same action.
+    window.FCStore.create('transactions', Object.assign({}, base, {
+      id: 'tx_sim_1', date: '2026-09-12', amount: -15, amountOriginal: -15, amountBase: -15,
+      merchant: 'CB NETFLIX.COM 12/09', description: 'CB NETFLIX.COM 12/09', descriptionOriginal: 'CB NETFLIX.COM 12/09',
+    }));
+    window.FCStore.create('transactions', Object.assign({}, base, {
+      id: 'tx_sim_2', date: '2026-08-10', amount: -15, amountOriginal: -15, amountBase: -15,
+      merchant: 'CB NETFLIX.COM 10/08', description: 'CB NETFLIX.COM 10/08', descriptionOriginal: 'CB NETFLIX.COM 10/08',
+    }));
+    window.FCStore.create('transactions', Object.assign({}, base, {
+      id: 'tx_sim_3', date: '2026-09-05', amount: -40, amountOriginal: -40, amountBase: -40,
+      merchant: 'CB CARREFOUR MARKET 05/09', description: 'CB CARREFOUR MARKET 05/09', descriptionOriginal: 'CB CARREFOUR MARKET 05/09',
+    }));
+    window.dispatchEvent(new CustomEvent('fc:tx-saved'));
+  });
+  await page.reload();
+  await page.waitForSelector('header');
+  await page.waitForTimeout(700);
+
+  await page.getByText('CB NETFLIX.COM 12/09').first().click();
+  const modal = page.getByRole('dialog', { name: /edit transaction/i });
+  await expect(modal).toBeVisible({ timeout: 5_000 });
+
+  await modal.getByRole('button', { name: /Entertainment/i }).first().click();
+
+  const applyLabel = modal.locator('label', { hasText: 'Also apply this category to 1 other transaction' });
+  await expect(applyLabel).toBeVisible({ timeout: 5_000 });
+  await applyLabel.locator('input[type="checkbox"]').check();
+
+  await modal.getByRole('button', { name: /^Save changes$/ }).click();
+  await expect(modal).not.toBeVisible({ timeout: 5_000 });
+
+  const txs = await page.evaluate(() => window.FCStore.list('transactions'));
+  expect(txs.find((t) => t.id === 'tx_sim_1').categoryId).toBe('cat_entertain');
+  expect(txs.find((t) => t.id === 'tx_sim_2').categoryId, 'same-seller row should follow').toBe('cat_entertain');
+  expect(txs.find((t) => t.id === 'tx_sim_3').categoryId, 'unrelated merchant must stay untouched').toBeFalsy();
+});
+
 test('manual transaction rejects malformed amount strings and missing dates', async ({ page }) => {
   await gotoFresh(page, '/desktop/home.html');
   await page.keyboard.press('Control+n');

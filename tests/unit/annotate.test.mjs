@@ -141,3 +141,45 @@ test('parseAmountToken handles the common formats', () => {
   assert.equal(A.parseAmountToken('12,50-'), -12.5);
   assert.equal(A.parseAmountToken('-7.00'), -7);
 });
+
+// ---------------------------------------------------------------------------
+// similarTransactions — "apply to similar transactions" in the Edit modal
+// ---------------------------------------------------------------------------
+
+test('similarTransactions groups rows sharing a merchant stem, excludes the edited row', () => {
+  const rows = [
+    { id: 't1', descriptionOriginal: 'CB PAYPAL *PMNTSBVE 26/10/26', categoryId: null },
+    { id: 't2', descriptionOriginal: 'CB PAYPAL *PMNTSBVE 23/10/26', categoryId: null },
+    { id: 't3', descriptionOriginal: 'CB PAYPAL *CARREFOUR 29/10/26', categoryId: null },
+  ];
+  const matches = A.similarTransactions('CB PAYPAL *PMNTSBVE 22/10/26', rows, 't1', null);
+  assert.deepEqual(matches.map((r) => r.id), ['t2']);
+});
+
+test('similarTransactions never merges two different merchants (precision over recall)', () => {
+  const rows = [
+    { id: 't1', descriptionOriginal: 'CB PAYPAL *CARREFOUR 29/10/26' },
+    // Same real merchant, truncated differently by the bank — a known miss,
+    // not a bug: a false merge on a bulk-write action is worse than this.
+    { id: 't2', descriptionOriginal: 'CB PAYPAL *CARREFOU 04/10/26' },
+  ];
+  assert.deepEqual(A.similarTransactions('CB PAYPAL *CARREFOUR 29/10/26', rows, 't1', null), []);
+});
+
+test('similarTransactions excludes rows already filed under the target category', () => {
+  const rows = [
+    { id: 't1', merchant: 'Amazon EU Sarl', categoryId: 'cat_shopping' },
+    { id: 't2', merchant: 'Amazon EU Sarl', categoryId: 'cat_tech' },
+  ];
+  const matches = A.similarTransactions('Amazon EU Sarl', rows, 'editing-this-one', 'cat_shopping');
+  assert.deepEqual(matches.map((r) => r.id), ['t2']);
+});
+
+test('similarTransactions falls back from descriptionOriginal to merchant to description', () => {
+  const rows = [{ id: 't1', description: 'Netflix' }];
+  assert.deepEqual(A.similarTransactions('Netflix', rows, null, null).map((r) => r.id), ['t1']);
+});
+
+test('similarTransactions returns nothing for an empty or stem-less description', () => {
+  assert.equal(A.similarTransactions('', [{ id: 't1', merchant: 'Netflix' }], null, null).length, 0);
+});

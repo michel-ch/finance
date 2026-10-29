@@ -28,7 +28,7 @@ Finance/
     ├── auth.js                 # Profile + session API (FCAuth)
     ├── store.js                # Per-profile data API (FCStore)
     ├── data.js                 # Mock seed data (FCData)
-    ├── annotate.js             # Statement annotation rules + PDF line parser (FCAnnotate) — import.html only
+    ├── annotate.js             # Statement annotation rules + PDF line parser (FCAnnotate) — import.html, plus every page for the Edit Transaction modal
     ├── payroll.js              # Income model: payslips, gross to net (FCPayroll) — every page
     ├── market.js               # Dated, sourced market constants (FCMarket) — every page
     ├── insights.js             # Retrospective + nudge helpers (FCInsights) — every page
@@ -84,8 +84,9 @@ insights.js      → defines window.FCInsights (retrospective + nudge helpers;
                    refunds against spend)
 rentbuy.js       → defines window.FCRentBuy (rentbuy.html only)
 payroll.js       → defines window.FCPayroll (payslips: gross to net, usual, match, year, parser)
-annotate.js      → defines window.FCAnnotate (import.html only; pdf.js UMD is loaded
-                   from unpkg on that page too, for PDF statements)
+annotate.js      → defines window.FCAnnotate (import.html, for PDF statements — pdf.js
+                   UMD is loaded from unpkg on that page too — plus every other page,
+                   for the Edit Transaction modal's "apply to similar" button)
 components/*.jsx → screens & atoms register on window.FC.*
 desktop/*.jsx    → modals + screen overrides register on window.FC.*
 desktop/page.js  → boots the React app, mounts shell + active screen + modals

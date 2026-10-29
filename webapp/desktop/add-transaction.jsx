@@ -41,6 +41,13 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
   const [recurringFreq, setRecurringFreq] = R.useState('monthly');
   const [error, setError] = R.useState('');
 
+  // Original bank text of the row being edited (set once, at open, from
+  // descriptionOriginal/merchant/description — never from the form fields,
+  // which the user may go on to change) — the stem "apply to similar
+  // transactions" below matches against. Empty on a new transaction.
+  const [editedDescriptor, setEditedDescriptor] = R.useState('');
+  const [applySimilar, setApplySimilar] = R.useState(false);
+
   // Live snapshots from store. Re-read each open so we have the freshest data.
   const [accounts, setAccounts] = R.useState([]);
   const [cards, setCards] = R.useState([]);
@@ -119,8 +126,12 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
       setTransferToAccountId(resolveTransferToAccountId(accts, txs, tx));
       setIsRecurring(!!tx.recurringId);
       setRecurringFreq('monthly');
+      setEditedDescriptor(tx.descriptionOriginal || tx.merchant || tx.description || '');
+      setApplySimilar(false);
     } else {
       setEditId(null);
+      setEditedDescriptor('');
+      setApplySimilar(false);
       resetForNew(accts, profile);
     }
     setOpen(true);
@@ -269,6 +280,23 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
         }));
       }
       else FC.create('transactions', baseSnapshot);
+
+      // Apply the same category to other ledger rows from the same seller,
+      // when the user asked to. Scoped to edits of a non-transfer row with a
+      // category actually picked; never on a brand-new transaction, since
+      // there both "the row" and "similar rows" would mean the same thing.
+      if (editId && applySimilar && cat && window.FCAnnotate) {
+        const matches = window.FCAnnotate.similarTransactions(
+          editedDescriptor, FC.list('transactions'), editId, cat.id
+        );
+        matches.forEach(function (m) {
+          FC.update('transactions', m.id, {
+            categoryId: cat.id,
+            category: cat.name,
+            cat_icon: cat.icon || '•',
+          });
+        });
+      }
     }
 
     if (isRecurring && !editId) {
@@ -292,6 +320,15 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
     setOpen(false);
     window.dispatchEvent(new CustomEvent('fc:tx-saved'));
   }
+
+  // Other rows from the same seller, recomputed whenever the editor is open
+  // on an existing row (cheap: it's a filter over the ledger, not a store write).
+  const similarCount = R.useMemo(function () {
+    if (!open || !editId || !editedDescriptor || !window.FCAnnotate || !window.FCStore) return 0;
+    return window.FCAnnotate.similarTransactions(
+      editedDescriptor, window.FCStore.list('transactions'), editId, categoryId || null
+    ).length;
+  }, [open, editId, editedDescriptor, categoryId]);
 
   if (!open) return null;
 
@@ -572,6 +609,21 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
                   </span>
                 )}
               </div>
+              {editId && categoryId && similarCount > 0 && (
+                <label style={{
+                  display: 'flex', alignItems: 'center', gap: 8, marginTop: 10,
+                  fontSize: 12, color: 'var(--text-secondary)', cursor: 'pointer',
+                }}>
+                  <input
+                    type="checkbox"
+                    checked={applySimilar}
+                    onChange={function (e) { setApplySimilar(e.target.checked); }}
+                    style={{ accentColor: 'var(--accent)', width: 14, height: 14 }}
+                  />
+                  Also apply this category to {similarCount} other
+                  transaction{similarCount === 1 ? '' : 's'} from the same seller
+                </label>
+              )}
             </div>
 
             {/* Tags */}

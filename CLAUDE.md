@@ -119,8 +119,13 @@ Three globals, no imports:
   description and tags; `applyRules` labels staging rows before the history-based
   suggestion and never overrides a category the CSV supplied. `linesFromTextItems` +
   `parseStatementLines` turn pdf.js text positions into date/description/amount rows
-  (balance lines dropped, debit/credit split by column). Pure; loaded by
-  `desktop/import.html` only.
+  (balance lines dropped, debit/credit split by column). `similarTransactions` is the
+  same merchant-stem match applied to the ledger instead of a staging row: the Edit
+  Transaction modal uses it to offer "apply this category to N other transactions from
+  the same seller" when editing a row that already shares a stem with others. Two-word
+  stems favor precision over recall (misses a bank's inconsistent truncation of the
+  same merchant, but never merges two different ones). Pure; loaded by
+  `desktop/import.html`, and by every other desktop page for that modal.
 - `window.FCPayroll` (`webapp/payroll.js`) — the income model. A row in the
   `payslips` table is gross, employee contributions, taxable net, tax at source
   and net paid (`complete()` derives a missing one), plus employer and period.

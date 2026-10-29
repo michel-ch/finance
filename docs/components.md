@@ -183,6 +183,19 @@ The Card / Goal / Budget / Recurring modals re-read `accounts` and `categories` 
 account and immediately opening the Card modal shows the new account in the dropdown
 without a page reload.
 
+### `AddTransactionModal` — apply to similar transactions
+
+Editing an existing row (not a new one) captures its bank text once, at open
+(`descriptionOriginal` -> `merchant` -> `description`, never the form fields, which the
+user may go on to change). If a category is picked and `FCAnnotate.similarTransactions`
+finds other ledger rows sharing that merchant's two-word stem, a checkbox appears —
+"Also apply this category to N other transactions from the same seller" — live-counted
+as the category or the row changes. Ticking it and saving updates every match's
+`categoryId`/`category`/`cat_icon` only; amount, date, account and tags are untouched,
+and nothing is created. The stem match is deliberately precision-first: it misses a
+merchant a bank truncates inconsistently ("PAYPAL *CARREFOUR" vs "*CARREFOU") but never
+merges two different merchants, which matters more once the action is a bulk write.
+
 ### `HoldingFormModal`
 
 Triggered from the Investments page (header "Add holding" or click any ticker row to
@@ -219,6 +232,19 @@ So the `Account` filter (which compares `t.account === filterAccount` against na
 `data.accounts.map(a => a.name)`) and the row footer (`{tx.account}`) work for all three
 shapes — including the legacy-import case where neither field originally held the name.
 No data is rewritten on disk; this is purely a defensive normalization on each render.
+
+The same normalization pass attaches `accountType` (checking/savings/brokerage) to each
+row, which the row's account pill colors by — info-soft/blue, positive-soft/green,
+warning-soft/amber respectively, falling back to the accent tint for any other type —
+the same `{bg, fg}` token-pair pattern `StatusPill` uses, just keyed differently.
+
+**Export CSV**, next to Import CSV in the header, downloads the currently filtered rows
+(`txs`, after search/account/category/currency/date filters) as a CSV — date,
+description, category, account, amount, currency, tags — for use in a spreadsheet or
+another finance app. Mirrors `exportHoldings()` in `secondary-screens.jsx`, including its
+formula-injection guard on cell values. This is the generic-interchange direction;
+Settings -> Backup's JSON export/restore remains the Finch-to-Finch round trip, and CSV
+import (above) is the reverse of this, for bringing data in from another app.
 
 ## Per-row controls on list screens
 
