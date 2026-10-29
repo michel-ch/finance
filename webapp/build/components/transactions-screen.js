@@ -155,6 +155,16 @@ window.FC.TransactionsScreen = function TransactionsScreen({
     style: {
       height: 34
     },
+    onClick: () => exportTransactions(txs),
+    title: "Download the filtered transactions as CSV, for use in another app"
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "upload",
+    size: 14
+  }), "Export CSV"), /*#__PURE__*/React.createElement("button", {
+    className: "fc-btn fc-btn-secondary",
+    style: {
+      height: 34
+    },
     onClick: () => {
       location.href = 'import.html';
     }
@@ -750,4 +760,34 @@ function TxRow({
     signed: true,
     blurred: blurred
   })));
+}
+
+// Standard CSV so the rows open in a spreadsheet or another finance app.
+// Mirrors exportHoldings() in secondary-screens.jsx, including the
+// formula-injection guard (a merchant string starting with = + - @ is
+// neutralised so Excel/Sheets never evaluate it).
+function exportTransactions(txs) {
+  if (!txs || !txs.length) return;
+  const headers = ['Date', 'Description', 'Category', 'Account', 'Amount', 'Currency', 'Tags'];
+  function csvCell(v) {
+    if (v == null) return '';
+    let s = String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    if (/[",\n']/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+  const rows = txs.map(t => [t.date || '', t.description || t.merchant || '', t.category || '', t.account || '', typeof t.amountOriginal === 'number' ? t.amountOriginal : t.amount, t.currencyOriginal || t.currency || '', (t.tags || []).join('; ')].map(csvCell).join(','));
+  const csv = [headers.join(',')].concat(rows).join('\n') + '\n';
+  const blob = new Blob([csv], {
+    type: 'text/csv;charset=utf-8'
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'finch-transactions-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(a.href);
+    a.remove();
+  }, 0);
 }
