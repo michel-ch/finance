@@ -1,7 +1,7 @@
 @echo off
-REM Finch — local launcher.
+REM Finch - local launcher.
 REM Starts a static HTTP server on http://localhost:8765 and opens the browser.
-REM Uses serve.py which adds Cache-Control: no-store so JSX edits show up on
+REM Uses serve.py which sends Cache-Control: no-cache so JSX edits show up on
 REM a normal refresh (no Ctrl+Shift+R needed).
 
 setlocal
@@ -12,7 +12,7 @@ set URL=http://localhost:%PORT%/index.html
 
 where py >nul 2>&1
 if not errorlevel 1 (
-  echo [Finch] Using Python (no-cache wrapper) on port %PORT%
+  echo [Finch] Using Python on port %PORT%
   start "" "%URL%"
   py -3 serve.py %PORT%
   goto :eof
@@ -20,7 +20,7 @@ if not errorlevel 1 (
 
 where python >nul 2>&1
 if not errorlevel 1 (
-  echo [Finch] Using python (no-cache wrapper) on port %PORT%
+  echo [Finch] Using python on port %PORT%
   start "" "%URL%"
   python serve.py %PORT%
   goto :eof

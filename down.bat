@@ -1,5 +1,5 @@
 @echo off
-REM Finch — local launcher stop.
+REM Finch - local launcher stop.
 REM Kills whatever is listening on the dev ports (8765 production, 8766 demo).
 
 setlocal enabledelayedexpansion
