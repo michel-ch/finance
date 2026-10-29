@@ -637,6 +637,71 @@ test.describe('import.html', () => {
     expect(copies).toBe(1);
   });
 
+  test('import: a row matching an existing transaction by date+amount renames it instead of adding a second one', async ({ page }) => {
+    // A transaction entered by hand ahead of the statement, under a looser
+    // title than the bank's. Importing the statement must adopt the bank's
+    // wording on THAT row and must not create a duplicate (amount neither
+    // doubled nor removed; category and account left as filed).
+    await page.goto(`${PROD}/login.html`);
+    await page.evaluate(seedQA);
+    await page.goto(`${PROD}/desktop/home.html`);
+    await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 12_000 });
+    await page.waitForTimeout(800);
+    const manualId = await page.evaluate(() => {
+      const created = window.FCStore.create('transactions', {
+        date: '2026-04-22',
+        amount: -10.99,
+        amountOriginal: -10.99,
+        currencyOriginal: 'EUR',
+        amountBase: -10.99,
+        fxRateSnapshot: 1,
+        description: 'Phone bill',           // the user's own loose title
+        merchant: 'Phone bill',
+        categoryId: 'cat_subs',
+        category: 'Subscriptions',
+        cat_icon: '▶',
+        currency: 'EUR',
+        source: 'manual',
+        createdAt: new Date().toISOString(),
+      });
+      return created.id;
+    });
+    const before = await page.evaluate(() => window.FCStore.list('transactions').length);
+
+    await page.goto(`${PROD}/desktop/import.html`);
+    await page.waitForFunction(() => document.querySelector('#root')?.children?.length > 0, { timeout: 12_000 });
+    await page.waitForTimeout(800);
+
+    const csv = [
+      'Date,Description,Amount',
+      '2026-04-22,PRLV SEPA ORANGE SA-ORANGE,-10.99',   // same date+amount, bank's wording
+      '2026-04-23,QA fresh row,-1.00',
+    ].join('\n');
+    await page.locator('input[type="file"]').setInputFiles({ name: 'merge.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
+    await expect(page.getByRole('heading', { name: '2. Map columns' })).toBeVisible({ timeout: 6000 });
+    await page.locator('button.fc-btn-primary', { hasText: 'Continue to review' }).click();
+    await expect(page.getByRole('heading', { name: '3. Review staging' })).toBeVisible({ timeout: 5000 });
+
+    // Flagged despite the different title, and selected by default.
+    await expect(page.locator('span', { hasText: /^DUP$/ })).toHaveCount(1);
+    const dupRow = page.locator('tbody tr', { hasText: 'ORANGE' });
+    await expect(dupRow.getByRole('checkbox').first()).toBeChecked();
+
+    // Both rows committed: one new row, one rename.
+    await page.locator('button.fc-btn-primary', { hasText: /Commit 2 transaction/ }).click();
+    await expect(page.getByRole('heading', { name: '1. Pick a source' })).toBeVisible();
+
+    const after = await page.evaluate((id) => {
+      const all = window.FCStore.list('transactions');
+      return { count: all.length, row: all.find((t) => t.id === id) };
+    }, manualId);
+    expect(after.count, 'exactly one new row (the fresh one), none for the match').toBe(before + 1);
+    expect(after.row.description).toBe('PRLV SEPA ORANGE SA-ORANGE');
+    expect(after.row.merchant).toBe('PRLV SEPA ORANGE SA-ORANGE');
+    expect(after.row.amountOriginal, 'amount untouched').toBe(-10.99);
+    expect(after.row.categoryId, 'category untouched').toBe('cat_subs');
+  });
+
   test('import: a row in the Transfer category commits flagged and stays out of the savings plan', async ({ page }) => {
     await bootstrap(page, PROD, 'import');
     await page.evaluate(() => { window.FCStore.set('importStaging', []); window.FCStore.set('importRules', []); });

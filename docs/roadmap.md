@@ -180,6 +180,14 @@ What ships in v1, what doesn't, and the open questions inherited from
   Settings forms now span the available column. Modals, the auth pages (login / signup /
   PIN), and the multi-step Onboarding flow keep their narrow widths intentionally.
 
+### Import matches an existing row (2026-10-29)
+- A transaction added by hand ahead of the statement rarely carries the bank's exact
+  title, so the Import flow now matches staging rows to the ledger on date + exact
+  amount only (not wording). A matched row is flagged, selected by default, and on
+  commit renames the existing transaction to the bank's wording — never a second row,
+  so the amount is neither doubled nor removed; category, account and date stay as
+  filed. Untick it, or Exclude duplicates, to leave the existing row alone.
+
 ### Apply to similar transactions (2026-10-29)
 - `FCAnnotate.similarTransactions`: the same merchant-stem match the Import flow uses
   for `importRules`, applied to the ledger instead of a staging row. Editing an existing
@@ -230,7 +238,7 @@ What ships in v1, what doesn't, and the open questions inherited from
   `qa-pages-1/2/3`, `qa-settings`, `crud-flows`, `smoke-verify`, `seed-verify`,
   `demo-seed`, `empty-prod`, `width-check`, `mobile-flows`. `qa-pages-*` fail on any
   uncaught page error.
-- ~266 functional tests + 150 unit tests. CI in
+- ~267 functional tests + 150 unit tests. CI in
   `.github/workflows/test.yml`.
 
 ## Deferred — known gaps

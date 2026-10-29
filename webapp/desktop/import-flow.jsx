@@ -55,10 +55,6 @@
     return rows;
   }
 
-  function normalizeDesc(s) {
-    return (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
-  }
-
   // Try to coerce a string into a number (handles "1.234,56", "1,234.56", "-12.50")
   function parseAmount(raw) {
     if (raw == null) return NaN;
@@ -700,7 +696,7 @@
         <div>
           <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>3. Review staging</h2>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-            {rows.length} parsed rows · {dupeCount} possible duplicate{dupeCount === 1 ? '' : 's'}.
+            {rows.length} parsed rows · {dupeCount} already in the ledger (same date and amount; committing such a row renames the existing transaction to the bank's wording and never adds a second one — untick it, or Exclude, to leave it alone).
             Each row keeps the bank's <strong>Description</strong> read-only on the left. Edit <strong>Custom description</strong>, <strong>Category</strong>, and <strong>Tags</strong> per row before commit (↺ restores the original; ✨ marks a category auto-suggested from a similar past transaction; ● marks one filled from a remembered annotation). Tick <strong>Remember</strong> and the same merchant is labelled for you on every future statement.
           </div>
         </div>
@@ -908,7 +904,7 @@
                       style={{ accentColor: 'var(--accent)' }}
                     />
                     {r.duplicate && (
-                      <span title="Duplicate of an existing transaction" style={{
+                      <span title="Same date and amount as a transaction already in the ledger. Committing this row renames that transaction to the bank's wording; it does not add a second one." style={{
                         fontSize: 9, fontWeight: 700, color: 'var(--warning)',
                         padding: '1px 4px', borderRadius: 3, background: 'rgba(245,158,11,0.15)',
                         marginTop: 2, display: 'inline-block',
@@ -1107,11 +1103,19 @@
       const descIdxs = mapping.map((m, i) => m === 'description' ? i : -1).filter(i => i >= 0);
       const catIdx = mapping.indexOf('category');
       const acctIdx = mapping.indexOf('account');
-      // Existing transactions key for dup detection
-      const existKeys = new Set(existingTx.map(t => {
+      // Same real-world transaction as one already in the ledger: same date,
+      // same exact amount, regardless of wording — a transaction added by
+      // hand ahead of the statement rarely carries the bank's exact title.
+      // Keyed on date+amount only (not description, unlike the rule-learning
+      // match above); first existing row wins a collision. A flagged row is
+      // never created again on commit — its naming is updated in place, see
+      // handleCommit.
+      const existByDateAmount = new Map();
+      existingTx.forEach(t => {
         const a = t.amountOriginal != null ? t.amountOriginal : t.amount;
-        return [t.date, a, normalizeDesc(t.description || t.merchant || '')].join('|');
-      }));
+        const key = [t.date, a].join('|');
+        if (!existByDateAmount.has(key)) existByDateAmount.set(key, t.id);
+      });
 
       const skipInfo = detectSkipRows(rows, hasHeader);
       const start = hasHeader ? 1 : 0;
@@ -1155,8 +1159,8 @@
             suggested = true;
           }
         }
-        const key = [date, amount, normalizeDesc(description)].join('|');
-        const duplicate = existKeys.has(key);
+        const matchedTxId = existByDateAmount.get([date, amount].join('|')) || null;
+        const duplicate = !!matchedTxId;
         out.push({
           id: 's_' + i + '_' + Math.random().toString(36).slice(2, 6),
           date, amount,
@@ -1168,7 +1172,8 @@
           accountId: acctId,
           tags: [],
           duplicate,
-          _sel: !duplicate,
+          matchedTxId,
+          _sel: true,
           _raw: r.slice(),
         });
       }
@@ -1290,6 +1295,19 @@
       try { FCStore.list('tags').forEach(t => knownTags.add(typeof t === 'string' ? t : t.name)); } catch (e) {}
       const transferCat = categories.find(c => c.id === 'cat_transfer' || /^transfers?$/i.test(c.name || ''));
       selectedRows.forEach(r => {
+        // The same real-world transaction is already in the ledger (same date,
+        // same amount — typically one added by hand ahead of the statement,
+        // under a looser title). Adopt the bank's wording on that row and stop:
+        // never a second row, so the amount is neither doubled nor removed,
+        // and its category, tags, account and date are left exactly as filed.
+        if (r.duplicate && r.matchedTxId && FCStore.get('transactions', r.matchedTxId)) {
+          FCStore.update('transactions', r.matchedTxId, {
+            description: r.description,
+            merchant: r.description,
+            descriptionOriginal: r.descriptionOriginal,
+          });
+          return;
+        }
         const tags = (r.tags || []).map(t => t.trim()).filter(Boolean);
         const isTransfer = !!(transferCat && r.categoryId === transferCat.id);
         // Resolve the account properly: ReviewStep already merged the per-import default

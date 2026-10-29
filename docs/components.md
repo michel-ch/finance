@@ -90,6 +90,15 @@ land via files in `webapp/desktop/`:
   headerless files; mapping two columns to *Description* concatenates them so a French
   bank's split debit/credit labels merge into one. Step 3 renders a spreadsheet view of
   the parsed rows. Behavior:
+  - **A row that matches an existing transaction renames it, never duplicates it.**
+    `buildStaging` keys the ledger on date + exact amount only — not wording — because a
+    transaction added by hand ahead of the statement rarely carries the bank's title.
+    A match is flagged (warning row tint, `DUP` badge, `matchedTxId` on the staging row)
+    and selected by default; on commit it becomes
+    `FCStore.update(matchedTxId, {description, merchant, descriptionOriginal})` and no
+    create, so the amount is neither doubled nor removed and category, account, date and
+    tags stay exactly as filed. Untick the row, or **Exclude duplicates**, to leave the
+    existing transaction alone entirely.
   - **Balance rows are skipped.** `detectSkipRows` flags rows whose column count is < 70%
     of the modal — typically the opening / closing balance summary lines bank exports
     bookend their CSV with. The captured open/close numbers surface in a banner above
