@@ -58,9 +58,10 @@ window.FC.TransactionsScreen = function TransactionsScreen({
   const allTxs = React.useMemo(() => {
     return (data.transactions || []).map(t => {
       const acct = t.accountId && accountByAny[t.accountId] || t.account && accountByAny[t.account];
-      if (acct && acct.name && t.account !== acct.name) {
+      if (acct && (acct.type || acct.name && t.account !== acct.name)) {
         return Object.assign({}, t, {
-          account: acct.name
+          account: acct.name || t.account,
+          accountType: acct.type
         });
       }
       return t;
@@ -578,6 +579,23 @@ function FilterChip({
     }
   }, opt)))));
 }
+
+// Color by account type so the account a row belongs to reads at a glance,
+// same {bg, fg} pattern as StatusPill's status map in atoms.jsx.
+const ACCOUNT_TYPE_COLOR = {
+  checking: {
+    bg: 'var(--info-soft)',
+    fg: 'var(--info)'
+  },
+  savings: {
+    bg: 'var(--positive-soft)',
+    fg: 'var(--positive)'
+  },
+  brokerage: {
+    bg: 'var(--warning-soft)',
+    fg: 'var(--warning)'
+  }
+};
 function TxRow({
   tx,
   blurred,
@@ -590,6 +608,10 @@ function TxRow({
   const compact = density === 'compact';
   const py = compact ? 8 : 12;
   const baseAmount = tx.currencyConverted ?? tx.amount;
+  const accountColor = ACCOUNT_TYPE_COLOR[tx.accountType] || {
+    bg: 'var(--accent-tint)',
+    fg: 'var(--accent)'
+  };
   return /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
@@ -711,12 +733,18 @@ function TxRow({
       whiteSpace: 'nowrap'
     }
   }, tx.category), /*#__PURE__*/React.createElement("span", {
+    title: tx.accountType ? tx.accountType[0].toUpperCase() + tx.accountType.slice(1) + ' account' : undefined,
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
+      padding: '2px 8px',
+      borderRadius: 999,
+      background: accountColor.bg,
+      color: accountColor.fg,
+      fontSize: 12,
+      fontWeight: 700,
       whiteSpace: 'nowrap',
       overflow: 'hidden',
-      textOverflow: 'ellipsis'
+      textOverflow: 'ellipsis',
+      minWidth: 0
     }
   }, tx.account, tx.card ? ` · ${tx.card}` : '')), /*#__PURE__*/React.createElement("span", {
     className: "tabular",

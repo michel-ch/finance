@@ -48,8 +48,8 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
     return (data.transactions || []).map(t => {
       const acct = (t.accountId && accountByAny[t.accountId])
         || (t.account && accountByAny[t.account]);
-      if (acct && acct.name && t.account !== acct.name) {
-        return Object.assign({}, t, { account: acct.name });
+      if (acct && (acct.type || (acct.name && t.account !== acct.name))) {
+        return Object.assign({}, t, { account: acct.name || t.account, accountType: acct.type });
       }
       return t;
     });
@@ -381,11 +381,20 @@ function FilterChip({ label, value, options, onChange }) {
   );
 }
 
+// Color by account type so the account a row belongs to reads at a glance,
+// same {bg, fg} pattern as StatusPill's status map in atoms.jsx.
+const ACCOUNT_TYPE_COLOR = {
+  checking:  { bg: 'var(--info-soft)',    fg: 'var(--info)' },
+  savings:   { bg: 'var(--positive-soft)', fg: 'var(--positive)' },
+  brokerage: { bg: 'var(--warning-soft)', fg: 'var(--warning)' },
+};
+
 function TxRow({ tx, blurred, density, selected, onToggle, payslip }) {
   const isTransfer = tx.transfer;
   const compact = density === 'compact';
   const py = compact ? 8 : 12;
   const baseAmount = tx.currencyConverted ?? tx.amount;
+  const accountColor = ACCOUNT_TYPE_COLOR[tx.accountType] || { bg: 'var(--accent-tint)', fg: 'var(--accent)' };
   return (
     <div style={{
       display: 'grid',
@@ -449,7 +458,14 @@ function TxRow({ tx, blurred, density, selected, onToggle, payslip }) {
           fontSize: 11, color: 'var(--text-secondary)', fontWeight: 500,
           whiteSpace: 'nowrap',
         }}>{tx.category}</span>
-        <span style={{ fontSize: 11, color: 'var(--text-tertiary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <span
+          title={tx.accountType ? tx.accountType[0].toUpperCase() + tx.accountType.slice(1) + ' account' : undefined}
+          style={{
+            padding: '2px 8px', borderRadius: 999,
+            background: accountColor.bg, color: accountColor.fg,
+            fontSize: 12, fontWeight: 700,
+            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0,
+          }}>
           {tx.account}{tx.card ? ` · ${tx.card}` : ''}
         </span>
       </div>
