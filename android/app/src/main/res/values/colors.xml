@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Glass dark page background and teal accent, from webapp/tokens.css -->
+    <color name="finch_bg">#0C0A09</color>
+    <color name="finch_accent">#14B8A6</color>
+    <color name="finch_ink">#FAFAF9</color>
+    <color name="ic_launcher_bg">#FFFFFF</color>
+</resources>

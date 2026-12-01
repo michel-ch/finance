@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bare window: the web app paints everything, including its own header. -->
+    <style name="Theme.Finch" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/finch_bg</item>
+        <item name="android:statusBarColor">@color/finch_bg</item>
+        <item name="android:navigationBarColor">@color/finch_bg</item>
+        <item name="colorPrimary">@color/finch_accent</item>
+        <item name="colorAccent">@color/finch_accent</item>
+    </style>
+</resources>
