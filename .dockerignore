@@ -1,0 +1,16 @@
+# Build context for server/Dockerfile is the repo root. Allow-list: only what
+# the Dockerfile COPYs enters the context, so a new local file (screenshots,
+# notes, keys) can never leak into it by default.
+*
+!webapp
+!online/src
+!tests/build-jsx.mjs
+!tests/build-web.mjs
+!server/build-deps
+!server/package.json
+!server/package-lock.json
+!server/src
+!server/db
+**/node_modules
+**/__pycache__
+**/*.pyc

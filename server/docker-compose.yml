@@ -1,0 +1,133 @@
+# Online Finch: one origin (Caddy, automatic HTTPS) in front of the app
+# container, which serves both the web bundle and /api, backed by Postgres.
+# Secrets are files under ./secrets/ (gitignored), never environment strings.
+# FN_DOMAIN and the signup settings come from ./.env (see .env.example).
+#
+# postgres and caddy images pin the major version: patch releases arrive on
+# `docker compose pull`. The app's Node base image only refreshes with
+# `docker compose build --pull app` (see README "Update").
+#
+# Hardening: every service drops all capabilities and adds back only what it
+# needs, cannot gain privileges, and has memory/CPU/process caps. Postgres sits
+# on an internal network that only the app joins; Caddy cannot reach it.
+# `node ../tests/compose-check.mjs` fails if any of this is undone.
+
+name: finch   # fixed project name: the volume is finch_pgdata whatever the folder is called
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    <<: [*logging, *hardening]
+    # The entrypoint starts as root, fixes data-dir ownership and reads the
+    # password file, then drops to the postgres user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 200
+    networks: [back]
+    environment:
+      POSTGRES_USER: finch
+      POSTGRES_DB: finch
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finch -d finch"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    # Tagged so a deploy can keep the previous build: see README "Update and rollback".
+    image: finch-app:${FN_RELEASE:-current}
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    <<: [*logging, *hardening]
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 1g      # headroom for loading a near-quota (50 MB) account
+    cpus: 1.0
+    pids_limit: 200
+    networks: [front, back]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL_FILE: /run/secrets/database_url
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      TRUST_PROXY: 1   # Caddy is the one hop in front; it overwrites X-Forwarded-For
+      # Who may create an account (from ./.env). Closed unless .env opens it:
+      # for your first signup set FN_SIGNUP_ENABLED=1 and FN_ALLOWED_EMAILS to
+      # your address(es). Login is unaffected.
+      SIGNUP_ENABLED: ${FN_SIGNUP_ENABLED:-0}
+      ALLOWED_EMAILS: ${FN_ALLOWED_EMAILS:-}
+    secrets:
+      - database_url
+      - jwt_secret
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    <<: [*logging, *hardening]
+    cap_add: [NET_BIND_SERVICE]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 100
+    networks: [front]
+    environment:
+      FN_DOMAIN: ${FN_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+
+networks:
+  front:
+  back:
+    internal: true   # no route out, and only the app and postgres are on it
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  database_url:
+    file: ./secrets/database_url
+  jwt_secret:
+    file: ./secrets/jwt_secret
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

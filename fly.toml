@@ -1,0 +1,54 @@
+# Online Finch on Fly.io, the API app: one Machine runs server/fly/Dockerfile
+# (web bundle + API on one origin); Fly Proxy terminates TLS in front of it.
+# Postgres is a second app, server/fly/db/fly.toml, so each can be updated
+# and restarted on its own. Deploy from the repo root: `fly deploy`. Steps:
+# server/README.md "Deploy on Fly.io". `npm run check:fly` (in tests/) fails
+# if either file loses its hardening.
+#
+# Secrets are NOT in this file. Set them once with `fly secrets set`:
+#   JWT_SECRET, DATABASE_URL, and ALLOWED_EMAILS for the first signup.
+
+app = "CHANGE-ME"          # app names are global on Fly: pick yours (`fly apps create <name>`)
+primary_region = "cdg"     # Paris
+
+[build]
+  dockerfile = "server/fly/Dockerfile"   # build context is the repo root (.dockerignore allow-list)
+
+[env]
+  NODE_ENV = "production"
+  PORT = "3000"
+  # Fly Proxy is the one hop in front: trust it for X-Forwarded-Proto. The
+  # client address comes from Fly-Client-IP, because the last X-Forwarded-For
+  # entry on Fly is the app's own address.
+  TRUST_PROXY = "1"
+  CLIENT_IP_HEADER = "Fly-Client-IP"
+  # No Caddy here, so the app sends HSTS and writes the access log (`fly logs`).
+  HSTS = "1"
+  ACCESS_LOG = "1"
+  # Closed. For your first signup: `fly secrets set ALLOWED_EMAILS=<you>` and
+  # set this to "1" for one deploy, then back to "0".
+  SIGNUP_ENABLED = "0"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"    # a personal server sleeps when idle and wakes on the next request
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 100
+    hard_limit = 200
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/health"         # checks the database too
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "1gb"                 # headroom for loading a near-quota (50 MB) account

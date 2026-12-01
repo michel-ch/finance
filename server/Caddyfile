@@ -1,0 +1,33 @@
+{
+	# No admin API: config only changes by editing this file and restarting.
+	admin off
+	servers {
+		# Slow-client protection; read_body leaves room for a 16 MB upload.
+		timeouts {
+			read_header 10s
+			read_body 2m
+			idle 2m
+		}
+	}
+}
+
+{$FN_DOMAIN:localhost} {
+	encode zstd gzip
+	# Just above the app's largest body (16 MB on /api/data), so oversized
+	# requests stop here instead of reaching Node.
+	request_body {
+		max_size 17MB
+	}
+	# Access log for incident response. Caddy redacts Cookie, Set-Cookie and
+	# Authorization by default; the API takes no query strings.
+	log {
+		output stdout
+		format json
+	}
+	# HSTS only on a real domain: a browser that once saw it on https://localhost
+	# would force-upgrade every other localhost app (the offline dev server) for a year.
+	@real not host localhost
+	header @real Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header -Server
+	reverse_proxy app:3000
+}

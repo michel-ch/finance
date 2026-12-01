@@ -1,0 +1,9 @@
+{
+  "name": "finch-build-deps",
+  "private": true,
+  "description": "Only what the Docker build stage runs (tests/build-jsx.mjs): Babel with preset-react. Versions match tests/package-lock.json. See server/Dockerfile.",
+  "devDependencies": {
+    "@babel/core": "7.29.7",
+    "@babel/preset-react": "7.29.7"
+  }
+}

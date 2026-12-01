@@ -1,0 +1,24 @@
+# The database app for online Finch on Fly.io: Postgres 16 on a volume.
+# Deploy from the repo root: `fly deploy server/fly/db --ha=false`.
+# No [http_service] and no [[services]]: Fly gives this app no public address,
+# so it is reachable only from your other Fly apps, at <app>.internal:5432.
+# The password is NOT here: `fly secrets set POSTGRES_PASSWORD=...`
+# (server/README.md "Deploy on Fly.io").
+
+app = "CHANGE-ME-db"       # pick yours; the API's DATABASE_URL points at <this>.internal
+primary_region = "cdg"     # Paris, same as the API
+kill_signal = "SIGINT"     # Postgres fast shutdown
+kill_timeout = 60
+
+[build]
+  dockerfile = "Dockerfile"
+
+# The database files. One volume on one host: keep your own off-site dump.
+[mounts]
+  source = "finch_pgdata"
+  destination = "/data"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "512mb"

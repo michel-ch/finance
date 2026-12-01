@@ -1,0 +1,233 @@
+{
+  "info": {
+    "name": "Finch online API",
+    "_postman_id": "f1a3c6e2-7b4d-4e0a-9c1d-finch-online-api",
+    "description": "End-to-end run of the Finch online server (server/). Run the folder top to bottom: it signs up a fresh account, exercises every endpoint, checks the security guards, then deletes the account. Needs the server on {{baseUrl}} with COOKIE_SECURE=0 when it is plain http (the cookie is HttpOnly and handled by the Postman/newman cookie jar).\n\nStart one locally: `cd server && cp .env.example .env` (set JWT_SECRET) `&& npm run dev`.\nRun headless: `npx newman run docs/postman/finch-online.postman_collection.json --env-var baseUrl=http://localhost:3000`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "email", "value": "" },
+    { "key": "password", "value": "correct horse battery staple" },
+    { "key": "newPassword", "value": "a brand new passphrase 2026" },
+    { "key": "userId", "value": "" },
+    { "key": "txKey", "value": "" },
+    { "key": "version", "value": "" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every state-changing call must carry the CSRF header; the one request that",
+          "// checks the guard removes it again in its own pre-request script.",
+          "pm.request.headers.upsert({ key: 'X-Requested-With', value: 'FinchOnline' });",
+          "if (pm.request.body && pm.request.body.mode === 'raw') {",
+          "  pm.request.headers.upsert({ key: 'Content-Type', value: 'application/json' });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/health" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('200 + {status: ok}', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ok'); });",
+        "pm.test('security headers present', () => { pm.response.to.have.header('Content-Security-Policy'); pm.response.to.have.header('X-Content-Type-Options', 'nosniff'); pm.expect(pm.response.headers.has('X-Powered-By')).to.be.false; });"
+      ] } }]
+    },
+    {
+      "name": "02 Signup",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+          "if (!pm.collectionVariables.get('email')) pm.collectionVariables.set('email', 'postman-' + Date.now() + '@example.com');"
+        ] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('201 with the account and its profile', () => {",
+          "  pm.response.to.have.status(201);",
+          "  const b = pm.response.json();",
+          "  pm.expect(b.user.email).to.eql(pm.collectionVariables.get('email').toLowerCase());",
+          "  pm.expect(b.profile.name).to.eql('Postman');",
+          "  pm.expect(b.dataRev).to.eql(0);",
+          "  pm.collectionVariables.set('userId', b.user.id);",
+          "  pm.collectionVariables.set('txKey', 'fc.data.' + b.user.id + '.transactions');",
+          "});",
+          "pm.test('session cookie is HttpOnly + SameSite=Strict', () => { const c = pm.response.headers.get('Set-Cookie'); pm.expect(c).to.match(/fc_session=/); pm.expect(c).to.include('HttpOnly'); pm.expect(c).to.include('SameSite=Strict'); });"
+        ] } }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/auth/signup",
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"profile\": { \"name\": \"Postman\", \"baseCurrency\": \"EUR\", \"activeCurrencies\": [\"EUR\", \"USD\"] }\n}", "options": { "raw": { "language": "json" } } }
+      }
+    },
+    {
+      "name": "03 Signup again (duplicate email, case-insensitive) → 409",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.variables.set('emailUpper', pm.collectionVariables.get('email').toUpperCase());"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409 email_taken', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().error).to.eql('email_taken'); });"] } }
+      ],
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/signup", "body": { "mode": "raw", "raw": "{ \"email\": \" {{emailUpper}} \", \"password\": \"{{password}}\" }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "04 Signup with a short password → 400",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400 weak_password', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.eql('weak_password'); });"] } }],
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/signup", "body": { "mode": "raw", "raw": "{ \"email\": \"short-{{$timestamp}}@example.com\", \"password\": \"short\" }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "05 Me",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('200, same account, no caching', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().user.id).to.eql(pm.collectionVariables.get('userId')); pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'); });"
+      ] } }],
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/me" }
+    },
+    {
+      "name": "06 Patch profile",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('merged, earlier fields kept', () => { pm.response.to.have.status(200); const p = pm.response.json().profile; pm.expect(p.onboarded).to.eql(true); pm.expect(p.name).to.eql('Postman'); });"
+      ] } }],
+      "request": { "method": "PATCH", "url": "{{baseUrl}}/api/auth/profile", "body": { "mode": "raw", "raw": "{ \"onboarded\": true, \"theme\": \"light\" }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "07 CSRF guard: PATCH without the header → 403",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.request.headers.remove('X-Requested-With');"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('403 csrf', () => { pm.response.to.have.status(403); pm.expect(pm.response.json().error).to.eql('csrf'); });"] } }
+      ],
+      "request": { "method": "PATCH", "url": "{{baseUrl}}/api/auth/profile", "body": { "mode": "raw", "raw": "{ \"theme\": \"dark\" }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "08 CSRF guard: cross-origin Origin → 403",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('403 csrf', () => { pm.response.to.have.status(403); });"] } }],
+      "request": { "method": "PATCH", "url": "{{baseUrl}}/api/auth/profile", "header": [{ "key": "Origin", "value": "https://evil.example" }], "body": { "mode": "raw", "raw": "{ \"theme\": \"dark\" }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "09 Bulk put (first write)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('version 1, rev 1, no conflicts', () => {",
+        "  pm.response.to.have.status(200);",
+        "  const b = pm.response.json(), k = pm.collectionVariables.get('txKey');",
+        "  pm.expect(b.results[k].version).to.eql(1);",
+        "  pm.expect(b.rev).to.eql(1);",
+        "  pm.expect(b.conflicts).to.eql({});",
+        "  pm.collectionVariables.set('version', b.results[k].version);",
+        "});"
+      ] } }],
+      "request": { "method": "PUT", "url": "{{baseUrl}}/api/data/bulk", "body": { "mode": "raw", "raw": "{ \"items\": [ { \"key\": \"{{txKey}}\", \"value\": [ { \"id\": \"t1\", \"date\": \"2026-11-01\", \"description\": \"Coffee\", \"amount\": -3.5 } ] }, { \"key\": \"fc.data.{{userId}}.accounts\", \"value\": [ { \"id\": \"a1\", \"name\": \"Checking\", \"balance\": 100 } ] } ] }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "10 Get all data",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('both keys back, under this account only', () => {",
+        "  pm.response.to.have.status(200);",
+        "  const b = pm.response.json(), uid = pm.collectionVariables.get('userId');",
+        "  pm.expect(b.rev).to.eql(1);",
+        "  pm.expect(b.items[pm.collectionVariables.get('txKey')].value[0].id).to.eql('t1');",
+        "  pm.expect(Object.keys(b.items).every(k => k.startsWith('fc.data.' + uid + '.'))).to.be.true;",
+        "});"
+      ] } }],
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/data" }
+    },
+    {
+      "name": "11 Get rev",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('rev 1', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().rev).to.eql(1); });"] } }],
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/data/rev" }
+    },
+    {
+      "name": "12 Bulk put with the right baseVersion → version 2",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('accepted', () => { pm.response.to.have.status(200); const b = pm.response.json(); pm.expect(b.results[pm.collectionVariables.get('txKey')].version).to.eql(2); pm.expect(b.rev).to.eql(2); });"
+      ] } }],
+      "request": { "method": "PUT", "url": "{{baseUrl}}/api/data/bulk", "body": { "mode": "raw", "raw": "{ \"items\": [ { \"key\": \"{{txKey}}\", \"value\": [ { \"id\": \"t1\" }, { \"id\": \"t2\" } ], \"baseVersion\": {{version}} } ] }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "13 Bulk put with a stale baseVersion → conflict, nothing overwritten",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('conflict carries the current value; rev unchanged', () => {",
+        "  pm.response.to.have.status(200);",
+        "  const b = pm.response.json(), k = pm.collectionVariables.get('txKey');",
+        "  pm.expect(b.results).to.eql({});",
+        "  pm.expect(b.conflicts[k].version).to.eql(2);",
+        "  pm.expect(b.conflicts[k].value.length).to.eql(2);",
+        "  pm.expect(b.rev).to.eql(2);",
+        "});"
+      ] } }],
+      "request": { "method": "PUT", "url": "{{baseUrl}}/api/data/bulk", "body": { "mode": "raw", "raw": "{ \"items\": [ { \"key\": \"{{txKey}}\", \"value\": [ \"from a stale device\" ], \"baseVersion\": 1 } ] }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "14 Key outside the account namespace → 400",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400 invalid_key', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.eql('invalid_key'); });"] } }],
+      "request": { "method": "PUT", "url": "{{baseUrl}}/api/data/bulk", "body": { "mode": "raw", "raw": "{ \"items\": [ { \"key\": \"fc.session.v1\", \"value\": { \"profileId\": \"x\" } } ] }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "15 Prototype-pollution payload → 400",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400 invalid_value', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.eql('invalid_value'); });"] } }],
+      "request": { "method": "PUT", "url": "{{baseUrl}}/api/data/bulk", "body": { "mode": "raw", "raw": "{ \"items\": [ { \"key\": \"{{txKey}}\", \"value\": [ { \"__proto__\": { \"admin\": true } } ] } ] }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "16 Delete a key",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('rev bumped to 3', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().rev).to.eql(3); });"] } }],
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/api/data/fc.data.{{userId}}.accounts" }
+    },
+    {
+      "name": "17 Edit built on the deleted key → conflict value null",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('the deletion wins', () => { pm.response.to.have.status(200); const c = pm.response.json().conflicts['fc.data.' + pm.collectionVariables.get('userId') + '.accounts']; pm.expect(c).to.eql({ value: null, version: 0 }); });"
+      ] } }],
+      "request": { "method": "PUT", "url": "{{baseUrl}}/api/data/bulk", "body": { "mode": "raw", "raw": "{ \"items\": [ { \"key\": \"fc.data.{{userId}}.accounts\", \"value\": [ \"edited after delete\" ], \"baseVersion\": 1 } ] }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "18 Login with the wrong password → 401",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401 invalid_credentials', () => { pm.response.to.have.status(401); pm.expect(pm.response.json().error).to.eql('invalid_credentials'); });"] } }],
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/login", "body": { "mode": "raw", "raw": "{ \"email\": \"{{email}}\", \"password\": \"not the password at all\" }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "19 Login with an unknown email → identical 401",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('same body as a wrong password', () => { pm.response.to.have.status(401); pm.expect(pm.response.json()).to.eql({ error: 'invalid_credentials', message: 'Wrong email or password.' }); });"] } }],
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/login", "body": { "mode": "raw", "raw": "{ \"email\": \"nobody-{{$timestamp}}@example.com\", \"password\": \"{{password}}\" }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "20 Change password",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 and a fresh cookie', () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Set-Cookie')).to.match(/fc_session=/); });"] } }],
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/password", "body": { "mode": "raw", "raw": "{ \"current\": \"{{password}}\", \"next\": \"{{newPassword}}\" }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "21 Logout (revokes every session)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200, cookie cleared', () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Set-Cookie')).to.include('Max-Age=0'); });"] } }],
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/logout", "body": { "mode": "raw", "raw": "{}", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "22 Me after logout → 401",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }],
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/me" }
+    },
+    {
+      "name": "23 Data without a session → 401",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }],
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/data" }
+    },
+    {
+      "name": "24 Login with the new password",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200, data still there', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().dataRev).to.eql(3); });"] } }],
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/login", "body": { "mode": "raw", "raw": "{ \"email\": \"{{email}}\", \"password\": \"{{newPassword}}\" }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "25 Delete account (wrong password) → 401",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }],
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/api/auth/account", "body": { "mode": "raw", "raw": "{ \"password\": \"{{password}}\" }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "26 Delete account",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200)); pm.collectionVariables.set('email', ''); pm.collectionVariables.set('userId', '');"] } }],
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/api/auth/account", "body": { "mode": "raw", "raw": "{ \"password\": \"{{newPassword}}\" }", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "27 Me after deletion → 401",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }],
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/me" }
+    }
+  ]
+}
