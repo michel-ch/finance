@@ -4,8 +4,8 @@
 *
 !webapp
 !online/src
-!tests/build-jsx.mjs
-!tests/build-web.mjs
+!tests/scripts/build-jsx.mjs
+!tests/scripts/build-web.mjs
 !server/build-deps
 !server/package.json
 !server/package-lock.json

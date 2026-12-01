@@ -20,8 +20,9 @@ import presetReact from '@babel/preset-react';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
-const rootArg = args.includes('--root') ? args[args.indexOf('--root') + 1] : join(HERE, '..');
-const ROOT = resolve(HERE, rootArg);
+const rootArg = args.includes('--root') ? args[args.indexOf('--root') + 1] : join(HERE, '..', '..');
+// --root is relative to where the command runs (tests/), not to this file.
+const ROOT = resolve(rootArg);
 const SRC_DIRS = ['webapp/components', 'webapp/desktop'];
 const OUT = join(ROOT, 'webapp', 'build');
 
@@ -31,7 +32,7 @@ export function compile(source, relPath) {
     presets: [[presetReact, { runtime: 'classic' }]],
     babelrc: false, configFile: false, sourceMaps: false, compact: false, comments: true,
   });
-  return '// Generated from ' + relPath.replace(/\\/g, '/') + ' by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.\n' + code + '\n';
+  return '// Generated from ' + relPath.replace(/\\/g, '/') + ' by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.\n' + code + '\n';
 }
 
 export function sources(root = ROOT) {

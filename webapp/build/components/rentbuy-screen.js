@@ -1,4 +1,4 @@
-// Generated from webapp/components/rentbuy-screen.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/components/rentbuy-screen.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Rent vs. Buy screen — FC.RentBuyScreen.
 //
 // A what-if calculator over FCRentBuy. It reads three values from the user's

@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
-const SHOTS_DIR  = path.join(__dirname, 'screenshots', 'qa-auth');
-const REPORT     = path.join(__dirname, 'qa-auth-report.json');
+const SHOTS_DIR  = path.join(__dirname, '..', 'screenshots', 'qa-auth');
+const REPORT     = path.join(__dirname, '..', 'qa-auth-report.json');
 
 if (!fs.existsSync(SHOTS_DIR)) fs.mkdirSync(SHOTS_DIR, { recursive: true });
 
@@ -113,7 +113,7 @@ function track(name, fn) {
           testName: name, page: '?',
           expected: 'test to pass',
           actual: e.message.split('\n')[0].slice(0, 200),
-          filePath: 'tests/qa-auth.spec.mjs',
+          filePath: 'tests/e2e/qa-auth.spec.mjs',
           severity: 'high',
         });
       }

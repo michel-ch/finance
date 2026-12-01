@@ -19,7 +19,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ROOT = resolve(HERE, '..');
+const ROOT = resolve(HERE, '..', '..');
 const SRC = join(ROOT, 'webapp');
 const CACHE = join(ROOT, 'web', '.vendor-cache');
 const ANDROID_WWW = join(ROOT, 'android', 'app', 'src', 'main', 'assets', 'www');

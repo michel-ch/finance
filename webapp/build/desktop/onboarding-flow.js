@@ -1,4 +1,4 @@
-// Generated from webapp/desktop/onboarding-flow.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/desktop/onboarding-flow.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Onboarding flow — overrides window.FC.OnboardingScreen with the wired,
 // 4-step persistence flow (master-spec §18.1 plus the savings target). Loaded after extra-screens.jsx.
 //

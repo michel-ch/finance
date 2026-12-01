@@ -1,5 +1,5 @@
 // Fails if server/docker-compose.yml loses its hardening (see
-// docs/deploy-audit-2026-11-07.md). Resolves the file with an empty env file so
+// docs/audits/deploy-audit-2026-11-07.md). Resolves the file with an empty env file so
 // the defaults are what is checked, not a local .env. Needs only the docker
 // CLI (`docker compose config` does not talk to the daemon).
 //   node compose-check.mjs        (from tests/; part of the pre-deployment checklist)
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SERVER = join(dirname(fileURLToPath(import.meta.url)), '..', 'server');
+const SERVER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'server');
 const emptyEnv = join(mkdtempSync(join(tmpdir(), 'finch-compose-')), 'empty.env');
 writeFileSync(emptyEnv, '');
 const c = JSON.parse(execFileSync('docker', ['compose', '--env-file', emptyEnv, 'config', '--format', 'json'], { cwd: SERVER, encoding: 'utf8' }));

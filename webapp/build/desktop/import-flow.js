@@ -1,4 +1,4 @@
-// Generated from webapp/desktop/import-flow.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/desktop/import-flow.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Import flow — 3-step CSV → staging → commit pipeline.
 // Per master-spec §18.5 + §6: Source select → Column map → Review staging.
 // Overrides window.FC.ImportScreen (load AFTER extra-screens.jsx).

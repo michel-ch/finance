@@ -1,7 +1,7 @@
 # Why sidebar navigation is slow (measured 2026-10-11)
 
 Status: fixes 1 to 6 applied the same day. Fix 5 (offline precompile into committed
-`webapp/build/`, `tests/build-jsx.mjs`) superseded fix 1 and removed Babel-standalone
+`webapp/build/`, `tests/scripts/build-jsx.mjs`) superseded fix 1 and removed Babel-standalone
 from every page; the "no build step" rule became "one compile step, no bundler". Fix 7
 (service worker) is unnecessary once nothing is transpiled at run time.
 

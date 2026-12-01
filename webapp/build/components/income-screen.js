@@ -1,4 +1,4 @@
-// Generated from webapp/components/income-screen.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/components/income-screen.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Income screen — FC.IncomeScreen.
 //
 // What a payslip says against what the bank saw. The waterfall from gross to

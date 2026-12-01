@@ -49,7 +49,7 @@ const { MoneyDisplay, Sparkline, Icon } = window.FC;
 ## Design system (2026-11)
 
 `webapp/tokens.css` is the vocabulary; components use it instead of literals.
-`tests/ui-system.spec.mjs` guards the parts a screen cannot opt out of.
+`tests/e2e/ui-system.spec.mjs` guards the parts a screen cannot opt out of.
 
 - **Contrast.** Every text token and every status ink clears WCAG AA (4.5:1) on `--bg`,
   `--surface` and `--surface-sunken` in all six style x theme pairs. Status colours as
@@ -469,4 +469,4 @@ The audit (`tests/`) flagged these as not yet extracted into shared atoms:
 - `Sheet` — for filters / multi-select; not yet implemented.
 - A shared `Modal` / `BottomSheet` — each modal redefines its own backdrop wrapper.
 
-These are tracked in `roadmap.md`.
+These are tracked in `plans/roadmap.md`.

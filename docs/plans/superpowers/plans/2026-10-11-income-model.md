@@ -77,7 +77,7 @@ looks for the five labelled amounts (regexes per label family: `SALAIRE BRUT`,
 `TOTAL COTISATIONS`, `NET IMPOSABLE`, `IMPOT SUR LE REVENU PRELEVE A LA SOURCE`,
 `NET A PAYER`) and the period. Unrecognised layouts fall back to a five-field form
 prefilled with whatever was found. Fixture: a synthetic French bulletin generated
-like `tests/fixtures/statement.pdf`.
+like `tests/e2e/fixtures/statement.pdf`.
 
 ## Phases
 

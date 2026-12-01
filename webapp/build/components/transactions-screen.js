@@ -1,4 +1,4 @@
-// Generated from webapp/components/transactions-screen.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/components/transactions-screen.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Transactions screen — search, filters, grouped-by-day list, multi-currency rows.
 
 var {

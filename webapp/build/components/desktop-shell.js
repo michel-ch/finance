@@ -1,4 +1,4 @@
-// Generated from webapp/components/desktop-shell.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/components/desktop-shell.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Desktop shell — sidebar nav + header. Hosts the active screen as children.
 //
 // Responsive: >=1024 full sidebar, 700-1023 an icon-only rail, <700 the rail

@@ -3,7 +3,7 @@
 The backend of the **online version** of Finch: email + password accounts and
 server-stored data, serving the online web bundle and the API from one origin.
 The offline version (`../web/`, `../android/`) does not use any of this. Design
-and the reasoning behind it: `../docs/server-plan.md`.
+and the reasoning behind it: `../docs/plans/server-plan.md`.
 
 - `src/app.js` — Express app: `/api/auth/*` (signup, login, logout — revokes
   every session of the account —, me, profile patch, password change, account
@@ -43,7 +43,7 @@ compose deployment sets `TRUST_PROXY=1` for the Caddy hop), no request bodies in
 logs, non-root container, secrets read from files, authentication before body
 parsing on `/api/data`.
 
-Known and accepted (see `docs/server-plan.md` "Open decisions"): signup returns
+Known and accepted (see `docs/plans/server-plan.md` "Open decisions"): signup returns
 409 for a taken email (an existence oracle, rate-limited per IP; closing it
 needs an email-verification flow), and session revocation is all-or-nothing (no
 per-token `jti`), so signing out a single lost device logs the account out
@@ -85,7 +85,7 @@ mkdir -p secrets
 # before dropping privileges. Nobody else on the host should read any.
 sudo chown 1000:1000 secrets/jwt_secret secrets/database_url
 sudo chmod 600 secrets/*
-node ../tests/compose-check.mjs                # hardening still in place (needs node + docker CLI only)
+node ../tests/scripts/compose-check.mjs                # hardening still in place (needs node + docker CLI only)
 docker compose up -d --build
 curl https://your.domain.example/api/health    # -> {"status":"ok"} (checks the database too)
 ```
@@ -142,8 +142,8 @@ What differs from the compose stack:
   off-site backup (below).
 
 `npm run check:fly` in `tests/` fails if the hardening of either app is
-removed. Audit: `docs/fly-audit-plan.md`, results in
-`docs/fly-audit-2026-11-11.md`.
+removed. Audit: `docs/audits/fly-audit-plan.md`, results in
+`docs/audits/fly-audit-2026-11-11.md`.
 
 ```bash
 # once, from the repo root, with flyctl installed and `fly auth login` done
@@ -228,7 +228,7 @@ the host: they would put Playwright and newman there. Then on the host:
 
 ```bash
 git pull                                            # the release commit
-node ../tests/compose-check.mjs
+node ../tests/scripts/compose-check.mjs
 /usr/local/bin/finch-backup                         # migrations are forward-only: dump first
 docker tag finch-app:current finch-app:$(date +%F-%H%M)   # keep the running build; never overwritten
 docker compose pull                                 # postgres + caddy patches

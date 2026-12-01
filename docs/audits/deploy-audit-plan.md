@@ -5,7 +5,7 @@ the container stack, the host and the run-time operations follow standard
 practice and leave no exposed surface. Scope: `server/Dockerfile`,
 `server/docker-compose.yml`, `server/Caddyfile`, `.dockerignore`, the secrets
 flow, the host itself, backups, updates and incident response. The application
-code was reviewed separately (`docs/server-plan.md`, "Security review").
+code was reviewed separately (`docs/plans/server-plan.md`, "Security review").
 
 Output: `docs/deploy-audit-<date>.md`. Each check gets **pass / fail / n.a.**,
 the command or file:line that proves it, and for every fail a fix plus a
@@ -107,7 +107,7 @@ Rules while auditing:
 2. The owner picks the fixes. Each fix lands with its check: a compose
    assertion via `docker compose config`, a test, or a checklist line.
 3. Re-run the failed checks and the full test matrix, then update
-   `docs/server-plan.md` "Pre-deployment checklist".
+   `docs/plans/server-plan.md` "Pre-deployment checklist".
 
 Effort: phases 1-2 and 4 can be done locally today. Phases 3, 5 and 6.2 need
 the real host and domain.

@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const SHOTS = path.join(__dirname, 'screenshots');
-const REPORT = path.join(__dirname, 'auth-nav-report.json');
+const SHOTS = path.join(__dirname, '..', 'screenshots');
+const REPORT = path.join(__dirname, '..', 'auth-nav-report.json');
 
 if (!fs.existsSync(SHOTS)) fs.mkdirSync(SHOTS, { recursive: true });
 

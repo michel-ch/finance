@@ -16,10 +16,11 @@ Finance/
 ├── .gitignore                  # Excludes node_modules, test artifacts, Playwright caches
 ├── start.bat                   # Single-command launcher
 ├── down.bat                    # Stops the dev server(s) on ports 8765 / 8766
-├── export_UI/                  # Original design mockups (read-only reference)
-├── screenshots/                # Captured page screenshots — see screenshots/README.md
 ├── docs/                       # You are here
-├── tests/                      # Playwright suites + reports
+│   ├── audits/                 # Dated audits and the plans they ran
+│   ├── plans/                  # Roadmap, server plan, design principles
+│   └── design/                 # export_UI/ (read-only mockups), screenshots/ (see its README.md)
+├── tests/                      # e2e/ Playwright specs, unit/ engine tests, scripts/ build and checks
 └── webapp/                     # The shipped app
     ├── index.html              # Auth-aware splash that routes
     ├── login.html              # Email + password
@@ -74,7 +75,7 @@ Every desktop HTML loads the same script chain:
 auth.js          → defines window.FCAuth (login/logout/PIN/profile)
 store.js         → defines window.FCStore (per-profile CRUD)
 React UMD        → React + ReactDOM
-build/**/*.js    → the screens, compiled offline from the .jsx (tests/build-jsx.mjs)
+build/**/*.js    → the screens, compiled offline from the .jsx (tests/scripts/build-jsx.mjs)
 data.js          → mock seed data on window.FCData
 market.js        → defines window.FCMarket (dated market constants; must precede
                    insights.js and rentbuy.js, which read their defaults from it)
@@ -166,8 +167,8 @@ that one row, while a tx mutation cascades across every dependent row. See
 ## Why one compile step and no bundler
 
 Until 2026-10-11 the browser transpiled the JSX with Babel-standalone; measured, that
-cost 1.1 to 1.5 s of every page load (`docs/perf-audit-2026-10-11.md`). The `.jsx` are
-now compiled offline by `tests/build-jsx.mjs` (Babel, `preset-react` only, deterministic)
+cost 1.1 to 1.5 s of every page load (`docs/audits/perf-audit-2026-10-11.md`). The `.jsx` are
+now compiled offline by `tests/scripts/build-jsx.mjs` (Babel, `preset-react` only, deterministic)
 into `webapp/build/`, which is committed. So there is still no `package.json` for the
 app, no bundler and nothing built at run time: `start.bat` works on a fresh Windows
 install with just Python. The cost moved to the developer: edit a `.jsx`, run
@@ -192,7 +193,7 @@ change. The demo build uses port 8766 with the same wrapper.
 
 The server is a passive static file host. There is no backend in the offline version;
 the online version swaps `auth.js` for a server-backed one and adds `server/` (see
-`docs/server-plan.md`) — everything else in this document applies to both.
+`docs/plans/server-plan.md`) — everything else in this document applies to both.
 
 ## What `down.bat` does
 

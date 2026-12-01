@@ -171,7 +171,7 @@ Delete A and V, then assert `/me` returns 401 for both cookies.
 Postman cannot prove these, so they stay elsewhere:
 - timing-equality: a Node script, statistical;
 - races: a Node script;
-- TLS configuration: testssl, in `docs/deploy-audit-plan.md`;
+- TLS configuration: testssl, in `docs/audits/deploy-audit-plan.md`;
 - browser-only behaviour (CSP enforcement, cookie isolation): Playwright
   `online-flows.spec.mjs`.
 
@@ -181,7 +181,7 @@ Postman cannot prove these, so they stay elsewhere:
 2. Folders 1, 2 and 8 first (highest impact), then 3, 4, 10 and the rest.
 3. Run it. Each failure is triaged as a real hole (regression test plus fix,
    after the owner picks) or a wrong expectation (fix the request).
-4. Update `docs/postman/README.md`, `docs/server-plan.md` and the verification
+4. Update `docs/postman/README.md`, `docs/plans/server-plan.md` and the verification
    matrix.
 
 Estimate: about 150 requests.

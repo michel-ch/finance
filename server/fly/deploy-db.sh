@@ -107,7 +107,7 @@ fi
 
 # ---- optionally the Postgres image (the volume, and so the data, is kept) ----
 if [ "$IMAGE" = 1 ]; then
-  (cd "$ROOT" && node tests/fly-check.mjs && fly deploy server/fly/db --ha=false)
+  (cd "$ROOT" && node tests/scripts/fly-check.mjs && fly deploy server/fly/db --ha=false)
   for _ in $(seq 1 30); do remote "$PSQL -At -c \"SELECT 1\" >/dev/null 2>&1" && break; sleep 2; done
 fi
 [ ${#pending[@]} -gt 0 ] || { echo "Image deployed; no SQL pending."; exit 0; }

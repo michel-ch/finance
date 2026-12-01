@@ -11,7 +11,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 8767;
 
 export default defineConfig({
-  testDir: '.',
+  testDir: './e2e',
   testMatch: 'online-flows.spec.mjs',
   fullyParallel: false,
   workers: 1,
@@ -26,7 +26,7 @@ export default defineConfig({
     navigationTimeout: 20_000,
   },
   webServer: {
-    command: 'node build-jsx.mjs && node build-web.mjs --online && node ../server/src/index.js',
+    command: 'node scripts/build-jsx.mjs && node scripts/build-web.mjs --online && node ../server/src/index.js',
     cwd: __dirname,
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: false,

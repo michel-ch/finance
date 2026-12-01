@@ -60,7 +60,7 @@ test.afterEach(async ({}, testInfo) => {
     pass: testInfo.status === 'passed',
     expected: 'test passed',
     actual: testInfo.status + (testInfo.error?.message ? ': ' + testInfo.error.message.split('\n')[0].slice(0, 200) : ''),
-    filePath: 'tests/qa-pages-1.spec.mjs:' + (testInfo.line || 1),
+    filePath: 'tests/e2e/qa-pages-1.spec.mjs:' + (testInfo.line || 1),
     severity: 'high',
   });
 });

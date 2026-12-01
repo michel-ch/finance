@@ -11,7 +11,7 @@ They adapt the generic context-scope guidance in `AGENTS.md` to this repository.
 - Pick the matching row in `docs/context-scopes.md`.
 - Open only that row's docs, source files, and tests.
 - Use broad `rg` only when the docs do not identify the owner file.
-- Do not scan screenshots, generated reports, or `export_UI/` by default.
+- Do not scan screenshots, generated reports, or `docs/design/export_UI/` by default.
 
 Before opening source, answer:
 
@@ -37,7 +37,7 @@ Before opening source, answer:
 
 - `webapp/` is the shipped implementation.
 - `docs/` is the developer contract and should be updated when behavior changes.
-- `export_UI/` is a reference/mockup area, not a source file owner.
+- `docs/design/export_UI/` is a reference/mockup area, not a source file owner.
 - Screenshots show what was captured, not what business logic should be.
 - If docs and code disagree, verify behavior and either update stale docs or
   make the implementation gap explicit.

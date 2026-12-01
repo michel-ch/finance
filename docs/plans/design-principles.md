@@ -173,7 +173,7 @@ The app-independent list. Section 1 applies it to Finch.
 | Typefaces on the avoid list (rule 4) | Glass and Mono use Geist; Vault uses Space Grotesk (`tokens.css`) |
 | One radius everywhere (rule 30) | tables and list rows inherit card radii |
 
-## 3. Enforcement: `tests/ui-slop.spec.mjs`
+## 3. Enforcement: `tests/e2e/ui-slop.spec.mjs`
 
 One Playwright project that loads every desktop and mobile page on the demo seed and
 fails on any of these, reporting page and element:

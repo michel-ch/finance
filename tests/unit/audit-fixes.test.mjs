@@ -1,4 +1,4 @@
-// Regression tests for the 2026-10-04 audit (docs/superpowers/plans/2026-10-04-audit-fixes.md).
+// Regression tests for the 2026-10-04 audit (docs/plans/superpowers/plans/2026-10-04-audit-fixes.md).
 // Each test was written red against the defect it names.
 // Run from C:\Users\mtx\desktop\Finance\tests:  npm run test:unit
 

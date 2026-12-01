@@ -1,4 +1,4 @@
-// Generated from webapp/components/insights-screen.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/components/insights-screen.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Insights / spending retrospective — FC.InsightsScreen.
 //
 // Section order is deliberate: the screen opens blunt (what you overspent),

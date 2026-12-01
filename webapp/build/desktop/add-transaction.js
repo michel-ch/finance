@@ -1,4 +1,4 @@
-// Generated from webapp/desktop/add-transaction.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/desktop/add-transaction.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Add/Edit Transaction modal — desktop.
 //
 // Per master-spec §18.4 (Add/edit transaction) and §9 (data model).

@@ -1,4 +1,4 @@
-// Generated from webapp/components/mobile-screens.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/components/mobile-screens.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Mobile screens — Home, Forecast, Transactions, plus a generic phone frame.
 // Bottom tab bar, FAB, sheet-style add transaction.
 

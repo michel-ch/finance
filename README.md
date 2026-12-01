@@ -8,7 +8,7 @@ offline into committed scripts (`npm run build:jsx` in `tests/`), and all data l
 server) is described under "Two versions" below.
 
 <p align="center">
-  <img src="screenshots/desktop/01-home.png" alt="Finch home dashboard" width="900">
+  <img src="docs/design/screenshots/desktop/01-home.png" alt="Finch home dashboard" width="900">
 </p>
 
 ## Quick start
@@ -59,7 +59,7 @@ describes: no backend, nothing leaves the device. The **online** version is a se
 product from the same source: email + password accounts, data stored in Postgres
 behind a small API in [`server/`](server/), served from one origin with automatic
 HTTPS via Docker Compose. It differs from the offline bundle by exactly one file
-swapped at build time. Design, trade-offs and status: [`docs/server-plan.md`](docs/server-plan.md);
+swapped at build time. Design, trade-offs and status: [`docs/plans/server-plan.md`](docs/plans/server-plan.md);
 run and deploy: [`server/README.md`](server/README.md).
 
 ## Architecture
@@ -78,7 +78,7 @@ Master flux list and glossary: [`docs/architecture-fluxes.md`](docs/architecture
 The big picture: the User reaches the Browser Runtime, which drives the App
 Logic (auth + store + money engine), which reads and writes Local Storage.
 Nothing crosses the External / Network boundary (offline version; the online version's
-`/api` calls are documented in `docs/server-plan.md`, not in these diagrams).
+`/api` calls are documented in `docs/plans/server-plan.md`, not in these diagrams).
 
 <img src="docs/diagrams/architecture-context.svg" alt="Finch architecture - context (L0)" width="680">
 
@@ -172,10 +172,11 @@ Finance/
 ├── .gitignore             # Excludes node_modules, test artifacts, Playwright caches
 ├── start.bat              # Single-command launcher
 ├── down.bat               # Stops the dev server on 8765 / 8766
-├── export_UI/             # Original design mockups (read-only reference)
-├── screenshots/           # Visual gallery — every page, desktop and mobile
 ├── docs/                  # Developer reference — start at docs/README.md
-├── tests/                 # Playwright suites + engine unit tests
+│   ├── audits/            # Dated audits and the plans they ran
+│   ├── plans/             # Roadmap, server plan, design principles
+│   └── design/            # export_UI/ (read-only mockups) and screenshots/ (every page)
+├── tests/                 # e2e/ Playwright specs, unit/ engine tests, scripts/ build and checks
 └── webapp/                # The shipped app
     ├── index.html         # Auth-aware splash that routes
     ├── auth.js            # Profile + session API (FCAuth)
@@ -195,31 +196,31 @@ Finance/
 ### Accounts — multi-currency tiles, 30-day sparkline, type filter chips
 
 <p align="center">
-  <img src="screenshots/desktop/02-accounts.png" alt="Accounts" width="900">
+  <img src="docs/design/screenshots/desktop/02-accounts.png" alt="Accounts" width="900">
 </p>
 
 ### Transactions — search, account/category/date/currency filters, bulk select with Recategorize & Tag
 
 <p align="center">
-  <img src="screenshots/desktop/04-transactions.png" alt="Transactions" width="900">
+  <img src="docs/design/screenshots/desktop/04-transactions.png" alt="Transactions" width="900">
 </p>
 
 ### Forecast — projection chart, per-account toggles, and an inline "what if I bought this?" simulator
 
 <p align="center">
-  <img src="screenshots/desktop/05-forecast.png" alt="Forecast" width="900">
+  <img src="docs/design/screenshots/desktop/05-forecast.png" alt="Forecast" width="900">
 </p>
 
 ### Goals — progress rings, off-track flagging, and clickable suggestions that actually mutate the goal
 
 <p align="center">
-  <img src="screenshots/desktop/07-goals.png" alt="Goals" width="900">
+  <img src="docs/design/screenshots/desktop/07-goals.png" alt="Goals" width="900">
 </p>
 
 ### Budgets — monthly envelopes with prev/next month, reset to zero, hard-cap badges
 
 <p align="center">
-  <img src="screenshots/desktop/08-budgets.png" alt="Budgets" width="900">
+  <img src="docs/design/screenshots/desktop/08-budgets.png" alt="Budgets" width="900">
 </p>
 
 ### Insights — "Where did I f*** up?" biggest hits, category leaks vs your 3-month average, what the habit compounds to, goal impact, then wins
@@ -237,23 +238,23 @@ simplification the model makes is listed in the UI.
 ### "Can I afford?" simulator — verdict, goal impact, save scenarios, add as planned tx
 
 <p align="center">
-  <img src="screenshots/desktop/06-simulator.png" alt="Simulator" width="900">
+  <img src="docs/design/screenshots/desktop/06-simulator.png" alt="Simulator" width="900">
 </p>
 
 ### Mobile — bottom-tab nav, themed thin scrollbar, working full-page Add screen
 
 <p align="center">
-  <img src="screenshots/mobile/01-home.png" alt="Mobile home" width="220">
+  <img src="docs/design/screenshots/mobile/01-home.png" alt="Mobile home" width="220">
   &nbsp;
-  <img src="screenshots/mobile/02-transactions.png" alt="Mobile activity" width="220">
+  <img src="docs/design/screenshots/mobile/02-transactions.png" alt="Mobile activity" width="220">
   &nbsp;
-  <img src="screenshots/mobile/04-goals.png" alt="Mobile goals" width="220">
+  <img src="docs/design/screenshots/mobile/04-goals.png" alt="Mobile goals" width="220">
   &nbsp;
-  <img src="screenshots/mobile/06-add.png" alt="Mobile add transaction" width="220">
+  <img src="docs/design/screenshots/mobile/06-add.png" alt="Mobile add transaction" width="220">
 </p>
 
 The full gallery — 13 desktop pages, 6 mobile pages, 4 auth/onboarding screens —
-lives in [`screenshots/`](screenshots/README.md), all captured against the demo
+lives in [`screenshots/`](docs/design/screenshots/README.md), all captured against the demo
 data seed. Insights and Rent vs. buy are not in the gallery yet.
 
 ## Documentation
@@ -270,13 +271,13 @@ The complete developer reference lives in [`docs/`](docs/README.md):
 | [`docs/adding-a-page.md`](docs/adding-a-page.md) | Recipe for landing a new desktop or mobile page |
 | [`docs/testing.md`](docs/testing.md) | Playwright suites — how to run, what they cover |
 | [`docs/demo-vs-production.md`](docs/demo-vs-production.md) | The two builds and how to maintain both |
-| [`docs/roadmap.md`](docs/roadmap.md) | What's in v1, what's deferred, open questions |
+| [`docs/plans/roadmap.md`](docs/plans/roadmap.md) | What's in v1, what's deferred, open questions |
 
 ## Tech choices, briefly
 
 - **Why a compile step but no bundler?** The app ran Babel in the browser until
   2026-10-11; measured, that was 1.1 to 1.5 s of every page load
-  (`docs/perf-audit-2026-10-11.md`). The `.jsx` are now compiled offline with the
+  (`docs/audits/perf-audit-2026-10-11.md`). The `.jsx` are now compiled offline with the
   React preset only and the output is committed, so `start.bat` still works on a
   fresh Windows install with just Python: nothing is built at run time. Editing a
   screen means running `npm run build:jsx` in `tests/`; the unit suite fails when the

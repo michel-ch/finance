@@ -1,5 +1,5 @@
 // Fails if the Fly.io configuration loses its hardening (see
-// docs/fly-audit-plan.md): fly.toml (the API app) and server/fly/db (the
+// docs/audits/fly-audit-plan.md): fly.toml (the API app) and server/fly/db (the
 // database app). Reads the files as text: the settings checked are single
 // `key = value` lines, so no TOML parser is needed.
 //   node fly-check.mjs        (from tests/; part of the pre-deployment checklist)
@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const flyDir = join(root, 'server', 'fly');
 // Comments and blank lines out, so a commented-out setting does not count.
 const settings = (file) => readFileSync(file, 'utf8')

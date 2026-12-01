@@ -1,4 +1,4 @@
-// Generated from webapp/desktop/crud-modals.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/desktop/crud-modals.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // CRUD modals — Account / Card / Goal / Budget / Recurring.
 // Each modal listens for `fc:edit-<table>` (CustomEvent with optional { id }).
 // On save it dispatches `fc:<table>-saved` so screens can refresh.

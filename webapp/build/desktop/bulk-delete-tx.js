@@ -1,4 +1,4 @@
-// Generated from webapp/desktop/bulk-delete-tx.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/desktop/bulk-delete-tx.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Bulk delete transactions — filter by date / account / category / currency / tag /
 // amount / type. Live preview shows matched count and first 5 examples before commit.
 //

@@ -46,7 +46,7 @@ flux** in this model -- this is deliberate, not an omission.
 | rentbuy | window.FCRentBuy (rent-vs-buy simulation) | App Logic |
 | ls_auth | fc.profiles / session / pinLocked keys | Local Storage |
 | ls_data | fc.data.{profileId}.{table} (16 tables) | Local Storage |
-| none | No network / fully offline (offline version; the online version's `/api` fluxes live in `docs/server-plan.md`) | External |
+| none | No network / fully offline (offline version; the online version's `/api` fluxes live in `docs/plans/server-plan.md`) | External |
 
 ## Fluxes (F1..F24)
 

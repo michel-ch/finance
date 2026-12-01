@@ -9,7 +9,7 @@ and gitignored, never edited by hand.
 | Development | `webapp/` | pages + compiled `build/**/*.js`, React and pdf.js from unpkg | `npm run build:jsx` after a `.jsx` edit |
 | Web (offline) | `web/dist/` | the same pages with React, ReactDOM, pdf.js and its worker vendored into `vendor/`; no `.jsx`, no `serve.py`; host it anywhere static | `npm run build:web` (compiles the JSX first) |
 | Android (offline) | `android/` → `app/build/outputs/apk/debug/FN-<version>-debug.apk` | a Gradle/Kotlin app whose single `MainActivity` runs the web bundle in a WebView, served from the APK's assets by `androidx.webkit.WebViewAssetLoader` at `https://appassets.androidplatform.net/assets/www/` | `android/build-apk.bat`, or `npm run build:web` then `gradlew assembleDebug` |
-| Online | `online/dist/`, served by `server/` | the web bundle with `online/src/auth.js` in place of `webapp/auth.js`: email + password accounts, data in Postgres, the device's `localStorage` as a cache. A separate product, not a mode of the offline one — see `docs/server-plan.md` | `npm run build:online`; `server/docker-compose.yml` bakes it into the app image |
+| Online | `online/dist/`, served by `server/` | the web bundle with `online/src/auth.js` in place of `webapp/auth.js`: email + password accounts, data in Postgres, the device's `localStorage` as a cache. A separate product, not a mode of the offline one — see `docs/plans/server-plan.md` | `npm run build:online`; `server/docker-compose.yml` bakes it into the app image |
 
 iOS is deliberately not started; the design handoff's SwiftUI / Jetpack Compose rebuilds
 are a later effort. The Android shell exists so the full app is installable today with
@@ -27,7 +27,7 @@ leaves its origin. `INTERNET` is declared solely for that chart. System backup i
 transfer), so the plaintext `localStorage` never leaves the phone; a phone change goes
 through Settings' JSON export.
 
-## `tests/build-web.mjs`
+## `tests/scripts/build-web.mjs`
 
 - Copies `webapp/` minus `.jsx`, `serve.py`, `__pycache__` and `_template.html`.
 - `--online` writes `online/dist/` instead: same copy and vendoring, then
@@ -56,7 +56,7 @@ token names are aliases of the names components already use, so no component cha
 to adopt them. Glass paints a gradient page (`--frame-bg`) behind translucent, blurred
 cards; Vault is navy and gold with mono numerals; Mono is black-and-white with one blue
 and no borders. All six families are self-hosted in `webapp/fonts/` (Space Grotesk and
-JetBrains Mono were added for Vault with `tests/fetch-fonts.mjs`); the stacks still fall
+JetBrains Mono were added for Vault with `tests/scripts/fetch-fonts.mjs`); the stacks still fall
 through to Geist / Geist Mono if a file is missing.
 
 Contrast was re-measured after mapping (worst-case surface per style). Primary and

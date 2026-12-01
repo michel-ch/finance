@@ -1,4 +1,4 @@
-// Generated from webapp/desktop/holding-form.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/desktop/holding-form.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // HoldingFormModal — create / edit a single holding.
 // Listens for `fc:edit-holding` (detail = holding object or null/undefined for new).
 // Per master-spec §18.10 + §9 Holding schema.

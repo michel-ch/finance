@@ -18,11 +18,13 @@ tests/
 ├── playwright.config.mjs         # ONE config — every spec is a project; starts both servers
 ├── visual.config.mjs             # Opt-in screenshot suite (needs curated baselines)
 ├── online.config.mjs             # Opt-in: builds online/dist, starts server/ on :8767 (PGlite), runs online-flows
-├── online-flows.spec.mjs         # Online version: signup, write -> server, 2nd device hydrate, offline queue, conflict, sign-out
-├── run-api-collection.mjs        # `npm run test:api`: throwaway server on :8768 + newman on docs/postman/finch-online.postman_collection.json
-├── no-page-errors.mjs            # Fixture: an uncaught page error FAILS the test
-├── qa-pages-1.global-setup.mjs   # ndjson cleanup, wired as the run's globalSetup
-├── qa-pages-1.global-teardown.mjs
+├── scripts/                      # build and check scripts the npm scripts call
+│   ├── build-jsx.mjs             # compiles webapp/**/*.jsx into webapp/build (build:jsx)
+│   ├── build-web.mjs             # web/dist, the Android assets, and online/dist with --online
+│   ├── fetch-fonts.mjs           # downloads the self-hosted font files
+│   ├── compose-check.mjs         # check:compose
+│   ├── fly-check.mjs             # check:fly
+│   └── run-api-collection.mjs    # `npm run test:api`: throwaway server on :8768 + newman on docs/postman/finch-online.postman_collection.json
 ├── unit/
 │   ├── harness.mjs               # makeStore() + loadEngine() in a node:vm sandbox, pinnable clock
 │   ├── market-data.test.mjs      # 8 unit tests: series shape, staleness, consumer anti-drift
@@ -34,27 +36,33 @@ tests/
 │   ├── rentbuy-engine.test.mjs   # 18: spec section 11 validation checks + France preset invariants
 │   ├── insights-engine.test.mjs  # 16: dual tx shape, transfer exclusion, FX, baseline, empty state
 │   └── insights-motivation.test.mjs # 29: futureValue, goalPace, budgetPace, recurringCost, momentum, nudge()
-├── auth-nav.spec.mjs             # End-to-end auth + navigation
-├── qa-auth.spec.mjs              # Splash routing + signup + login + PIN + onboarding
-├── qa-settings.spec.mjs          # Settings sections + sidebar + chrome + shortcuts
-├── crud-flows.spec.mjs           # Add/edit transaction, account, goal, budget, recurring, holding
-├── qa-pages-1.spec.mjs           # Home / accounts / cards / transactions
-├── qa-pages-2.spec.mjs           # Forecast / simulator / goals / budgets / recurring
-├── qa-pages-3.spec.mjs           # Investments / networth / import (+ downloads)
-├── insights-rentbuy.spec.mjs     # Rent vs. buy + Insights + the nudge on ordinary screens
-├── smoke-verify.spec.mjs         # Per-page render-without-crash (mock seed)
-├── empty-prod.spec.mjs           # Per-page render-without-crash (no user data)
-├── seed-verify.spec.mjs          # prod starts empty / demo auto-seeds (+ store recompute/restore)
-├── demo-seed.spec.mjs            # demo seeds every screen-relevant table
-├── width-check.spec.mjs          # desktop fill + mobile overflow
-├── mobile-flows.spec.mjs         # mobile add FX conversion + forecast events
-├── ui-system.spec.mjs            # design system: contrast of every text token, tabular figures, Icon style
-├── ui-home-shell.spec.mjs        # Home hierarchy, shell header, toasts, boot skeleton, early theme
-├── ui-ledger.spec.mjs            # Transactions rows/menu, Budgets, Forecast, Accounts/Recurring/Net worth
-├── ui-planning.spec.mjs          # Goals, Insights, Investments, Income, Rent vs. buy
-├── ui-mobile.spec.mjs            # mobile shell and the six tabs
-├── ui-flows.spec.mjs             # login/signup, Settings, Import, CRUD modals
-├── visual.spec.mjs               # screenshot impl vs reference (opt-in)
+├── e2e/                          # Playwright specs, one project each
+│   ├── no-page-errors.mjs            # Fixture: an uncaught page error FAILS the test
+│   ├── qa-pages-1.global-setup.mjs   # ndjson cleanup, wired as the run's globalSetup
+│   ├── qa-pages-1.global-teardown.mjs
+│   ├── online-flows.spec.mjs         # Online version: signup, write -> server, 2nd device hydrate, offline queue, conflict, sign-out
+│   ├── auth-nav.spec.mjs             # End-to-end auth + navigation
+│   ├── qa-auth.spec.mjs              # Splash routing + signup + login + PIN + onboarding
+│   ├── qa-settings.spec.mjs          # Settings sections + sidebar + chrome + shortcuts
+│   ├── crud-flows.spec.mjs           # Add/edit transaction, account, goal, budget, recurring, holding
+│   ├── qa-pages-1.spec.mjs           # Home / accounts / cards / transactions
+│   ├── qa-pages-2.spec.mjs           # Forecast / simulator / goals / budgets / recurring
+│   ├── qa-pages-3.spec.mjs           # Investments / networth / import (+ downloads)
+│   ├── insights-rentbuy.spec.mjs     # Rent vs. buy + Insights + the nudge on ordinary screens
+│   ├── smoke-verify.spec.mjs         # Per-page render-without-crash (mock seed)
+│   ├── empty-prod.spec.mjs           # Per-page render-without-crash (no user data)
+│   ├── seed-verify.spec.mjs          # prod starts empty / demo auto-seeds (+ store recompute/restore)
+│   ├── demo-seed.spec.mjs            # demo seeds every screen-relevant table
+│   ├── width-check.spec.mjs          # desktop fill + mobile overflow
+│   ├── mobile-flows.spec.mjs         # mobile add FX conversion + forecast events
+│   ├── ui-system.spec.mjs            # design system: contrast of every text token, tabular figures, Icon style
+│   ├── ui-home-shell.spec.mjs        # Home hierarchy, shell header, toasts, boot skeleton, early theme
+│   ├── ui-ledger.spec.mjs            # Transactions rows/menu, Budgets, Forecast, Accounts/Recurring/Net worth
+│   ├── ui-planning.spec.mjs          # Goals, Insights, Investments, Income, Rent vs. buy
+│   ├── ui-mobile.spec.mjs            # mobile shell and the six tabs
+│   ├── ui-flows.spec.mjs             # login/signup, Settings, Import, CRUD modals
+│   ├── visual.spec.mjs               # screenshot impl vs reference (opt-in)
+│   └── fixtures/                 # payslip.pdf, statement.pdf and the scripts that make them
 └── screenshots/                  # failure + visual screenshots (gitignored)
 ```
 

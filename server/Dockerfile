@@ -11,8 +11,8 @@ COPY server/build-deps/package.json server/build-deps/package-lock.json tests/
 RUN cd tests && npm ci --ignore-scripts
 COPY webapp webapp
 COPY online/src online/src
-COPY tests/build-jsx.mjs tests/build-web.mjs tests/
-RUN cd tests && node build-jsx.mjs && node build-web.mjs --online
+COPY tests/scripts/build-jsx.mjs tests/scripts/build-web.mjs tests/scripts/
+RUN cd tests && node scripts/build-jsx.mjs && node scripts/build-web.mjs --online
 
 FROM node:22-bookworm-slim
 ENV NODE_ENV=production PORT=3000 PUBLIC_DIR=/app/public

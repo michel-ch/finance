@@ -1,4 +1,4 @@
-// Generated from webapp/components/secondary-screens.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/components/secondary-screens.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Lighter screens for the rest: Accounts, Budgets, Recurring, Investments, Net Worth.
 // Each is full-fidelity but we don't repeat the deep complexity of Forecast/Goals.
 

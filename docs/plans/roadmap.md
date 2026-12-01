@@ -214,7 +214,7 @@ What ships in v1, what doesn't, and the open questions inherited from
   horizons, "Last saved saved", wrong "Last 7 days" / "Next 5 days" labels, double
   submits, a header popover trapped by `backdrop-filter`, a dark flash for light-theme
   users, export file names a day early before 02:00, false frankfurter.app copy.
-- Next: `docs/design-principles.md` (proposal, five open decisions) and a
+- Next: `docs/plans/design-principles.md` (proposal, five open decisions) and a
   `ui-slop` spec that enforces it.
 
 ### Design handoff, phase 2: Home (2026-10-31)
@@ -225,7 +225,7 @@ What ships in v1, what doesn't, and the open questions inherited from
   line, four figures, same sentences and the same Cap / Change-target actions. Goals
   render as rows (name, 72px bar, status pill) with up to three budget strips under
   them. Space Grotesk and JetBrains Mono are now self-hosted for Vault
-  (`tests/fetch-fonts.mjs`). Not built: the two Home heatmaps and the bar chart from
+  (`tests/scripts/fetch-fonts.mjs`). Not built: the two Home heatmaps and the bar chart from
   `screens.md`; they are new features (monthly aggregation by category across years),
   not a restyle, and belong to their own step.
 
@@ -259,7 +259,7 @@ What ships in v1, what doesn't, and the open questions inherited from
   merchant is a known miss, not a bug; two different merchants never merge.
 
 ### Navigation speed (2026-10-11)
-- Measured in `docs/perf-audit-2026-10-11.md`: a warm sidebar click spent 1.1 to 1.5 s in
+- Measured in `docs/audits/perf-audit-2026-10-11.md`: a warm sidebar click spent 1.1 to 1.5 s in
   Babel. Now: JSX compiled offline into committed `webapp/build/` (one compile step, no
   bundler), each page loads only its own screen file, production React, Transactions
   paged at 200 rows, server revalidates instead of `no-store`.
@@ -272,7 +272,7 @@ What ships in v1, what doesn't, and the open questions inherited from
   import from the Import page; Transactions marks the row a payslip landed as; Insights
   shows "What you earned"; onboarding takes an optional gross. The savings rate is
   untouched: payslips are context on top of net-received income.
-  Plan: `docs/superpowers/plans/2026-10-11-income-model.md`.
+  Plan: `docs/plans/superpowers/plans/2026-10-11-income-model.md`.
 
 ### Audit fixes (2026-10-04)
 - Engine: imported transfers flagged and excluded; fixed costs counted, not projected;
@@ -289,7 +289,7 @@ What ships in v1, what doesn't, and the open questions inherited from
   throttle and re-auth on change.
 - Tests: network egress guard and mobile pages in `smoke-verify`; page-error guard on
   every spec; three tests that could not fail now can; clock pinned for the plan
-  fixtures. Plan: `docs/superpowers/plans/2026-10-04-audit-fixes.md`.
+  fixtures. Plan: `docs/plans/superpowers/plans/2026-10-04-audit-fixes.md`.
 
 ### Tests
 - Unit layer (`npm run test:unit`): store engine, market data, annotation rules,

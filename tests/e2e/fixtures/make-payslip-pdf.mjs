@@ -1,4 +1,4 @@
-// Generates tests/fixtures/payslip.pdf: a one-page, uncompressed, text-only PDF
+// Generates tests/e2e/fixtures/payslip.pdf: a one-page, uncompressed, text-only PDF
 // shaped like a French bulletin de paie, with the labelled totals the parser
 // looks for. Deterministic; re-running produces a byte-identical file.
 //

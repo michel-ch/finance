@@ -1,4 +1,4 @@
-// Generated from webapp/desktop/settings-screen.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/desktop/settings-screen.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Settings screen — implements all 9 sections from master-spec §18.12.
 // 1) User  2) Currencies  3) Categories  4) Import templates
 // 5) Recurring rules  6) Backup  7) Appearance  8) Privacy  9) About

@@ -27,7 +27,7 @@ work. This file is the short orientation layer; where the two overlap, AGENTS.md
   `webapp/`. `store.js`'s `save`/`removeKey` are the only persistence seam: they
   notify `FCCloud` when it exists, and `page.js` waits for `FCCloud.ready()` before
   seeding. Keep new writes going through `FCStore` (not raw `localStorage`) or the
-  online version silently stops syncing them. See `docs/server-plan.md`. CDN libraries loaded by a `<script>` tag at
+  online version silently stops syncing them. See `docs/plans/server-plan.md`. CDN libraries loaded by a `<script>` tag at
   page load (React, and pdf.js on `import.html` only) are not runtime calls
   and are fine. Fonts are self-hosted (`webapp/fonts.css` + `webapp/fonts/`); do not
   reintroduce a Google Fonts link. `smoke-verify` fails any page that talks to a host
@@ -65,7 +65,7 @@ work. This file is the short orientation layer; where the two overlap, AGENTS.md
   `detail.message`). Busy forms set `disabled` + `aria-busy`, and release both with `FC.SAVE_FAILED` if the write throws. `auth.js` loads in
   `<head>` and paints the theme before first paint, so pages carry no `data-theme`.
   `ui-system.spec.mjs` fails any text token under 4.5:1 in any style x theme. Rules:
-  `docs/components.md` "Design system"; the next pass: `docs/design-principles.md`.
+  `docs/components.md` "Design system"; the next pass: `docs/plans/design-principles.md`.
 
 ## Commands
 
@@ -83,7 +83,7 @@ random script goes missing. It sends `Cache-Control: no-cache` (revalidate, 304 
 file is unchanged) so JSX edits still land on refresh; `--no-store` is the old
 belt-and-braces mode and the test config passes `--cache` for plain heuristics.
 
-Navigation speed (measured in `docs/perf-audit-2026-10-11.md`): JSX is compiled
+Navigation speed (measured in `docs/audits/perf-audit-2026-10-11.md`): JSX is compiled
 offline (nothing is transpiled in the browser and Babel-standalone is gone), each
 desktop page loads only atoms, the shell, its own screen file and the four modal files,
 and React ships as the production build. Keep both when adding a page; `smoke-verify`
@@ -91,7 +91,9 @@ fails a page whose screen file is missing. The compiled files are plain scripts 
 global scope, so the shared destructure at the top of a JSX file must be
 `var { Icon, ... } = window.FC;` or the second file to declare the name throws.
 
-Tests (from `tests/` — the only place npm is used; `npm install` there once):
+Tests (from `tests/` — the only place npm is used; `npm install` there once; Playwright
+specs are in `tests/e2e/`, engine tests in `tests/unit/`, build and check scripts in
+`tests/scripts/`, the three Playwright configs at the top):
 
 ```bash
 npm run test:unit                    # node --test unit/*.test.mjs (engine, no browser)
@@ -103,7 +105,7 @@ npm run test:visual                  # separate config (visual.config.mjs)
 npm run test:online                  # online version end-to-end (online.config.mjs: builds online/dist, starts server/ on :8767 with PGlite)
 npm run test:server                  # server/ API tests (node --test, PGlite, no Docker)
 npm run test:api                     # Postman collection (docs/postman/) via newman against a throwaway server on :8768
-npm run check:fly                    # fly.toml (API) and server/fly/db (database) keep their hardening; Fly.io steps: server/README.md, audit: docs/fly-audit-plan.md
+npm run check:fly                    # fly.toml (API) and server/fly/db (database) keep their hardening; Fly.io steps: server/README.md, audit: docs/audits/fly-audit-plan.md
 bash ../server/fly/deploy-db.sh --status   # Fly: pending SQL files; without --status it dumps, then applies them (never drops data)
 bash ../server/fly/deploy-api.sh           # Fly: check:fly + server tests, deploy the API, wait for /api/health
 npm run build:online                 # online/dist — same bundle as build:web with online/src/auth.js swapped in
@@ -227,4 +229,4 @@ and flag it. Routing docs: `docs/codex-map.md` (repo map), `docs/context-scopes.
 list; the rendered diagrams still stop at F21) and `docs/diagrams/` (keep `.mmd` and `.drawio` in sync when structure changes).
 
 Keep out of wide searches: `tests/node_modules/`, `tests/playwright-report/`,
-`test-results/`, `screenshots/`, `export_UI/` (read-only mockups), `graphify-out/`.
+`test-results/`, `tests/screenshots/`, `docs/design/` (read-only mockups and page captures), `graphify-out/`.

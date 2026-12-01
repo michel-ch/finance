@@ -20,10 +20,10 @@ const __dirname = path.dirname(__filename);
 const PROD = 'http://127.0.0.1:8765';
 const DEMO = 'http://127.0.0.1:8766';
 
-const SCREENSHOT_DIR = path.join(__dirname, 'screenshots', 'qa-pages-3');
+const SCREENSHOT_DIR = path.join(__dirname, '..', 'screenshots', 'qa-pages-3');
 if (!existsSync(SCREENSHOT_DIR)) mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
-const REPORT_PATH = path.join(__dirname, 'qa-pages-3-report.json');
+const REPORT_PATH = path.join(__dirname, '..', 'qa-pages-3-report.json');
 
 // Issue collector — written out in afterAll.
 const issues = [];

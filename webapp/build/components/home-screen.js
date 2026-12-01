@@ -1,4 +1,4 @@
-// Generated from webapp/components/home-screen.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/components/home-screen.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Home / Dashboard — desktop.
 // The savings plan is the hero; net worth and the forecast low sit under it as
 // a KPI strip, then bills, recent transactions, goals and budgets, accounts.

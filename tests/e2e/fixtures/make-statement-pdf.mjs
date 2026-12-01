@@ -1,4 +1,4 @@
-// Generates tests/fixtures/statement.pdf: a one-page, uncompressed, text-only
+// Generates tests/e2e/fixtures/statement.pdf: a one-page, uncompressed, text-only
 // PDF shaped like a French bank statement (date, label, debit column, credit
 // column, running balance). Every cell is its own text object so pdf.js hands
 // back one positioned item per cell, which is what real statements do.

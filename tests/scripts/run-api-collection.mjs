@@ -8,9 +8,9 @@ import newman from 'newman';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PORT = 8768;
-const COLLECTION = join(HERE, '..', 'docs', 'postman', 'finch-online.postman_collection.json');
+const COLLECTION = join(HERE, '..', '..', 'docs', 'postman', 'finch-online.postman_collection.json');
 
-const server = spawn(process.execPath, [join(HERE, '..', 'server', 'src', 'index.js')], {
+const server = spawn(process.execPath, [join(HERE, '..', '..', 'server', 'src', 'index.js')], {
   env: { ...process.env, PORT: String(PORT), DATABASE_URL: 'pglite://memory', JWT_SECRET: 'newman-only-secret-not-for-production-use-000', COOKIE_SECURE: '0', NODE_ENV: 'test' },
   stdio: ['ignore', 'inherit', 'inherit'],
 });

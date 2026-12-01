@@ -122,7 +122,7 @@ Wire it to a new `fc:edit-report` event and add `fc:report-saved` to the
 
 ## 8. Test it
 
-Add a smoke case to `tests/smoke-verify.spec.mjs` (or run the existing one — it
+Add a smoke case to `tests/e2e/smoke-verify.spec.mjs` (or run the existing one — it
 auto-discovers from a list of pages, just add `reports` to the array).
 
 ```sh

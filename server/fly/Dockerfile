@@ -1,7 +1,7 @@
 # Fly.io image for the API app: the web bundle and the API on one origin.
 # Postgres is a second Fly app (server/fly/db). Build context is the repo
 # root. Alpine, because the Debian images carried high/critical OS findings
-# when scanned (docs/fly-audit-2026-11-11.md). Stage 1 is the same bundle
+# when scanned (docs/audits/fly-audit-2026-11-11.md). Stage 1 is the same bundle
 # build as server/Dockerfile, which the compose deployment keeps using.
 
 FROM node:22-bookworm-slim AS bundle
@@ -10,8 +10,8 @@ COPY server/build-deps/package.json server/build-deps/package-lock.json tests/
 RUN cd tests && npm ci --ignore-scripts
 COPY webapp webapp
 COPY online/src online/src
-COPY tests/build-jsx.mjs tests/build-web.mjs tests/
-RUN cd tests && node build-jsx.mjs && node build-web.mjs --online
+COPY tests/scripts/build-jsx.mjs tests/scripts/build-web.mjs tests/scripts/
+RUN cd tests && node scripts/build-jsx.mjs && node scripts/build-web.mjs --online
 
 FROM node:22-alpine AS deps
 WORKDIR /app

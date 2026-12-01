@@ -1,7 +1,7 @@
 # Deployment audit, 2026-11-08 (re-run after fixes)
 
-Plan followed: `docs/deploy-audit-plan.md`, phases 1 to 7, against the current
-working tree. Previous run: `docs/deploy-audit-2026-11-07.md` (F1-F25, I1-I8).
+Plan followed: `docs/audits/deploy-audit-plan.md`, phases 1 to 7, against the current
+working tree. Previous run: `docs/audits/deploy-audit-2026-11-07.md` (F1-F25, I1-I8).
 Report only: no file other than this one was changed, nothing was installed,
 staged or committed, `online/dist` was left as it was.
 
@@ -64,7 +64,7 @@ Counts for F1-F25: **17 resolved, 5 partly, 3 still open** (F8, F10, F11, all lo
 |---|---|---|---|
 | N1 | low | Secret commands assume the admin is uid 1000: after `sudo chown 1000:1000` + mode 600, the rotation's `> secrets/jwt_secret` / `> secrets/database_url` fail with "Permission denied" and `chmod 600 secrets/*` fails with "Operation not permitted". The DB rotation then changes the role password (`\password`) but not `database_url`, and the app restart loses the database. | write through `sudo tee` and use `sudo chmod`; write the new files before `\password` |
 | N2 | low | The backup script cannot run as written: no `#!/usr/bin/env bash` (cron's `/bin/sh` is dash, `set -o pipefail` is not portable), no `chmod +x`, no `mkdir -p /var/backups/finch`; a failed `pg_dump` leaves a truncated `.dump.age` that looks valid and gets synced; no alert; the crontab owner (needs docker access) is not named. | shebang + `mkdir -p` + write `"$f.part"` then `mv` + mail on failure, installed in root's (or the docker-group admin's) crontab |
-| N3 | low | `README.md:117` runs `test:server`, `test:api`, `test:online` **on the production host**: that needs `npm install` in `tests/` there (Playwright plus browsers, newman with 19 advisories: 1 critical, 12 high, 6 moderate, re-measured today) and server dev deps. F9 kept that tree out of the image; this puts it on the host. | run the suites on the workstation/CI at the release commit; on the host only `node ../tests/compose-check.mjs` (built-ins only) |
+| N3 | low | `README.md:117` runs `test:server`, `test:api`, `test:online` **on the production host**: that needs `npm install` in `tests/` there (Playwright plus browsers, newman with 19 advisories: 1 critical, 12 high, 6 moderate, re-measured today) and server dev deps. F9 kept that tree out of the image; this puts it on the host. | run the suites on the workstation/CI at the release commit; on the host only `node ../tests/scripts/compose-check.mjs` (built-ins only) |
 | N4 | low | A `umask 077` shell (the README sets it in the deploy block `:78` and the rotation block `:158`, both in the interactive shell) followed by `git pull` writes changed files 0600. Caddy is root **without** DAC_OVERRIDE, so it cannot read a 0600 Caddyfile owned by the admin; `COPY` keeps source modes, so `/app/src/*.js` and `/app/public/*` would be root-owned 0600 and unreadable by `node` (uid 1000). | run `umask 077` in a subshell `( umask 077; ... )`; optionally `RUN chmod -R a+rX /app` before `USER node` |
 | N5 | low (not decidable statically) | `mem_limit: 512m` on the app vs the 50 MB per-account quota (`app.js:18`). Node sizes the V8 heap from the cgroup limit (about 256 MB old space at 512 MB). `GET /api/data` parses every JSONB value into objects (`app.js:182-185`) and stringifies the whole account in one response; near quota this can exceed the heap, crash the process, and repeat on each load by that user. | load-test a 45-50 MB account; if it fails raise `mem_limit` (1g) or lower the quota |
 
@@ -77,8 +77,8 @@ in the phase sections.
 New: 0 critical, 0 high, 0 medium, 5 low, 8 info.
 
 **Precondition before any deploy (N11):** the whole deploy stack is still
-untracked: `server/`, `online/src/`, `.dockerignore`, `tests/build-web.mjs`,
-`tests/compose-check.mjs`, 10 `webapp/fonts/*.woff2` (`git ls-files -o
+untracked: `server/`, `online/src/`, `.dockerignore`, `tests/scripts/build-web.mjs`,
+`tests/scripts/compose-check.mjs`, 10 `webapp/fonts/*.woff2` (`git ls-files -o
 --exclude-standard`). The documented deploy starts with `git pull` on the host,
 which would fetch none of it. Commit first; re-run the 4.2 secret scan after
 that commit.
@@ -105,7 +105,7 @@ that commit.
 Unchanged: `Dockerfile:6`, `:17` `node:22-bookworm-slim`; `docker-compose.yml:30`
 `postgres:16-alpine`, `:93` `caddy:2-alpine`. The update cadence is now written
 (`README.md:120-128`), which was the condition for accepting tag pins. Owner
-decision; if accepted, record it in `docs/server-plan.md` "Accepted".
+decision; if accepted, record it in `docs/plans/server-plan.md` "Accepted".
 
 ### 1.2 Dockerfile lint - not run
 
@@ -136,7 +136,7 @@ Unchanged from 2026-11-07: stage 2 (`Dockerfile:17-27`) copies `server/package*`
 ### 1.6 Build context - pass (F17 resolved)
 
 `.dockerignore:4` `*` then `:5-13` re-includes exactly what `Dockerfile` COPYs
-(`webapp`, `online/src`, `tests/build-jsx.mjs`, `tests/build-web.mjs`,
+(`webapp`, `online/src`, `tests/scripts/build-jsx.mjs`, `tests/scripts/build-web.mjs`,
 `server/build-deps`, `server/package.json`, `server/package-lock.json`,
 `server/src`, `server/db`); `:14-16` drop `node_modules` and Python caches
 inside them. Every file the build steps read is covered:
@@ -360,7 +360,7 @@ contents).
   file ("Permission denied"). In the DB branch, `\password finch` (`:165`) has
   already changed the role password, so the following `docker compose restart
   app` (`:169`) starts an app that cannot log in to Postgres: outage until fixed
-  by hand. `docs/server-plan.md:206-207` has the same `chown` without `sudo`.
+  by hand. `docs/plans/server-plan.md:206-207` has the same `chown` without `sudo`.
 Fix: `openssl rand -base64 48 | tr -d '\n=+/' | sudo tee secrets/jwt_secret >/dev/null`,
 the same `sudo tee` for `database_url`, `sudo chmod 600 secrets/*`; for the DB
 password, write the new files first (or as `*.new`), then `\password`, then
@@ -379,7 +379,7 @@ All refs, 76 commits (no commit since the last audit): `git log --all -S` found
 Untracked files a `git add` would pick up: 66. Secret-shaped names: none.
 Content hits: `android/app/build.gradle.kts:36,38` (`storePassword` /
 `keyPassword` read from `keystore.properties` via `getProperty`, no literal) and
-`docs/deploy-audit-2026-11-07.md` (pattern names and placeholder commands).
+`docs/audits/deploy-audit-2026-11-07.md` (pattern names and placeholder commands).
 Neither holds a value. History still says nothing about `server/` etc. until
 they are committed (N11).
 
@@ -460,7 +460,7 @@ rsync -a "$d/" backup-host:finch/
 
 plus `chmod 700 /usr/local/bin/finch-backup`, root's crontab, and a failure
 mail (`|| mail -s 'finch backup failed' you@...`) or a dead-man check on the
-off-site side. Regress: checklist step 7 (`docs/server-plan.md:216-217`) on the
+off-site side. Regress: checklist step 7 (`docs/plans/server-plan.md:216-217`) on the
 **cron** run, not a manual one.
 
 ### 6.2 Restore drill - not run (host)
@@ -515,7 +515,7 @@ the production host (Playwright, its browsers, newman: `npm audit` there
 reports 19 advisories, 1 critical, 12 high, 6 moderate) and `npm install` in
 `server/` with dev dependencies (PGlite) for `test:server`. Fix: run the three
 suites on the workstation (or CI) at the commit being released, and on the host
-run only `node ../tests/compose-check.mjs` (Node built-ins only; it needs Node
+run only `node ../tests/scripts/compose-check.mjs` (Node built-ins only; it needs Node
 and the docker CLI on the host, nothing from npm). Same for the deploy block
 `:87` (`npm run check:compose` works without `node_modules`, but needs npm).
 
@@ -558,7 +558,7 @@ Today: `server/` production deps 0 vulnerabilities, `server/build-deps` 0.
 
 ## 8. Other notes
 
-- **N9 (info) compose-check coverage.** `tests/compose-check.mjs` catches the
+- **N9 (info) compose-check coverage.** `tests/scripts/compose-check.mjs` catches the
   main regressions (mutation test above) but does not assert: caddy
   `read_only`; caddy `cap_add == [NET_BIND_SERVICE]` (2.3); app `cap_add`
   empty; postgres `cap_add` exactly the five; `privileged` absent; caddy's
@@ -568,9 +568,9 @@ Today: `server/` production deps 0 vulnerabilities, `server/build-deps` 0.
   10 untracked `webapp/fonts/*.woff2` are referenced by `webapp/fonts.css`; a
   host built from git without them ships a bundle with missing fonts.
 - **N13 (info) doc drift.** `server/README.md:17-18` says 35 + 3 tests and
-  `docs/server-plan.md:145` says 38; `npm test` runs 39.
-  `docs/server-plan.md:141` and `:219-221` point at the 2026-11-07 audit.
-  `docs/server-plan.md:206-207` `chown` without `sudo` (N1).
+  `docs/plans/server-plan.md:145` says 38; `npm test` runs 39.
+  `docs/plans/server-plan.md:141` and `:219-221` point at the 2026-11-07 audit.
+  `docs/plans/server-plan.md:206-207` `chown` without `sudo` (N1).
 - `config.js` `signupEnabled: env.SIGNUP_ENABLED !== '0'`: the app itself still
   defaults to open signup when run outside compose (`docker run finch-app`
   without the variable). Compose fails closed (F6), which is the deployed

@@ -1,4 +1,4 @@
-// Generated from webapp/components/goals-screen.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/components/goals-screen.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Goals screen — list with progress rings + status pills, and a detail view.
 
 var {

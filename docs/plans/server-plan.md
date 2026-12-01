@@ -153,7 +153,7 @@ everyone's data. The role cannot read `password_hash`, email or
 `auth_attempts`. Signup, login and migrations keep the login role. It does
 not protect against someone holding the database password. Tested on PGlite
 (`api.test.mjs` "row-level security") and on Postgres 16 in the Fly image
-with a non-superuser login role (`docs/fly-audit-2026-11-11.md`).
+with a non-superuser login role (`docs/audits/fly-audit-2026-11-11.md`).
 
 API: `POST /api/auth/{signup,login,logout,password}`, `GET /api/auth/me`,
 `PATCH /api/auth/profile`, `DELETE /api/auth/account`; `GET /api/data`,
@@ -177,7 +177,7 @@ mounted through Compose `secrets:`; the app refuses to start with a short or
 placeholder `JWT_SECRET`. postgres and caddy pin the major version; the app's
 Node base refreshes with `docker compose build --pull app`. Update, rollback,
 encrypted backups, secret rotation and incident steps: `server/README.md`.
-Audit: `docs/deploy-audit-2026-11-07.md`.
+Audit: `docs/audits/deploy-audit-2026-11-07.md`.
 
 **Fly.io** is the second target: `fly.toml` at the repo root runs the same
 API and bundle as one Fly app behind Fly Proxy, with no Caddy. The app then sends
@@ -191,8 +191,8 @@ service: it is reachable only on the Fly private network, only as the
 are on a Fly volume at `/data`. The API sleeps when idle; the database does
 not. Two apps so that each is updated and restarted alone.
 `npm run check:fly` (in `tests/`) guards both `fly.toml` files. Steps:
-`server/README.md` "Deploy on Fly.io". Audit plan: `docs/fly-audit-plan.md`;
-results: `docs/fly-audit-2026-11-11.md`.
+`server/README.md` "Deploy on Fly.io". Audit plan: `docs/audits/fly-audit-plan.md`;
+results: `docs/audits/fly-audit-2026-11-11.md`.
 
 ## Testing
 
@@ -227,7 +227,7 @@ Fixed:
 |---|---|---|---|
 | Open signup: any visitor can create accounts, each with a 50 MB quota (disk exhaustion; only a per-IP limit) | Medium | `SIGNUP_ENABLED=0` / `ALLOWED_EMAILS` (`server/src/config.js`), checked in `/signup` before any hashing or insert; compose reads `FN_SIGNUP_ENABLED` / `FN_ALLOWED_EMAILS` from `.env` | `server/test/api.test.mjs` "signup gate", `server/test/config.test.mjs` |
 | Deploy steps made the secrets world-readable (`chmod 644`) | Low | README: `chown 1000:1000` the two app secrets, `chmod 600` all | doc change |
-| Vendored React/pdf.js downloaded without an integrity check, then trusted from cache | Low | `sha384` pin per file in `tests/build-web.mjs`, checked on download and on every cached copy | a tampered cache fails the build; a fresh download passes |
+| Vendored React/pdf.js downloaded without an integrity check, then trusted from cache | Low | `sha384` pin per file in `tests/scripts/build-web.mjs`, checked on download and on every cached copy | a tampered cache fails the build; a fresh download passes |
 | Android `allowBackup="true"`: plaintext ledger in cloud backup / device transfer | Low | `allowBackup="false"` + `res/xml/data_extraction_rules.xml` | `aapt2 dump` of the built APK |
 
 Accepted, with reasons:
@@ -273,7 +273,7 @@ Accepted, with reasons:
    the off-site copy, and restore it once into a scratch stack.
 8. An external uptime monitor on `/api/health`.
 9. The checks that need Docker or the host: section 9 of
-   `docs/deploy-audit-2026-11-07.md` (image scan, Caddyfile validate, TLS,
+   `docs/audits/deploy-audit-2026-11-07.md` (image scan, Caddyfile validate, TLS,
    firewall, restore drill).
 
 ## Open decisions

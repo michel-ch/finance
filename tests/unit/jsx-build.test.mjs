@@ -1,4 +1,4 @@
-// The pages load webapp/build/**/*.js, compiled from the .jsx by tests/build-jsx.mjs.
+// The pages load webapp/build/**/*.js, compiled from the .jsx by tests/scripts/build-jsx.mjs.
 // This test fails when a .jsx was edited without rebuilding, and when a page still
 // points at a .jsx or at Babel-standalone.
 // Run from C:\Users\mtx\desktop\Finance\tests:  npm run test:unit   (fix: npm run build:jsx)
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compile, sources, outPath } from '../build-jsx.mjs';
+import { compile, sources, outPath } from '../scripts/build-jsx.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 

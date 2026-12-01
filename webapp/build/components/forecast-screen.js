@@ -1,4 +1,4 @@
-// Generated from webapp/components/forecast-screen.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/components/forecast-screen.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Forecast screen — the signature visualization.
 // Aggregate balance line: solid past, dashed future, variance band, event markers,
 // red zone shading, goal overlays, and a "Simulate purchase" what-if input.

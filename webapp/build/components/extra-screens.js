@@ -1,4 +1,4 @@
-// Generated from webapp/components/extra-screens.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/components/extra-screens.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Additional screens: Profile picker, Onboarding, Cards, Import, Simulator,
 // plus ETF benchmark compare. All exported to window.FC.
 

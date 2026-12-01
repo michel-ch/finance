@@ -1,4 +1,4 @@
-// Online build only: tests/build-web.mjs --online copies this file over
+// Online build only: tests/scripts/build-web.mjs --online copies this file over
 // webapp/auth.js in online/dist. It keeps window.FCAuth's surface (every page
 // and screen calls it the same way) but backs it with server/ instead of a
 // local profile list, and adds window.FCCloud, which store.js notifies on every

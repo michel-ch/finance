@@ -61,7 +61,7 @@ android {
         jvmTarget = "17"
     }
 
-    // The web bundle is generated into src/main/assets/www by tests/build-web.mjs
+    // The web bundle is generated into src/main/assets/www by tests/scripts/build-web.mjs
     // and is gitignored; fail loudly rather than ship an empty app.
     sourceSets["main"].assets.srcDirs("src/main/assets")
 }

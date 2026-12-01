@@ -3,9 +3,9 @@
 Goal: before the online version takes real data on Fly.io, prove that the
 image, `fly.toml`, the secrets, the database, the edge and the account
 boundary are safe, and that every user sees only their own data. This plan
-replaces the host and Caddy phases of `docs/deploy-audit-plan.md` (there is no
+replaces the host and Caddy phases of `docs/audits/deploy-audit-plan.md` (there is no
 host to harden and no Caddy on Fly); the image and application findings from
-`docs/deploy-audit-2026-11-08.md` carry over and are re-checked, not assumed.
+`docs/audits/deploy-audit-2026-11-08.md` carry over and are re-checked, not assumed.
 
 Output: `docs/fly-audit-<date>.md`. Each check gets **pass / fail / n.a.**,
 the command or file:line that proves it, and for every fail a fix plus a
@@ -107,7 +107,7 @@ state every behaviour, so each is measured.
 
 ## Phase 6: Accounts and sessions
 
-Re-run the application review from `docs/server-plan.md` against the live app:
+Re-run the application review from `docs/plans/server-plan.md` against the live app:
 signup gate closed (403 for an unlisted address), login indistinguishable for
 unknown email and wrong password, password change and "sign out everywhere"
 revoke old cookies, the 90-day ceiling, account deletion needs the password.

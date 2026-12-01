@@ -1,4 +1,4 @@
-// Generated from webapp/components/atoms.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
+// Generated from webapp/components/atoms.jsx by tests/scripts/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Core atoms — MoneyDisplay, Sparkline, StatusPill, ProgressRing, Icons.
 // All respect the global privacy-blur state and theme tokens.
 

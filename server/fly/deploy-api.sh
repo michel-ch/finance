@@ -22,7 +22,7 @@ command -v fly >/dev/null || die "flyctl is not installed (https://fly.io/docs/f
 APP="$(sed -n 's/^app *= *"\([^"]*\)".*/\1/p' fly.toml)"
 [ -n "$APP" ] && [ "$APP" != "CHANGE-ME" ] || die "set the app name in fly.toml first"
 
-node tests/fly-check.mjs
+node tests/scripts/fly-check.mjs
 if [ "$TESTS" = 1 ]; then (cd server && npm test); fi
 
 fly deploy --ha=false "$@"

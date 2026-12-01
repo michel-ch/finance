@@ -1,6 +1,6 @@
 # Deployment audit, 2026-11-07
 
-Plan followed: `docs/deploy-audit-plan.md`, phases 1 to 7. Report only: no file
+Plan followed: `docs/audits/deploy-audit-plan.md`, phases 1 to 7. Report only: no file
 other than this one was changed, nothing was staged or committed.
 
 Environment of this run: Windows workstation, Docker CLI 29.0.1 and Compose
@@ -184,7 +184,7 @@ reports roughly 4 MB, and the build still succeeds.
 
 ### 1.7 Vendored JS integrity - pass
 
-Evidence: `tests/build-web.mjs:34-44` pins sha384 for React, ReactDOM,
+Evidence: `tests/scripts/build-web.mjs:34-44` pins sha384 for React, ReactDOM,
 pdf.js and its worker; `:121-147` verifies on download and on every cached
 copy, with a message that forbids "just update the pin". In Docker the
 cache is excluded (`web` in `.dockerignore:5`), so the image build always
@@ -368,7 +368,7 @@ Evidence: the app sets CSP (with `frame-ancestors 'none'`, `object-src 'none'`,
 (`app.js:276-300`) and drops `X-Powered-By` (`app.js:37`); Caddy strips
 `Server` (`Caddyfile:7`; header deletions are deferred to response write, so
 they apply to proxied responses). Known and accepted elsewhere:
-`script-src 'unsafe-inline'` (`docs/server-plan.md` "Accepted"). Info:
+`script-src 'unsafe-inline'` (`docs/plans/server-plan.md` "Accepted"). Info:
 responses Caddy generates itself (502 while the app restarts) carry none of
 the app headers. Command: `curl -sI https://<domain>/ ; curl -sI https://<domain>/api/health`
 and securityheaders.com.
@@ -505,7 +505,7 @@ Pass by reading.
 
 ### 4.3 Rotation procedure written and rehearsed - fail (low) (F18)
 
-Not written anywhere (`grep -i rotat server/README.md docs/server-plan.md`
+Not written anywhere (`grep -i rotat server/README.md docs/plans/server-plan.md`
 is empty). Procedure to add to `server/README.md`:
 
 ```bash
@@ -621,7 +621,7 @@ see a dead DB connection (an app-code change, owner's call).
 
 ### 7.2 Deploy procedure - fail (low) (F22)
 
-`server/README.md:67-95` plus `docs/server-plan.md:189-207` cover first
+`server/README.md:67-95` plus `docs/plans/server-plan.md:189-207` cover first
 install. Missing for every later deploy:
 
 1. `git pull` the release commit; in `tests/`: `npm run test:server`, `test:api`, `test:online`, `build:online:check`.
@@ -671,7 +671,7 @@ Evidence: `docker-compose.yml:48-49` `SIGNUP_ENABLED: ${FN_SIGNUP_ENABLED:-1}`,
 this checkout) `docker compose config` resolves `SIGNUP_ENABLED: "1"`,
 `ALLOWED_EMAILS: ""`, and `config.js:31-35` then lets anyone sign up and
 claim 50 MB. `.env.example:11-12` ships the same open values. The fix
-documented in `docs/server-plan.md:163` therefore fails open if the owner
+documented in `docs/plans/server-plan.md:163` therefore fails open if the owner
 forgets one step.
 
 Fix:
@@ -838,8 +838,8 @@ Validate without starting the stack:
 !online/src/
 !tests/package.json
 !tests/package-lock.json
-!tests/build-jsx.mjs
-!tests/build-web.mjs
+!tests/scripts/build-jsx.mjs
+!tests/scripts/build-web.mjs
 !server/package.json
 !server/package-lock.json
 !server/src/
@@ -851,7 +851,7 @@ Validate without starting the stack:
 
 ### A.4 Regression check: compose assertions
 
-A script (e.g. `tests/compose-check.mjs`, run in the pre-deployment checklist
+A script (e.g. `tests/scripts/compose-check.mjs`, run in the pre-deployment checklist
 and in CI once CI exists) that fails on any regression of F1, F2, F3, F6, F12,
 F13 and 2.6:
 

@@ -18,14 +18,14 @@ const wide = { width: 1280, height: 800 };
 const mobile = { width: 390, height: 844 };
 
 export default defineConfig({
-  testDir: '.',
+  testDir: './e2e',
   fullyParallel: false,
   workers: 1,
   reporter: 'line',
   expect: { timeout: 10_000 },
   // qa-pages-1 logs to an ndjson it expects wiped before and after the run.
-  globalSetup: path.join(__dirname, 'qa-pages-1.global-setup.mjs'),
-  globalTeardown: path.join(__dirname, 'qa-pages-1.global-teardown.mjs'),
+  globalSetup: path.join(__dirname, 'e2e', 'qa-pages-1.global-setup.mjs'),
+  globalTeardown: path.join(__dirname, 'e2e', 'qa-pages-1.global-teardown.mjs'),
   use: {
     baseURL: 'http://127.0.0.1:8765',
     headless: true,

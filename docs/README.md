@@ -3,7 +3,7 @@
 Finch is a local-first personal finance cockpit. Multi-account, multi-currency,
 with a forecasting engine and a privacy-blur toggle. The checked-in developer
 reference lives in `docs/`; the running implementation lives in `webapp/`, and
-design mockups live in `export_UI/`.
+design mockups live in `docs/design/export_UI/`.
 
 This folder is the developer reference. Start with `getting-started.md`, then
 jump to whichever topic you need.
@@ -50,18 +50,18 @@ See [`demo-vs-production.md`](demo-vs-production.md) for the full contrast.
 | [`auth.md`](auth.md) | Profiles, login / signup / PIN, session lifecycle, settings persistence |
 | [`data-model.md`](data-model.md) | The schema in `store.js`, seed behavior, and persistence rules |
 | [`components.md`](components.md) | Atoms, screens, modals including the bulk-delete modal, how to use them, and what they expect |
-| [`design-principles.md`](design-principles.md) | The 54 general design rules, how they apply to Finch, the planned `ui-slop` spec and the open decisions (proposal) |
-| [`fly-audit-plan.md`](fly-audit-plan.md) | Security audit plan for the Fly.io deployment: image, secrets, edge, client address, per-user isolation, database |
-| [`fly-audit-2026-11-11.md`](fly-audit-2026-11-11.md) | First run of that plan: local results, findings fixed, and the live checks still to do |
+| [`plans/design-principles.md`](plans/design-principles.md) | The 54 general design rules, how they apply to Finch, the planned `ui-slop` spec and the open decisions (proposal) |
+| [`audits/fly-audit-plan.md`](audits/fly-audit-plan.md) | Security audit plan for the Fly.io deployment: image, secrets, edge, client address, per-user isolation, database |
+| [`audits/fly-audit-2026-11-11.md`](audits/fly-audit-2026-11-11.md) | First run of that plan: local results, findings fixed, and the live checks still to do |
 | [`adding-a-page.md`](adding-a-page.md) | Step-by-step recipe for landing a new desktop or mobile page |
 | [`testing.md`](testing.md) | The Playwright suites, how to run them, and what they cover |
 | [`codex-map.md`](codex-map.md) | First-read map for Codex and agentic workers |
 | [`context-scopes.md`](context-scopes.md) | Minimal doc/source/test scope by task type |
 | [`codex-workflows.md`](codex-workflows.md) | Repo-specific working rules for agents |
 | [`verification-matrix.md`](verification-matrix.md) | Focused verification command matrix |
-| [`roadmap.md`](roadmap.md) | What ships in v1, what's deferred, open questions |
+| [`plans/roadmap.md`](plans/roadmap.md) | What ships in v1, what's deferred, open questions |
 
-For a visual tour, see [`../screenshots/README.md`](../screenshots/README.md) for
+For a visual tour, see [`design/screenshots/README.md`](design/screenshots/README.md) for
 full-page captures of every desktop and mobile page in the app.
 
 ## One-paragraph summary
@@ -80,6 +80,6 @@ signup screen on first launch, then the dashboard from then on.
 - Product contradiction -> treat `docs/` plus the current `webapp/` behavior as
   the source of truth. If docs disagree with shipped behavior, update the stale
   doc or open a tracked implementation gap.
-- Visual contradiction -> `export_UI/` shows the intended look. Implementation
-  matches it closely; differences are noted in `roadmap.md`.
+- Visual contradiction -> `docs/design/export_UI/` shows the intended look. Implementation
+  matches it closely; differences are noted in `plans/roadmap.md`.
 - Anything else -> `architecture.md` is the map.
