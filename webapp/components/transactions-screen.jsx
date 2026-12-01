@@ -114,7 +114,7 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
   const currencies = ['all', ...new Set(data.transactions.map(t => t.currency).filter(Boolean))];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div data-testid="tx-screen" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-6)' }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 24 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>Transactions</h1>
@@ -123,33 +123,21 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
           </div>
         </div>
         <div style={{ flex: 1 }} />
-        <button className="fc-btn fc-btn-secondary" style={{ height: 34 }}
-          onClick={() => exportTransactions(txs)}
-          title="Download the filtered transactions as CSV, for use in another app">
-          <Icon name="upload" size={14} />
-          Export CSV
-        </button>
+        {/* Adding a transaction is the shell header's job; the rarer actions sit behind "more". */}
         <button className="fc-btn fc-btn-secondary" style={{ height: 34 }}
           onClick={() => { location.href = 'import.html'; }}>
           <Icon name="box" size={14} />
           Import CSV
         </button>
-        <button className="fc-btn fc-btn-secondary" style={{ height: 34, color: 'var(--negative)' }}
-          onClick={() => window.dispatchEvent(new CustomEvent('fc:bulk-delete-tx'))}
-          title="Delete transactions by filter">
-          <Icon name="trash" size={14} />
-          Delete by filter
-        </button>
-        <button className="fc-btn fc-btn-primary" style={{ height: 34 }}
-          onClick={() => window.dispatchEvent(new CustomEvent('fc:add-transaction'))}>
-          <Icon name="plus" size={14} />
-          Add
-        </button>
+        <OverflowMenu items={[
+          { label: 'Export CSV', icon: 'upload', title: 'Download the filtered transactions as CSV, for use in another app', onSelect: () => exportTransactions(txs) },
+          { label: 'Delete by filter', icon: 'trash', danger: true, title: 'Delete transactions by filter', onSelect: () => window.dispatchEvent(new CustomEvent('fc:bulk-delete-tx')) },
+        ]} />
       </div>
       <ScreenNudge id="transactions" data={data} />
 
       {/* Stat strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 'var(--sp-4)' }}>
         <SmallStat label="Inflow" value={totalInflow} blurred={blurred} colorize />
         <SmallStat label="Outflow" value={totalSpend} blurred={blurred} colorize />
         <SmallStat label="Net" value={totalInflow + totalSpend} blurred={blurred} colorize />
@@ -159,8 +147,8 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
       <div className="fc-card" style={{ padding: 8, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <div style={{
           display: 'flex', alignItems: 'center', gap: 8,
-          padding: '0 10px', height: 32, flex: 1, minWidth: 200,
-          background: 'var(--surface-sunken)', borderRadius: 6,
+          padding: '0 10px', height: 36, flex: 1, minWidth: 200, maxWidth: 360,
+          background: 'var(--surface-sunken)', borderRadius: 'var(--r-input)',
         }}>
           <Icon name="search" size={14} color="var(--text-tertiary)" />
           <input
@@ -170,7 +158,21 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
           />
         </div>
 
-        <FilterChip label="Account" value={filterAccount} options={['all', ...data.accounts.map(a => a.name)]} onChange={setFilterAccount} />
+        {/* Accounts as pills (handoff), the rest as dropdown chips. */}
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+          {['all', ...data.accounts.map(a => a.name)].map(name => {
+            const on = filterAccount === name;
+            return (
+              <button key={name} onClick={() => setFilterAccount(name)} title={name === 'all' ? 'All accounts' : name} style={{
+                height: 32, padding: '0 10px', borderRadius: 999, fontSize: 12, fontWeight: 500,
+                background: on ? 'var(--accent-soft)' : 'transparent',
+                color: on ? 'var(--accent-ink)' : 'var(--text-secondary)',
+                border: '1px solid ' + (on ? 'transparent' : 'var(--border)'),
+                whiteSpace: 'nowrap', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis',
+              }}>{name === 'all' ? 'All accounts' : name}</button>
+            );
+          })}
+        </div>
         <FilterChip label="Category" value={filterCategory} options={categories} onChange={setFilterCategory} />
         <FilterChip label="Date" value={filterDate} options={DATE_OPTIONS} onChange={setFilterDate} />
         <FilterChip label="Currency" value={filterCurrency} options={currencies} onChange={setFilterCurrency} />
@@ -201,11 +203,11 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
       {/* Selection bar */}
       {selected.size > 0 && (
         <div style={{
-          padding: '10px 16px', borderRadius: 10,
-          background: 'var(--accent-tint)', border: `1px solid var(--accent)`,
+          padding: '10px 16px', borderRadius: 'var(--r-btn)',
+          background: 'var(--accent-soft)', border: '1px solid var(--border)',
           display: 'flex', alignItems: 'center', gap: 12,
         }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent)' }}>{selected.size} selected</span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent-ink)' }}>{selected.size} selected</span>
           <select
             value=""
             onChange={e => {
@@ -253,7 +255,7 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
           >Tag</button>
           <button
             className="fc-btn fc-btn-ghost"
-            style={{ height: 28, fontSize: 12, color: 'var(--negative)' }}
+            style={{ height: 28, fontSize: 12, color: 'var(--negative-ink)' }}
             onClick={() => {
               const n = selected.size;
               if (!confirm(`Delete ${n} transaction${n === 1 ? '' : 's'}? This cannot be undone.`)) return;
@@ -277,16 +279,16 @@ window.FC.TransactionsScreen = function TransactionsScreen({ blurred, density, d
             <div key={date}>
               <div style={{
                 display: 'flex', alignItems: 'center', gap: 8,
-                padding: '10px 16px',
+                padding: '8px 16px',
                 background: 'var(--surface-sunken)',
                 borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)',
                 position: 'sticky', top: 0, zIndex: 1,
               }}>
-                <span style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase' }}>
+                <span className="fc-eyebrow">
                   {dateLabel}
                 </span>
                 <span style={{ flex: 1 }} />
-                <span className="tabular" style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
+                <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
                   Day total: {blurred ? '••••' : formatMoney(dayTotal, 'EUR', { signed: true })}
                 </span>
               </div>
@@ -326,19 +328,25 @@ function SmallStat({ label, value, blurred, colorize }) {
   return (
     <div className="fc-card" style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
       <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>{label}</div>
+        <div className="fc-eyebrow">{label}</div>
         <MoneyDisplay amount={value} currency="EUR" size="h2" blurred={blurred} colorize={colorize} signed />
       </div>
     </div>
   );
 }
 
+// The options are portaled to document.body together with the click-outside
+// layer, and placed from the button's rect: left inside the filter bar's
+// card they sat under that layer, and a click never reached them.
 function FilterChip({ label, value, options, onChange }) {
-  const [open, setOpen] = React.useState(false);
+  const [rect, setRect] = React.useState(null);
+  const btnRef = React.useRef(null);
+  const close = () => setRect(null);
   return (
     <div style={{ position: 'relative' }}>
       <button
-        onClick={() => setOpen(o => !o)}
+        ref={btnRef}
+        onClick={() => setRect(r => r ? null : btnRef.current.getBoundingClientRect())}
         className="fc-btn"
         style={{
           height: 32, padding: '0 10px', gap: 4, fontSize: 12,
@@ -352,18 +360,18 @@ function FilterChip({ label, value, options, onChange }) {
         <span style={{ fontWeight: 600 }}>{value === 'all' ? 'all' : value}</span>
         <Icon name="chevron-down" size={12} />
       </button>
-      {open && (
+      {rect && ReactDOM.createPortal(
         <>
-          <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 8 }} />
+          <div onClick={close} style={{ position: 'fixed', inset: 0, zIndex: 8 }} />
           <div className="fc-card" style={{
-            position: 'absolute', top: 38, left: 0,
+            position: 'fixed', top: rect.bottom + 6, left: rect.left,
             background: 'var(--surface)', boxShadow: 'var(--shadow-modal)',
             padding: 4, minWidth: 180, zIndex: 9,
           }}>
             {options.map(opt => (
               <button
                 key={opt}
-                onClick={() => { onChange(opt); setOpen(false); }}
+                onClick={() => { onChange(opt); close(); }}
                 style={{
                   display: 'block', width: '100%', padding: '7px 10px', borderRadius: 6,
                   textAlign: 'left', fontSize: 13,
@@ -375,18 +383,85 @@ function FilterChip({ label, value, options, onChange }) {
               </button>
             ))}
           </div>
-        </>
+        </>,
+        document.body
       )}
     </div>
   );
 }
 
-// Color by account type so the account a row belongs to reads at a glance,
-// same {bg, fg} pattern as StatusPill's status map in atoms.jsx.
+// "More" button and its menu. The menu is portaled to document.body (with its
+// click-outside backdrop) because .fc-card's backdrop-filter would trap a
+// position: fixed child; it is placed from the button's rect instead.
+function OverflowMenu({ items }) {
+  const [rect, setRect] = React.useState(null);
+  const btnRef = React.useRef(null);
+  const close = () => setRect(null);
+  React.useEffect(() => {
+    if (!rect) return;
+    function onKey(e) { if (e.key === 'Escape') { close(); btnRef.current && btnRef.current.focus(); } }
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('resize', close); };
+  }, [rect]);
+  return (
+    <>
+      <button ref={btnRef} type="button" className="fc-btn fc-btn-ghost" style={{ width: 34, height: 34, padding: 0 }}
+        aria-label="More actions" aria-haspopup="menu" aria-expanded={!!rect}
+        onClick={() => setRect(r => r ? null : btnRef.current.getBoundingClientRect())}>
+        <Icon name="more" size={16} />
+      </button>
+      {rect && ReactDOM.createPortal(
+        <>
+          <div onClick={close} style={{ position: 'fixed', inset: 0, zIndex: 8 }} />
+          <div role="menu" className="fc-card fc-rise" style={{
+            position: 'fixed', top: rect.bottom + 6, right: Math.max(8, window.innerWidth - rect.right),
+            background: 'var(--surface-raised)', boxShadow: 'var(--shadow-modal)',
+            padding: 4, minWidth: 200, zIndex: 9,
+          }}>
+            {items.map(it => (
+              <button key={it.label} type="button" role="menuitem" title={it.title}
+                // Run the action after the menu unmounts: a download link clicked
+                // while this portal's click is still dispatching never downloads.
+                onClick={() => { close(); setTimeout(it.onSelect, 0); }}
+                onMouseEnter={e => { e.currentTarget.style.background = 'var(--surface-sunken)'; }}
+                onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 8, width: '100%',
+                  padding: '8px 10px', borderRadius: 'var(--r-card-in-4)', textAlign: 'left',
+                  fontSize: 'var(--fs-small)', background: 'transparent',
+                  color: it.danger ? 'var(--negative-ink)' : 'var(--text-primary)',
+                }}>
+                <Icon name={it.icon} size={14} />
+                {it.label}
+              </button>
+            ))}
+          </div>
+        </>,
+        document.body
+      )}
+    </>
+  );
+}
+
+// Color by account type so the account a row belongs to reads at a glance.
+// The colour sits on the row's 6px dot only; the name stays secondary text.
 const ACCOUNT_TYPE_COLOR = {
-  checking:  { bg: 'var(--info-soft)',    fg: 'var(--info)' },
-  savings:   { bg: 'var(--positive-soft)', fg: 'var(--positive)' },
-  brokerage: { bg: 'var(--warning-soft)', fg: 'var(--warning)' },
+  checking:  'var(--info)',
+  savings:   'var(--positive)',
+  brokerage: 'var(--warning)',
+};
+
+// Category dot: income, transfer or spending, by the row's direction.
+function categoryDotColor(tx) {
+  if (tx.transfer || tx.categoryId === 'cat_transfer') return 'var(--info)';
+  return tx.amount > 0 ? 'var(--positive)' : 'var(--text-tertiary)';
+}
+
+const META_TEXT = {
+  display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0,
+  fontSize: 'var(--fs-caption)', lineHeight: 'var(--lh-caption)', color: 'var(--text-secondary)',
+  whiteSpace: 'nowrap',
 };
 
 function TxRow({ tx, blurred, density, selected, onToggle, payslip }) {
@@ -394,11 +469,12 @@ function TxRow({ tx, blurred, density, selected, onToggle, payslip }) {
   const compact = density === 'compact';
   const py = compact ? 8 : 12;
   const baseAmount = tx.currencyConverted ?? tx.amount;
-  const accountColor = ACCOUNT_TYPE_COLOR[tx.accountType] || { bg: 'var(--accent-tint)', fg: 'var(--accent)' };
+  const accountColor = ACCOUNT_TYPE_COLOR[tx.accountType] || 'var(--text-tertiary)';
+  const categoryLabel = tx.category || (isTransfer ? 'Transfer' : '');
   return (
     <div style={{
       display: 'grid',
-      gridTemplateColumns: '20px 28px 1fr 220px 120px 140px',
+      gridTemplateColumns: '20px 28px 1fr 220px 84px 140px',
       alignItems: 'center', gap: 12,
       padding: `${py}px 16px`,
       borderBottom: '1px solid var(--border)',
@@ -428,7 +504,7 @@ function TxRow({ tx, blurred, density, selected, onToggle, payslip }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {payslip && (
             <span data-testid="payslip-marker" title="Matches a payslip on the Income page" style={{
-              fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--positive)',
+              fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--positive-ink)',
               border: '1px solid var(--positive)', borderRadius: 4, padding: '1px 4px', flexShrink: 0,
             }}>payslip</span>
           )}
@@ -436,7 +512,6 @@ function TxRow({ tx, blurred, density, selected, onToggle, payslip }) {
             {tx.merchant}
           </span>
           {tx.pending && <StatusPill status="pending" label="Pending" />}
-          {isTransfer && <StatusPill status="forecast" label="Transfer" />}
         </div>
         {tx.tags?.length > 0 && (
           <div style={{ display: 'flex', gap: 4 }}>
@@ -451,26 +526,22 @@ function TxRow({ tx, blurred, density, selected, onToggle, payslip }) {
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-        <span style={{
-          padding: '2px 8px', borderRadius: 999,
-          background: 'var(--surface-sunken)', border: '1px solid var(--border)',
-          fontSize: 11, color: 'var(--text-secondary)', fontWeight: 500,
-          whiteSpace: 'nowrap',
-        }}>{tx.category}</span>
-        <span
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+        {categoryLabel ? (
+          <span data-testid="tx-category" style={META_TEXT}>
+            <span className="fc-dot" style={{ background: categoryDotColor(tx) }} />
+            {categoryLabel}
+          </span>
+        ) : null}
+        <span data-testid="tx-account"
           title={tx.accountType ? tx.accountType[0].toUpperCase() + tx.accountType.slice(1) + ' account' : undefined}
-          style={{
-            padding: '2px 8px', borderRadius: 999,
-            background: accountColor.bg, color: accountColor.fg,
-            fontSize: 12, fontWeight: 700,
-            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0,
-          }}>
-          {tx.account}{tx.card ? ` · ${tx.card}` : ''}
+          style={META_TEXT}>
+          <span className="fc-dot" style={{ background: accountColor }} />
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{tx.account}{tx.card ? ` · ${tx.card}` : ''}</span>
         </span>
       </div>
 
-      <span className="tabular" style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
+      <span data-testid="tx-date" style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
         {window.FC.localDate(tx.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
       </span>
 
@@ -480,8 +551,9 @@ function TxRow({ tx, blurred, density, selected, onToggle, payslip }) {
             <MoneyDisplay
               amount={tx.amount}
               currency={tx.currency}
-              size="body"
-              colorize={!isTransfer}
+              size="small"
+              weight={600}
+              colorize={!isTransfer && tx.amount > 0}
               signed
               blurred={blurred}
             />
@@ -493,8 +565,9 @@ function TxRow({ tx, blurred, density, selected, onToggle, payslip }) {
           <MoneyDisplay
             amount={tx.amount}
             currency={tx.currency}
-            size="body"
-            colorize={!isTransfer}
+            size="small"
+            weight={600}
+            colorize={!isTransfer && tx.amount > 0}
             signed
             blurred={blurred}
           />
@@ -531,7 +604,7 @@ function exportTransactions(txs) {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'finch-transactions-' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.download = 'finch-transactions-' + window.FCStore.ymdLocal(new Date()) + '.csv';
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
 }

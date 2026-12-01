@@ -9,7 +9,8 @@ Either of:
 
 That's it. Nothing is built at run time: the pages load compiled scripts from
 `webapp/build/`, which are committed. Only if you edit a `.jsx` do you need
-`npm install` once in `tests/` and `npm run build:jsx` after each change.
+`npm install` once in `tests/` and `npm run build:jsx` after each change. To package the
+app for hosting or for the Android APK, `npm run build:web` (see `docs/platforms.md`).
 
 ## Run
 

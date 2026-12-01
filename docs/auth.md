@@ -59,6 +59,14 @@ The guard:
 `webapp/desktop/page.js` and `webapp/mobile/page.js` both call this before doing
 anything else.
 
+### Early theme
+
+Every page loads `auth.js` in `<head>`, and the HTML carries no `data-theme`. At load,
+`auth.js` reads the session's profile and sets `data-theme`, `data-accent` and
+`data-style` (glass when absent) on `<html>` before the first paint, so a light-theme
+user never sees a dark flash. `online/src/auth.js` does the same from its cached
+profile. `page.js`'s `loadOpts` still applies the full set afterwards.
+
 ## Routing logic
 
 ```
@@ -81,7 +89,15 @@ Both forms are vanilla HTML + a small inline `<script>`. No React, no shared bun
 this keeps the auth flow loadable even if a JSX file later fails to parse.
 
 Failures show inline as a `<div class="err">` below the submit button. There is no
-toast or alert.
+toast or alert. While a request runs the submit button is disabled with
+`aria-busy="true"` and a spinner ("Signing in…", "Creating account…"), so a double
+click makes one attempt.
+
+The sentence under each form's title and the password `minlength` come from
+`FCAuth.copy` (`login`, `signup`, `passwordMin`), so each build says what is true for
+it: the offline `auth.js` says data stays in this browser (minimum 6), the online
+`online/src/auth.js` says it is stored in the Finch account (minimum 12, the server's
+`PASSWORD_MIN`).
 
 ## PIN
 

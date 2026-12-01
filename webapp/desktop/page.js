@@ -18,6 +18,8 @@
     var p = FCAuth.currentProfile() || {};
     if (p.theme) document.documentElement.dataset.theme = p.theme;
     if (p.accent) document.documentElement.dataset.accent = p.accent;
+    // Visual style (tokens.css): glass is the default when the profile has none.
+    document.documentElement.dataset.style = p.style || document.documentElement.dataset.style || 'glass';
     return p;
   }
 
@@ -112,6 +114,15 @@
 
     var profile = loadOpts();
 
+    // The online build must pull the account's data down before anything
+    // reads or seeds the store; the offline build has no FCCloud and starts now.
+    if (window.FCCloud) {
+      window.FCCloud.ready().then(start, window.FCCloud.showBootError);
+      return;
+    }
+    start();
+
+    function start() {
     // 2) Seed store on first run for this profile.
     if (window.FCStore) {
       FCStore.seedIfEmpty();
@@ -237,11 +248,14 @@
         window.FC.AddTransactionModal ? R.createElement(window.FC.AddTransactionModal) : null,
         window.FC.CrudModals ? R.createElement(window.FC.CrudModals) : null,
         window.FC.HoldingFormModal ? R.createElement(window.FC.HoldingFormModal) : null,
-        window.FC.BulkDeleteTxModal ? R.createElement(window.FC.BulkDeleteTxModal) : null
+        window.FC.BulkDeleteTxModal ? R.createElement(window.FC.BulkDeleteTxModal) : null,
+        // One toast host per page: confirms every fc:*-saved event.
+        window.FC.Toasts ? R.createElement(window.FC.Toasts) : null
       );
     }
 
     ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+    }
   }
 
   boot();

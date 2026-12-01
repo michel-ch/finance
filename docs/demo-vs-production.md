@@ -8,7 +8,7 @@ two intentional differences.
 | Folder | `C:\Users\mtx\desktop\Finance\` | `C:\Users\mtx\desktop\Finance-demo\` |
 | Launcher | `start.bat` → port **8765** | `start.bat` → port **8766** |
 | Browser title | `Finch — Home` | `Finch Demo — Home` |
-| Sidebar brand | `Cabinet · Personal · EUR` | `Cabinet · DEMO · Sample data · EUR` |
+| Sidebar brand | `Cabinet` | `Cabinet` (the per-build subtitle was dropped in the 2026-11 design pass) |
 | First-run seed | 12 default categories only | 12 categories + 5 accounts + 13 transactions + goals + budgets + recurring + holdings |
 | Seed function | `FCStore.seedDefaultCategoriesIfEmpty()` | `FCStore.seedDemoData()` |
 | `buildLiveData` mock fallback | None — empty stays empty | Falls back to `window.FCData` for design preview |
@@ -35,10 +35,10 @@ into the demo folder. From the project root:
 robocopy webapp ..\Finance-demo\webapp /MIR /XF page.js /XD node_modules
 ```
 
-> **Check the real drift before mirroring.** The two trees have diverged beyond the
-> two differences listed below — `auth.js`, `data.js`, `add-transaction.jsx` and
-> `import-flow.jsx` differ as well. A blind `/MIR` will clobber whichever side is
-> ahead. Run `diff -rq webapp ../Finance-demo/webapp` first, and for a change that
+> **Check the real drift before mirroring.** As of 2026-11-08 the trees match except
+> for the differences listed below (the demo was re-synced from production after the
+> design pass, with a backup of the old demo tree taken first). If they drift again, a
+> blind `/MIR` will clobber whichever side is ahead. Run `diff -rq webapp ../Finance-demo/webapp` first, and for a change that
 > touches already-drifted files prefer applying a patch
 > (`git diff <base> -- webapp/ > p.patch`, then `patch -p1 < p.patch` from the demo
 > root) so collisions surface as rejects instead of being silently overwritten.
@@ -49,13 +49,13 @@ Then re-apply the demo's two intentional differences:
    `FCStore.seedDemoData()`.
 2. In `Finance-demo/webapp/mobile/page.js`, replace `FCStore.seedIfEmpty()` with
    `FCStore.seedDemoData()`.
-3. In `Finance-demo/webapp/components/desktop-shell.jsx`, the brand block reads
-   "Cabinet · DEMO · Sample data" instead of "Cabinet · Personal".
+3. Every page title in `Finance-demo/webapp/**/*.html` reads `Finch Demo — …` instead
+   of `Finch — …` (24 pages).
 4. In `Finance-demo/webapp/desktop/page.js`'s `buildLiveData`, the demo build keeps
    the mock fallback (`accounts.length ? accounts : mock.accounts || []`) so design
    previews stay populated even before the seed runs.
 
-These four spots are the only diff. A future cleanup is to extract them into a
+These four spots are the only diff (the compiled `webapp/build/` is identical in both). A future cleanup is to extract them into a
 `webapp/build-config.js` that one line of `start.bat` swaps — for now the duplication
 is small enough that the explicit folder split is clearer.
 

@@ -705,7 +705,7 @@ test('settings Categories: add new via inline form persists', async ({ page }) =
     const form = page.locator('form').filter({ has: page.locator('input[name="name"]') }).first();
     await form.locator('input[name="icon"]').fill('🎯');
     await form.locator('input[name="name"]').fill('QA Testing');
-    await form.getByRole('button', { name: /^Add$/i }).click();
+    await form.getByRole('button', { name: /^Add category$/i }).click();
     await page.waitForTimeout(300);
     const stored = await page.evaluate(() => window.FCStore.list('categories'));
     const found = stored.find((c) => c.name === 'QA Testing');

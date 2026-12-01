@@ -1,17 +1,20 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-accent="teal">
+<html lang="en" data-accent="teal">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Finch — Accounts</title>
 <link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="../tokens.css">
-<style>html,body{margin:0;background:var(--bg);color:var(--text-primary);font-family:var(--font-system)}*{box-sizing:border-box}</style>
+<style>html,body{margin:0;background:var(--bg);color:var(--text-primary);font-family:var(--font-system)}*{box-sizing:border-box}.fc-boot{display:grid;grid-template-columns:240px 1fr;min-height:100vh;background:var(--frame-bg,var(--bg))}.fc-boot-side{background:var(--surface);border-right:1px solid var(--border)}.fc-boot-main{display:flex;flex-direction:column;gap:var(--sp-6);padding:calc(60px + var(--sp-6)) var(--sp-8) 0}.fc-boot-head{width:280px;max-width:100%;height:36px}.fc-boot-hero{height:220px;border-radius:var(--r-card)}.fc-boot-row{height:104px;border-radius:var(--r-card)}#root:not(:empty)~.fc-boot{display:none}@media(max-width:1023px){.fc-boot{grid-template-columns:72px 1fr}}@media(max-width:699px){.fc-boot{grid-template-columns:1fr}.fc-boot-side{display:none}.fc-boot-main{padding:calc(60px + var(--sp-5)) var(--sp-4) 0}}</style>
+<!-- In the head so the profile theme is on <html> before the first paint. -->
+<script src="../auth.js"></script>
 </head>
 <body>
 <div id="root"></div>
+<!-- Boot skeleton: shown until React fills #root (the sibling rule hides it). -->
+<div class="fc-boot" aria-hidden="true"><div class="fc-boot-side"></div><div class="fc-boot-main"><span class="fc-skeleton fc-boot-head"></span><span class="fc-skeleton fc-boot-hero"></span><span class="fc-skeleton fc-boot-row"></span></div></div>
 <script>window.FC_ACTIVE='accounts';</script>
-<script src="../auth.js"></script>
 <script src="../store.js"></script>
 <script src="../market.js"></script>
 <script src="../insights.js"></script>

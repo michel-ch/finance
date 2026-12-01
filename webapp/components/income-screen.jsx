@@ -8,7 +8,7 @@
 // The savings rate elsewhere stays on net-received income; nothing here is a
 // second denominator.
 
-var { Icon, formatMoney, MoneyDisplay } = window.FC;
+var { Icon, formatMoney, MoneyDisplay, EmptyState } = window.FC;
 
 window.FC.IncomeScreen = function IncomeScreen({ data, blurred, displayFont, onNav }) {
   const P = window.FCPayroll;
@@ -47,6 +47,7 @@ window.FC.IncomeScreen = function IncomeScreen({ data, blurred, displayFont, onN
 
       {editing && (
         <PayslipForm
+          key={editing}
           currency={currency}
           payslip={editing === 'new' ? null : payslips.find(p => p.id === editing)}
           onClose={() => setEditing(null)}
@@ -54,24 +55,22 @@ window.FC.IncomeScreen = function IncomeScreen({ data, blurred, displayFont, onN
       )}
 
       {!latest ? (
-        <div className="fc-card" style={{ padding: 32, textAlign: 'center' }}>
-          <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>No payslip yet</div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)', maxWidth: 520, margin: '0 auto' }}>
-            Add one by hand, or drop the PDF on the Import page. Five numbers are enough: gross, employee contributions,
-            taxable net, tax at source, net paid. The rest follows.
-          </div>
+        <div className="fc-card">
+          <EmptyState icon="file" title="No payslip yet"
+            detail="Add one by hand, or drop the PDF on the Import page. Five numbers are enough: gross, employee contributions, taxable net, tax at source, net paid. The rest follows."
+            action={{ label: 'Import a payslip PDF', onClick: () => { if (onNav) onNav('import'); else location.href = 'import.html'; } }} />
         </div>
       ) : (
         <>
-          <Waterfall payslip={latest} payslips={payslips} currency={currency} money={money} blur={blur} matched={matched[latest.id]} />
+          <Waterfall payslip={latest} payslips={payslips} currency={currency} money={money} blur={blur} blurred={blurred} matched={matched[latest.id]} />
 
           <div className="fc-card" style={{ padding: 0, overflow: 'auto' }}>
-            <div style={{ padding: '14px 18px', fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', borderBottom: '1px solid var(--border)' }}>
+            <div className="fc-eyebrow" style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
               Payslips
             </div>
             <table data-testid="payslip-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
-                <tr style={{ color: 'var(--text-tertiary)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                <tr className="fc-eyebrow">
                   {['Period', 'Employer', 'Gross', 'Contributions', 'Taxable net', 'Tax', 'Net paid', 'Bank', ''].map((h, i) => (
                     <th key={h + i} style={{ textAlign: i >= 2 && i <= 6 ? 'right' : 'left', padding: '8px 12px', fontWeight: 600, borderBottom: '1px solid var(--border)' }}>{h}</th>
                   ))}
@@ -83,12 +82,12 @@ window.FC.IncomeScreen = function IncomeScreen({ data, blurred, displayFont, onN
                   const m = matched[p.id];
                   return (
                     <tr key={p.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                      <td style={{ padding: '8px 12px', fontFamily: 'var(--font-mono)' }}>{p.periodYm}</td>
+                      <td style={{ padding: '8px 12px' }}>{p.periodYm}</td>
                       <td style={{ padding: '8px 12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 180 }}>{p.employer || '—'}</td>
                       {['gross', 'employeeContrib', 'netTaxable', 'tax', 'netPaid'].map(k => (
                         <td key={k} className="tabular" style={{ padding: '8px 12px', textAlign: 'right', fontWeight: k === 'netPaid' ? 600 : 400 }}>{money(c[k] || 0)}</td>
                       ))}
-                      <td style={{ padding: '8px 12px', fontSize: 12, color: m ? 'var(--positive)' : 'var(--text-tertiary)' }}>
+                      <td style={{ padding: '8px 12px', fontSize: 12, color: m ? 'var(--positive-ink)' : 'var(--text-tertiary)' }}>
                         {m ? 'seen ' + m.date : 'not seen yet'}
                       </td>
                       <td style={{ padding: '8px 12px', textAlign: 'right' }}>
@@ -108,33 +107,39 @@ window.FC.IncomeScreen = function IncomeScreen({ data, blurred, displayFont, onN
   );
 };
 
-function Waterfall({ payslip, payslips, currency, money, blur, matched }) {
+// Net paid is what the month runs on, so it is the figure; the waterfall under
+// it says how gross got there.
+function Waterfall({ payslip, payslips, currency, money, blur, blurred, matched }) {
   const P = window.FCPayroll;
   const rows = P.waterfall(payslip);
   const cmp = P.compare(payslip, payslips);
   const max = rows.length ? rows[0].amount : 1;
+  const net = P.complete(payslip).netPaid || 0;
   return (
-    <div className="fc-card" data-testid="payslip-waterfall" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div className="fc-card" data-testid="payslip-waterfall" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
-          Latest payslip · {payslip.periodYm}{payslip.employer ? ' · ' + payslip.employer : ''}
+        <div className="fc-eyebrow">
+          Latest payslip, net paid · {payslip.periodYm}{payslip.employer ? ' · ' + payslip.employer : ''}
         </div>
-        <div style={{ fontSize: 12, color: matched ? 'var(--positive)' : 'var(--text-tertiary)' }}>
+        <div style={{ fontSize: 12, color: matched ? 'var(--positive-ink)' : 'var(--text-tertiary)' }}>
           {matched ? 'Landed in the bank on ' + matched.date : 'The bank has not seen this one yet'}
         </div>
       </div>
+      <div data-testid="payslip-net">
+        <MoneyDisplay amount={net} currency={payslip.currency || currency} size="hero" display blurred={blurred} />
+      </div>
       {cmp && (
-        <div data-testid="payslip-compare" style={{ fontSize: 15, fontWeight: 600, color: cmp.tone === 'warn' ? 'var(--warning)' : 'var(--positive)' }}>
+        <div data-testid="payslip-compare" style={{ fontSize: 15, fontWeight: 600, color: cmp.tone === 'warn' ? 'var(--warning-ink)' : 'var(--positive-ink)' }}>
           {cmp.title} <span style={{ fontWeight: 400, color: 'var(--text-secondary)', fontSize: 13 }}>{cmp.detail}</span>
         </div>
       )}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, ...(blur || {}) }}>
+      <div data-testid="payslip-rows" style={{ display: 'flex', flexDirection: 'column', gap: 8, ...(blur || {}) }}>
         {rows.map(r => (
           <div key={r.key} style={{ display: 'grid', gridTemplateColumns: '180px 1fr 110px', alignItems: 'center', gap: 12, fontSize: 13 }}>
             <span style={{ color: r.kind === 'minus' ? 'var(--text-secondary)' : 'var(--text-primary)', fontWeight: r.kind === 'total' ? 600 : 400 }}>{r.label}</span>
             <div style={{ height: 8, borderRadius: 4, background: 'var(--surface-sunken)' }}>
               <div style={{ width: (Math.abs(r.amount) / max * 100) + '%', height: '100%', borderRadius: 4,
-                background: r.kind === 'minus' ? 'var(--negative)' : r.key === 'netPaid' ? 'var(--positive)' : 'var(--accent)', opacity: r.kind === 'minus' ? 0.7 : 1 }} />
+                background: r.kind === 'minus' ? 'var(--negative)' : r.key === 'netPaid' ? 'var(--positive)' : 'var(--text-tertiary)', opacity: r.kind === 'minus' ? 0.7 : 1 }} />
             </div>
             <span className="tabular" style={{ textAlign: 'right', fontWeight: r.kind === 'total' ? 600 : 400 }}>
               {r.kind === 'minus' ? '− ' : ''}{money(Math.abs(r.amount))}
@@ -156,14 +161,14 @@ function YearBlock({ year, payslips, txs, money, blur }) {
   if (!y) return null;
   const tile = (label, value, sub) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>{label}</span>
+      <span className="fc-eyebrow">{label}</span>
       <span className="tabular" style={{ fontSize: 18, fontWeight: 600 }}>{value}</span>
       {sub && <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{sub}</span>}
     </div>
   );
   return (
-    <div className="fc-card" data-testid={'income-year-' + year} style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
+    <div className="fc-card" data-testid={'income-year-' + year} style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="fc-eyebrow">
         {year} · {y.months} payslip{y.months === 1 ? '' : 's'}
       </div>
       <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', ...(blur || {}) }}>
@@ -187,6 +192,8 @@ function PayslipForm({ currency, payslip, onClose }) {
     employer: '', periodYm: today.slice(0, 7), paidOn: today, gross: '', employeeContrib: '', netTaxable: '', tax: '', netPaid: '', employerContrib: '',
   });
   const [err, setErr] = R.useState('');
+  // Delete is two steps, inline: no native confirm() to block the page.
+  const [confirming, setConfirming] = R.useState(false);
   const set = (k) => (e) => setForm(f => Object.assign({}, f, { [k]: e.target.value }));
   const preview = P.complete(form);
 
@@ -220,13 +227,13 @@ function PayslipForm({ currency, payslip, onClose }) {
 
   const field = (label, k, type, hint) => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--text-secondary)' }}>
-      <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>{label}</span>
+      <span className="fc-eyebrow">{label}</span>
       <input className="fc-input" type={type || 'number'} step="0.01" aria-label={label} value={form[k] == null ? '' : form[k]} onChange={set(k)} placeholder={hint || ''} style={{ height: 32 }} />
     </label>
   );
 
   return (
-    <div className="fc-card" data-testid="payslip-form" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14, borderColor: 'var(--accent)' }}>
+    <div className="fc-card" data-testid="payslip-form" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ fontSize: 14, fontWeight: 600 }}>{payslip ? 'Edit payslip' : 'New payslip'}</div>
       <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
         {field('Employer', 'employer', 'text', 'e.g. Electricite de France')}
@@ -244,12 +251,19 @@ function PayslipForm({ currency, payslip, onClose }) {
           ? 'Reads as: gross ' + Math.round(preview.gross) + ' → taxable ' + Math.round(preview.netTaxable || 0) + ' → net paid ' + Math.round(preview.netPaid) + ' (' + Math.round(preview.netPaid / preview.gross * 100) + '% kept).'
           : 'Gross and net paid are enough; contributions and tax are derived when one of them is missing.'}
       </div>
-      {err && <div style={{ fontSize: 13, color: 'var(--negative)' }}>{err}</div>}
-      <div style={{ display: 'flex', gap: 8 }}>
+      {err && <div style={{ fontSize: 13, color: 'var(--negative-ink)' }}>{err}</div>}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <button className="fc-btn fc-btn-primary" onClick={save}>Save payslip</button>
         <button className="fc-btn fc-btn-ghost" onClick={onClose}>Cancel</button>
         <div style={{ flex: 1 }} />
-        {payslip && <button className="fc-btn fc-btn-ghost" style={{ color: 'var(--negative)' }} onClick={remove}>Delete</button>}
+        {payslip && !confirming && <button className="fc-btn fc-btn-ghost" style={{ color: 'var(--negative-ink)' }} onClick={() => setConfirming(true)}>Delete</button>}
+        {payslip && confirming && (
+          <div data-testid="payslip-delete-confirm" className="fc-rise" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Delete the {payslip.periodYm} payslip? This cannot be undone.</span>
+            <button className="fc-btn fc-btn-secondary" style={{ color: 'var(--negative-ink)' }} onClick={remove}>Delete payslip</button>
+            <button className="fc-btn fc-btn-ghost" onClick={() => setConfirming(false)}>Keep it</button>
+          </div>
+        )}
       </div>
     </div>
   );

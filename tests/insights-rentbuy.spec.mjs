@@ -314,7 +314,7 @@ test('home: upcoming shows only rules due within 30 days, soonest first, income 
     { id: 'r_soon', name: 'SoonBill', amount: 20, currency: 'EUR', freq: 'monthly', nextDate: d(1), direction: 'out' },
   ];
   await open(page, '/desktop/home.html', data);
-  const section = page.locator('text=Next 5 bills').locator('..').locator('..');
+  const section = page.locator('text=Next 30 days').locator('..').locator('..');
   await expect(section).toContainText('SoonBill');
   await expect(section).toContainText('Payday');
   await expect(section).not.toContainText('FarBill');

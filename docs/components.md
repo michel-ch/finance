@@ -19,14 +19,19 @@ const { MoneyDisplay, Sparkline, Icon } = window.FC;
 | `formatMoney(amount, currency, opts?)` | Currency-aware formatter (function, not component) | `signed`, `decimals` |
 | `MoneyDisplay` | Single source of truth for monetary values. Always tabular numerals; honors blur in both single-currency and dual-currency render paths | `amount`, `currency`, `originalAmount`, `originalCurrency`, `size`, `colorize`, `signed`, `blurred`, `display` |
 | `Sparkline` | Tiny trend SVG | `values`, `width`, `height`, `color`, `blurred` |
-| `StatusPill` | Goal status (on-track / slipping / off-track) | `status` |
+| `StatusPill` | Goal status (on-track / slipping / off-track / pending / forecast). Sentence case, a 6px dot and the ink colour; no glyphs | `status`, `label` |
 | `ProgressRing` | Circular progress indicator | `value` (0..1), `size` |
-| `Icon` | Outlined Lucide-style icons. ~42 names: home, wallet, list, trend, target, pie, repeat, chart, coins, settings, eye, eye-off, plus, search, filter, chevron, chevron-down, arrow, arrow-up, arrow-down, bell, calendar, sparkles, sun, moon, check, alert, lock, info, upload, user, credit-card, sim, grid, sliders, play, star, coffee, car, bag, zap, drop, box, **trash**, **x** | `name`, `size`, `color`, `strokeWidth` |
-| `Avatar` | Initials in a circle | `initials`, `size`, `color` |
-| `Nudge` | Motivational callout. Renders nothing when handed a falsy nudge, so screens can pass an engine result straight through | `nudge` (`{tone, title, detail, action}`), `onNav`, `style` |
+| `Icon` | Outlined Lucide-style icons, one stroke weight, sizes 12/14/16/20/24 only. Names: home, wallet, list, trend, target, pie, repeat, chart, coins, settings, eye, eye-off, plus, search, filter, chevron, chevron-left, chevron-down, arrow, arrow-up, arrow-down, arrow-up-right, bell, calendar, clock, inbox, scissors, file, refresh, flag, more, sparkles, sun, moon, check, alert, lock, info, upload, user, credit-card, sim, grid, sliders, play, star, coffee, car, bag, zap, drop, box, trash, shield, x. `style` is passed to the `<svg>` (so `rotate(...)` works) | `name`, `size`, `color`, `strokeWidth`, `style` |
+| `Avatar` | Initials in a circle. Neutral (sunken fill) unless `color` is given: the accent belongs to each screen's primary action | `initials`, `size`, `color` |
+| `Nudge` | Motivational callout: tinted card at `--r-card`, 16px tone icon, no side stripe. Renders nothing when handed a falsy nudge, so screens can pass an engine result straight through. The action button reads `nudge.actionLabel`, else "Open" plus the screen's sidebar label | `nudge` (`{tone, title, detail, action, actionLabel}`), `onNav`, `style` |
+| `Spinner` | Inline busy indicator (`.fc-spinner`, `role="status"`) | `size`, `label` |
+| `Skeleton` | Placeholder block while data loads (`.fc-skeleton`) | `width`, `height`, `radius`, `style` |
+| `EmptyState` | Line icon, title, one sentence, one action. Replaces emoji empty states. `data-testid="empty-state"` | `icon`, `title`, `detail`, `action` (`{label, onClick}`), `style` |
+| `Segmented` | Segmented control (`.fc-seg`); the selected item has `aria-pressed="true"` | `options` (`[{value,label}]`), `value`, `onChange`, `label` |
+| `Toasts` | One-line save confirmations, portaled to `document.body`. Listens to every `fc:*-saved` event (and `fc:holdings-changed`) with a default message per table, and to `fc:toast`; `event.detail.message` overrides the default. Identical messages within 1.5s collapse. Mounted once per shell. `data-testid="toast"` | — |
 | `upcomingBills(bills, limit, days)` | Helper, not a component: recurring rules due within `days`, soonest first. Home and mobile "Upcoming" use it; income rules render positive | — |
 | `ScreenNudge` | Asks `FCInsights.nudge(id, ctx)` for this screen's single most actionable message and renders it. One line per screen | `id`, `data`, `onNav`, `style` |
-| `SavingsPlanCard` | The first card on Home. Calls `FCInsights.savingsPlan` with `data.profile.savingsTarget` and says, in the Insights voice, the projected rate, the target, the gap in currency and the one cut that fixes it. When that cut can close the gap, a **Cap it** button writes this month's budget for the category at the whole-month cap (`prescription.monthCap`, spent so far plus what may still be spent; `fc:budget-saved`). The allowance line names where the income figure comes from (monthly rule, 3-month median, this month's ledger) and the card flags uncategorized spend before trusting the cut. Days 1-5 of a month lead with last month's result (`data-testid="month-close"`). Spend bar with a pace tick; one-line scoreboard. `data-testid="savings-plan"` | `data`, `blurred`, `onNav`, `compact`, `style` |
+| `SavingsPlanCard` | The lead card on Home, laid out per the design handoff's "Flow" card: eyebrow `SAVINGS PLAN · <month>` with an on-track / slipping / off-track `StatusPill`, a right caption `Target 20% · €640` (plus the streak), the projected rate as the 56px hero figure beside the sentence (36px when `compact`; `data-testid="savings-rate"`), a 28px bar showing spent, projected spend and saved as shares of income with a 2px target line and a pace tick, four figures (Income / Projected spend / Saved / Gap or Room left), the allowance-source caption, then the actions. Status reads from the pill, not a colored edge. Calls `FCInsights.savingsPlan` with `data.profile.savingsTarget` and says, in the Insights voice, the projected rate, the target, the gap in currency and the one cut that fixes it. When that cut can close the gap, a **Cap it** button writes this month's budget for the category at the whole-month cap (`prescription.monthCap`, spent so far plus what may still be spent; `fc:budget-saved`). The allowance line names where the income figure comes from (monthly rule, 3-month median, this month's ledger) and the card flags uncategorized spend before trusting the cut. Days 1-5 of a month lead with last month's result (`data-testid="month-close"`). Spend bar with a pace tick; one-line scoreboard. `data-testid="savings-plan"` | `data`, `blurred`, `onNav`, `compact`, `style` |
 
 ### `MoneyDisplay` rules
 
@@ -35,7 +40,40 @@ const { MoneyDisplay, Sparkline, Icon } = window.FC;
   top, base-currency conversion below as `≈ €X.XX`.
 - When `blurred` is true, replaces the value with `••••` of comparable visual width.
   Both single-currency and dual-currency branches honor this (fixed in this build).
-- `size` accepts `display | h1 | h2 | body | small | micro`.
+- `size` accepts `hero | display | h1 | h2 | body | small | micro`. `hero` and `display`
+  clamp down on narrow screens; the rest read the `--fs-*` tokens.
+- `colorize` uses the ink tokens (`--positive-ink`, `--negative-ink`), which clear 4.5:1 as text.
+- A value that changes while on screen flashes once (`.fc-flash`), so a save is visible
+  where it landed. The first render does not flash.
+
+## Design system (2026-11)
+
+`webapp/tokens.css` is the vocabulary; components use it instead of literals.
+`tests/ui-system.spec.mjs` guards the parts a screen cannot opt out of.
+
+- **Contrast.** Every text token and every status ink clears WCAG AA (4.5:1) on `--bg`,
+  `--surface` and `--surface-sunken` in all six style x theme pairs. Status colours as
+  text use `--positive-ink / --negative-ink / --warning-ink / --info-ink / --accent-ink`;
+  the plain `--positive` etc. are fills and strokes.
+- **Numbers.** `font-variant-numeric: tabular-nums` is on `body` and inherited by form
+  controls, so every figure lines up. Vault no longer sets amounts in mono. Mono
+  (`.fc-code`) is for machine text only: IBANs, tickers, raw bank lines, file names.
+- **Type.** `--fs-hero 56 / display 48 / h1 28 / h2 20 / h3 16 / body 15 / label 14 /
+  small 13 / caption 12 / micro 11`, `--fw-*`. Headings wrap with `text-wrap: balance`,
+  paragraphs with `pretty`. Small uppercase labels use `.fc-eyebrow`. `.fc-pill` is
+  sentence case. No italics for emphasis.
+- **Spacing.** `--sp-1..16` (4..64, now including `--sp-5` 20). Page sections 24 apart,
+  sibling cards 16.
+- **Radii.** A rounded element nested inside another uses the outer radius minus the
+  padding between them: `--r-card-in-4 / -in-12 / -in-16`, `--r-btn-in-4`.
+- **Accent.** One accent per style, for the screen's primary action and the current
+  selection. Not for decoration, avatars or scrollbars.
+- **Buttons.** One `.fc-btn-primary` per screen region. `:disabled` and
+  `[aria-busy="true"]` dim and block the button; a pressed button scales to 0.98.
+- **Loading and feedback.** `Spinner`, `Skeleton`, `EmptyState`, `Toasts`, `.fc-flash`,
+  `.fc-rise`. All animation stops under `prefers-reduced-motion`.
+- **Rows.** Account and category are secondary text with a 6px `.fc-dot` in the type
+  colour, not filled badges.
 
 ## Screens
 
@@ -59,7 +97,7 @@ function HomeScreen({ blurred, density, displayFont, data, onNav }) { ... }
 | `InvestmentsScreen` | `secondary-screens.jsx` | §18.10 |
 | `NetWorthScreen` | `secondary-screens.jsx` | §18.11 |
 | `IncomeScreen` | `components/income-screen.jsx` | Latest payslip waterfall (gross -> contributions -> taxable -> tax -> net paid) with the one-line comparison to the usual payslip and whether the bank saw it; twelve-month table; a `YearBlock` per calendar year (also rendered on Insights as "What you earned"); `PayslipForm` for manual entry. `data-testid`: `payslip-waterfall`, `payslip-compare`, `payslip-table`, `payslip-form`, `income-year-YYYY` |
-| `SettingsScreen` | `desktop/settings-screen.jsx` | §18.12, plus Savings target and Live market charts sections |
+| `SettingsScreen` | `desktop/settings-screen.jsx` | §18.12, plus Savings target and Live market charts sections. Appearance has a **Style** picker (Glass / Vault / Mono) that sets `data-style` on `<html>` and persists as `profile.style`; both shells' `loadOpts` restore it (glass when absent) |
 | `OnboardingScreen` | `extra-screens.jsx`, overridden by `desktop/onboarding-flow.jsx` | §18.1 |
 | `CardsScreen` | `extra-screens.jsx` | §18.3 (cards subsection) |
 | `SimulatorScreen` | `extra-screens.jsx` | §18.9 ("Can I afford this?") |
@@ -192,6 +230,18 @@ The Card / Goal / Budget / Recurring modals re-read `accounts` and `categories` 
 account and immediately opening the Card modal shows the new account in the dropdown
 without a page reload.
 
+### `AddTransactionModal` — layout (design handoff, phase 2)
+
+560px dialog. Row 1 is a −/+ segmented control (`aria-pressed`, expense in text,
+income in `--positive`), the amount at 48px in the display face, and a native currency
+`<select>` of the profile's active currencies. Then a two-column grid: Date, Account,
+Merchant, Card (Card only when the account has cards; Merchant spans both columns
+otherwise). Category chips: Recent first, then all; a selected chip takes the category's
+own colour as a soft wash plus ink (`catChipStyle`), the accent only when a category has
+no colour. The similar-seller checkbox is an `--accent-soft` banner. Transfer and
+Repeats are real checkboxes whose whole label is the hit target. Footer: **Delete** at
+the left when editing (confirm; a transfer takes its paired leg), Cancel, Save.
+
 ### `AddTransactionModal` — apply to similar transactions
 
 Editing an existing row (not a new one) captures its bank text once, at open
@@ -216,6 +266,24 @@ and `priceAsOf` is stamped on save. The
 Delete button works for both id-based rows and legacy seed rows missing an `id` —
 the latter fall back to ticker matching, so existing demo profiles can delete
 holdings without re-seeding.
+
+### `HomeScreen`
+
+Since the 2026-11 design pass the `SavingsPlanCard` is the single hero: first and full
+width. Under it a KPI strip (`data-testid="home-kpis"`) holds two equal tiles, **Net
+worth** and **Lowest point · 30-day forecast**, each an `.fc-eyebrow`, an h2
+`MoneyDisplay` and one plain line. With fewer than two history points the net-worth tile
+says "No history yet" and draws no delta, sparkline or date axis. The `ScreenNudge`
+follows the strip. No hero gradient, no live clock. Page gap 24, card gap 16, no row
+dividers in the short lists. Then a three-card row (`repeat(auto-fit, minmax(280px, 1fr))`) of
+**Upcoming bills · Next 30 days** (`FC.upcomingBills`), **Recent transactions · Latest N**
+(newest first; rows that only carry ids show their category and account names) and
+**Goals & budgets** (`GoalRow`: tile, name, `current of target`, 72px progress bar colored
+by status, `StatusPill`; then up to three `BudgetStrip`s: name, `spent / cap`, 6px bar,
+negative when over, click goes to Budgets), then the Accounts row. Rows are 13/500
+names over 12px captions, 30px tiles with the control radius. Section titles and
+"View all" actions are unchanged. The handoff's two heatmaps and bar chart are not
+built yet; see the roadmap.
 
 ### `TransactionsScreen`
 
@@ -243,17 +311,73 @@ shapes — including the legacy-import case where neither field originally held 
 No data is rewritten on disk; this is purely a defensive normalization on each render.
 
 The same normalization pass attaches `accountType` (checking/savings/brokerage) to each
-row, which the row's account pill colors by — info-soft/blue, positive-soft/green,
-warning-soft/amber respectively, falling back to the accent tint for any other type —
-the same `{bg, fg}` token-pair pattern `StatusPill` uses, just keyed differently.
+row. Since the 2026-11 design pass the row carries no badges: account and category are
+caption-size secondary text, each behind a 6px `.fc-dot`, and the account type colours
+only the dot (info / positive / warning, accent for any other type). There is no
+Transfer pill; a transfer's category text reads "Transfer". Category emoji stay (user
+data).
 
-**Export CSV**, next to Import CSV in the header, downloads the currently filtered rows
+Design handoff, phase 2: the search field is 36px tall and capped at 360px; accounts
+filter as pills (`All accounts` + one per account, `--accent-soft` when on) while
+Category, Date and Currency stay dropdown chips; the selection bar is an `--accent-soft`
+wash with a hairline, not an accent border; day headers are 8×16 on the sunken surface;
+the row grid gives the date 84px; amounts are 13/600, coloured only when they are
+income (spend stays in text-1; the sign carries the meaning), with the original
+currency underneath on converted rows.
+
+The screen has no Add button of its own (the shell header's "Add transaction" is the one
+entry point). **Export CSV** and **Delete by filter** live in a ghost "More actions" menu
+(`Icon "more"`), portaled to `document.body` like `FilterChip` and closed by Escape or an
+outside click; a menu action runs after the menu closes, because a download link clicked
+inside the still-running portal click never downloads. Export file names use
+`FCStore.ymdLocal`, not `toISOString()`, so a night export carries the right date.
+
+**Export CSV** downloads the currently filtered rows
 (`txs`, after search/account/category/currency/date filters) as a CSV — date,
 description, category, account, amount, currency, tags — for use in a spreadsheet or
 another finance app. Mirrors `exportHoldings()` in `secondary-screens.jsx`, including its
 formula-injection guard on cell values. This is the generic-interchange direction;
 Settings -> Backup's JSON export/restore remains the Finch-to-Finch round trip, and CSV
 import (above) is the reverse of this, for bringing data in from another app.
+
+### Other screens after the 2026-11 design pass
+
+Each screen leads with the one figure it is about; `tests/ui-*.spec.mjs` pin these.
+
+- **Budgets.** The big figure is "X remaining" for the month (or "over budget"), with
+  "Y per day for N days" (N counts today). One primary **Add budget** (`fc:edit-budget`)
+  replaces "Edit budgets". "Hard cap" is a neutral `pending` pill. An empty month is an
+  `EmptyState` with an action.
+- **Forecast.** Chart and rail split 2:1 and wrap when narrow; **Lowest point** is the
+  first and widest tile, at display size. The horizon picker is `Segmented`. Copy says
+  "Projection" and "Likely range", not "Layer 1/2". The primary is a link,
+  **Simulate a purchase** -> `simulator.html`; the old inline toggle is a secondary
+  **Preview on chart**.
+- **Goals.** Status shows once (the ring plus one pill); bar and pace box are neutral.
+  Headlines are specific ("3 months late at €100/month"). Empty state: **New goal**.
+- **Insights.** One hero figure, the top discretionary overspend, with a
+  **Cap {category} at X this month** button that writes the month's budget the same way
+  `SavingsPlanCard`'s Cap it does (`fc:budget-saved`).
+- **Investments.** `AllocationBar` (in `secondary-screens.jsx`): a share bar built from
+  the holdings with a tabular legend; tickers in `.fc-code`. It replaces the drawn chart
+  and the disabled "Choose benchmark" card. `FakeChart` stays for Net Worth only.
+- **Income.** The latest payslip's net paid is the hero figure, the waterfall below.
+  Delete asks inline ("Delete payslip" / "Keep it"), never through `window.confirm`.
+- **Rent vs. buy.** The gap between the two paths is the hero; the two net worths sit
+  smaller. The preset tabs are `Segmented`.
+- **Settings.** One primary button. Style, Theme, Accent and Density are `Segmented`; the
+  accent picker is hidden under Vault and Mono (fixed accents). Categories' button reads
+  **Add category**. The save line shows nothing until a change, then "Saved at HH:MM".
+- **Import.** A PDF is read once with a spinner and "Reading page N of M"; Commit goes
+  busy and commits once; raw bank lines and file names use `.fc-code`.
+- **Modals.** Saves disable their button with `aria-busy` while working, so a double
+  click saves once; an X close icon, `aria-label` titles, eyebrows and inks; save events
+  carry `detail.message` (e.g. "Transaction added") for `FC.Toasts`. A write the
+  store refuses (storage full) releases the button and says `FC.SAVE_FAILED`: the
+  CRUD modals run their writes through `ev.write(fn)`, which does both.
+- **Login / sign-up.** Buttons go busy ("Signing in…", "Creating account…"). The
+  storage claim and the password `minlength` come from `FCAuth.copy`, so the offline and
+  online builds each say what is true for them.
 
 ## Per-row controls on list screens
 
@@ -289,8 +413,22 @@ Items are derived from the store on every render of the shell:
 | `account.balance < 0` (non-archived) | "{name} overdrawn — {balance}" |
 
 Each item is clickable and navigates to its source page (`onNav('budgets')`, etc.).
-The red dot only renders when `notifications.length > 0`. The popover uses a
-`position: fixed; inset: 0` backdrop for click-outside-to-close.
+The red dot only renders when `notifications.length > 0`. The popover and its
+`position: fixed; inset: 0` click-outside backdrop are portaled to `document.body` and
+positioned from the bell, so no filtered ancestor can trap them.
+
+Since the 2026-11 design pass the header has no backdrop blur, "Add transaction" is a
+secondary button (the accent belongs to each screen's own primary), the icon-only
+buttons carry `aria-label`s, nav icons are 16px, and the brand block no longer prints a
+hard-coded "Personal · EUR". `desktop/page.js` mounts `<FC.Toasts />` once per page. The
+header search box is not wired to any screen yet (see the roadmap).
+
+Every desktop page loads `auth.js` in `<head>`, so `FCAuth` sets `data-theme`,
+`data-style` and `data-accent` on `<html>` before the first paint (no hard-coded
+`data-theme` in the HTML any more). Each page also carries a plain-HTML boot skeleton,
+`.fc-boot`, as a sibling *after* `#root`, hidden by `#root:not(:empty)~.fc-boot` in the
+page's inline `<style>`. It is a sibling, not a child, because about 30 specs treat
+"`#root` has children" as "React rendered".
 
 `buildNotifications()` is colocated at the bottom of the same file — adding a new
 notification source is a single `items.push(...)` call.
@@ -306,7 +444,13 @@ Self-contained — does not pull `desktop/page.js`. Renders:
   Goals / More) at `zIndex: 40`. Each `Mobile*` screen reserves a 96 px bottom
   safe area on its outer container so list items don't disappear underneath.
 - A FAB bottom-right with `position: fixed` and `zIndex: 50` so it sits above
-  the tab bar; it links to `add.html`.
+  the tab bar; it links to `add.html`. Its shadow is `var(--shadow-fab)`.
+- `<FC.Toasts />`, mounted once; the five tabbed pages lift `.fc-toasts` above the tab
+  bar with a page-level `<style>` rule.
+- `auth.js` in `<head>` (theme before first paint) and a plain-HTML boot skeleton
+  inside `#root` (five elements, so smoke-verify's >20-node check still means real
+  content). With no saved theme, `page.js` defaults by style: Glass light, Vault and
+  Mono dark.
 - The `add` route renders only `MobileAddForm` — no top bar, no tab bar, no FAB —
   so the full-page form has the viewport to itself.
 
@@ -318,9 +462,9 @@ work and the auth guard re-runs on each navigation.
 The audit (`tests/`) flagged these as not yet extracted into shared atoms:
 
 - `CategoryChip` — category labels are inlined as plain text in some screens.
-- `SegmentedControl` — tab strips are ad-hoc buttons.
-- `EmptyState` — list screens use one-off empty UI; not yet a shared atom (Goals has
-  one inline; Transactions/Accounts/Budgets do not).
+- ~~`SegmentedControl`~~ — done as `FC.Segmented` (2026-11); horizon pickers, the
+  account filter, Settings appearance and the mobile Expense/Income switch use it.
+- ~~`EmptyState`~~ — done as `FC.EmptyState` (2026-11); list screens use it with an action.
 - `KeyValueGrid` — detail screens hand-roll `display: grid` rows.
 - `Sheet` — for filters / multi-select; not yet implemented.
 - A shared `Modal` / `BottomSheet` — each modal redefines its own backdrop wrapper.

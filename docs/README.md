@@ -50,6 +50,9 @@ See [`demo-vs-production.md`](demo-vs-production.md) for the full contrast.
 | [`auth.md`](auth.md) | Profiles, login / signup / PIN, session lifecycle, settings persistence |
 | [`data-model.md`](data-model.md) | The schema in `store.js`, seed behavior, and persistence rules |
 | [`components.md`](components.md) | Atoms, screens, modals including the bulk-delete modal, how to use them, and what they expect |
+| [`design-principles.md`](design-principles.md) | The 54 general design rules, how they apply to Finch, the planned `ui-slop` spec and the open decisions (proposal) |
+| [`fly-audit-plan.md`](fly-audit-plan.md) | Security audit plan for the Fly.io deployment: image, secrets, edge, client address, per-user isolation, database |
+| [`fly-audit-2026-11-11.md`](fly-audit-2026-11-11.md) | First run of that plan: local results, findings fixed, and the live checks still to do |
 | [`adding-a-page.md`](adding-a-page.md) | Step-by-step recipe for landing a new desktop or mobile page |
 | [`testing.md`](testing.md) | The Playwright suites, how to run them, and what they cover |
 | [`codex-map.md`](codex-map.md) | First-read map for Codex and agentic workers |

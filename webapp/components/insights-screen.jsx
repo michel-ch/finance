@@ -8,9 +8,9 @@
 // from a wide desktop down to a 320px phone without a media query, because
 // mobile/page.js routes un-ported screens to their desktop page.
 
-var { Icon, formatMoney, ProgressRing } = window.FC;
+var { Icon, formatMoney, ProgressRing, EmptyState } = window.FC;
 
-window.FC.InsightsScreen = function InsightsScreen({ data, blurred, displayFont }) {
+window.FC.InsightsScreen = function InsightsScreen({ data, blurred, displayFont, onNav }) {
   const currency = (data && data.profile && data.profile.baseCurrency) || 'EUR';
 
   // Recomputed whenever page.js hands down fresh data after an fc:*-saved event.
@@ -38,16 +38,19 @@ window.FC.InsightsScreen = function InsightsScreen({ data, blurred, displayFont 
       {insights.monthsOfHistory === 0
         ? <EmptyCard
             title="Nothing to look at yet"
-            body="Add or import a few transactions and this screen will start telling you where the money goes." />
+            body="Add or import a few transactions and this screen will start telling you where the money goes."
+            action={{ label: 'Import a statement', onClick: () => goTo(onNav, 'import') }} />
         : (
           <>
+            {insights.hasBaseline && <Headline insights={insights} data={data} currency={currency} money={money} blurred={blurred} onNav={onNav} />}
             <TopExpenses insights={insights} money={money} blur={blur} displayFont={displayFont} />
             {insights.hasBaseline
               ? <CategoryLeaks insights={insights} money={money} blur={blur} />
               : <EmptyCard
                   title="Not enough history to compare yet"
                   body={'Comparisons need about two full months. You have ' + insights.monthsOfHistory
-                    + (insights.monthsOfHistory === 1 ? ' month' : ' months') + ' so far - come back in a few weeks.'} />}
+                    + (insights.monthsOfHistory === 1 ? ' month' : ' months') + ' so far - come back in a few weeks.'}
+                  action={{ label: 'Import older statements', onClick: () => goTo(onNav, 'import') }} />}
             {insights.hasBaseline && <LeakCost insights={insights} money={money} blur={blur} />}
             {insights.goalImpact && <GoalImpact insights={insights} money={money} blur={blur} />}
             {payslips.length > 0 && window.FC.IncomeYearBlock && (
@@ -71,24 +74,101 @@ function monthLabel(ym) {
   return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 
+function goTo(onNav, id) {
+  if (onNav) onNav(id); else location.href = id + '.html';
+}
+
 function Section({ title, hint, children }) {
   return (
     <div className="fc-card" style={{ padding: 'clamp(16px, 3vw, 24px)', minWidth: 0 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ fontSize: 14, fontWeight: 600 }}>{title}</div>
-        {hint && <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{hint}</div>}
+        {hint && <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{hint}</div>}
       </div>
-      <div style={{ marginTop: 14, minWidth: 0 }}>{children}</div>
+      <div style={{ marginTop: 16, minWidth: 0 }}>{children}</div>
     </div>
   );
 }
 
-function EmptyCard({ title, body }) {
+function EmptyCard({ title, body, action }) {
   return (
-    <div className="fc-card" style={{ padding: 'clamp(24px, 5vw, 48px)', textAlign: 'center' }}>
-      <div style={{ fontSize: 28, marginBottom: 10 }}>🪶</div>
-      <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 6, fontFamily: 'var(--font-display)' }}>{title}</div>
-      <div style={{ fontSize: 13, color: 'var(--text-secondary)', maxWidth: 460, margin: '0 auto' }}>{body}</div>
+    <div className="fc-card">
+      <EmptyState icon="chart" title={title} detail={body} action={action} />
+    </div>
+  );
+}
+
+// The one figure the screen is about: the discretionary category furthest
+// over its usual this month, and a button that turns it into this month's
+// budget - the same write FC.SavingsPlanCard's "Cap it" makes. When the
+// savings plan is behind it already names the category to cut (and the cap
+// that lands on target); otherwise the cap holds the rest of the month to the
+// category's usual pace, so the budget is never over the moment it exists.
+function Headline({ insights, data, currency, money, blurred, onNav }) {
+  const d = data || {};
+  const target = d.profile && typeof d.profile.savingsTarget === 'number' ? d.profile.savingsTarget : 0.2;
+  const plan = React.useMemo(function () {
+    if (!window.FCInsights || !window.FCInsights.savingsPlan) return null;
+    return window.FCInsights.savingsPlan({ baseCurrency: currency, target, bills: d.bills });
+  }, [data, currency, target]);
+
+  const rx = plan && plan.prescription && plan.prescription.fixable ? plan.prescription : null;
+  const over = insights.categoryLeaks.filter(l => l.deltaAbs > 0 && l.categoryId && l.categoryId !== '__uncategorized');
+  const leak = (rx && over.find(l => l.categoryId === rx.categoryId)) || over[0] || null;
+
+  const [capped, setCapped] = React.useState(false);
+  React.useEffect(function () { setCapped(false); }, [insights.month, leak && leak.categoryId]);
+  if (!leak) return null;
+
+  const now = new Date();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysLeft = Math.max(0, daysInMonth - now.getDate());
+  const cap = Math.round(rx && rx.categoryId === leak.categoryId
+    ? rx.monthCap
+    : leak.current + leak.baseline * daysLeft / daysInMonth);
+
+  function capIt() {
+    if (!window.FCStore) return;
+    const cat = (d.categories || []).find(c => c.id === leak.categoryId) || {};
+    const existing = (window.FCStore.list('budgets') || []).find(b => b.categoryId === leak.categoryId && (b.month || '').slice(0, 7) === insights.month);
+    // An existing budget keeps its own settings (hard, rollover): only the cap moves.
+    if (existing) window.FCStore.update('budgets', existing.id, { amount: cap, budget: cap });
+    else window.FCStore.create('budgets', {
+      categoryId: leak.categoryId, month: insights.month, amount: cap, currency: currency,
+      isHard: false, rollover: false,
+      cat: cat.name || leak.name, icon: cat.icon || '◯', budget: cap, spent: 0, hard: false,
+      source: 'insights',
+    });
+    window.dispatchEvent(new CustomEvent('fc:budget-saved'));
+    setCapped(true);
+  }
+
+  const pct = leak.deltaPct == null ? null : Math.round(leak.deltaPct * 100);
+  return (
+    <div className="fc-card" data-testid="insights-headline" style={{ padding: 'clamp(16px, 3vw, 24px)', display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+      <div className="fc-eyebrow">Biggest lever this month</div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 20, flexWrap: 'wrap' }}>
+        <div className="display-font" data-testid="insights-headline-figure" style={{
+          fontSize: 'clamp(36px, 10vw, var(--fs-hero))', lineHeight: 'var(--lh-hero)', flex: 'none',
+        }}>{blurred ? '•••' : money(leak.deltaAbs)}</div>
+        <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4, paddingBottom: 6 }}>
+          <div style={{ fontSize: 'var(--fs-body)', lineHeight: 'var(--lh-body)', fontWeight: 600 }}>
+            {leak.icon ? leak.icon + ' ' : ''}{leak.name} is over its usual{pct != null ? ' by ' + pct + '%' : ''}.
+          </div>
+          <div style={{ fontSize: 'var(--fs-small)', lineHeight: 'var(--lh-small)', color: 'var(--text-secondary)' }}>
+            {blurred ? 'Amounts hidden.' : money(leak.current) + ' this month against ' + money(leak.baseline) + ' on a usual month.'}
+          </div>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        {capped
+          ? <span data-testid="capped" className="fc-rise" style={{ fontSize: 'var(--fs-caption)', color: 'var(--positive-ink)', fontWeight: 600 }}>
+              Capped. <a href="budgets.html" onClick={e => { e.preventDefault(); goTo(onNav, 'budgets'); }} style={{ color: 'inherit' }}>See budgets</a>
+            </span>
+          : <button className="fc-btn fc-btn-primary" style={{ height: 32, fontSize: 'var(--fs-small)', padding: '0 14px' }} onClick={capIt}>
+              Cap {leak.name} at {blurred ? '•••' : money(cap)} this month
+            </button>}
+      </div>
     </div>
   );
 }
@@ -107,14 +187,14 @@ function TopExpenses({ insights, money, blur, displayFont }) {
         {rows.map((t) => (
           <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
             <div style={{
-              width: 34, height: 34, borderRadius: 9, flex: 'none',
+              width: 34, height: 34, borderRadius: 'var(--r-btn)', flex: 'none',
               background: 'var(--surface-sunken)', display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: 15,
             }}>{t.icon || '•'}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {t.merchant || t.categoryName}
-                {t.isPending && <span style={{ fontSize: 10, color: 'var(--text-tertiary)', marginLeft: 6 }}>pending</span>}
+                {t.isPending && <span style={{ fontSize: 'var(--fs-micro)', color: 'var(--text-tertiary)', marginLeft: 6 }}>pending</span>}
               </div>
               <div style={{ height: 4, borderRadius: 2, background: 'var(--surface-sunken)', marginTop: 5, overflow: 'hidden' }}>
                 <div style={{ width: (biggest ? (t.amount / biggest) * 100 : 0) + '%', height: '100%', background: 'var(--negative)', opacity: 0.75 }} />
@@ -136,7 +216,7 @@ function CategoryLeaks({ insights, money, blur }) {
 
   if (!over.length) {
     return <Section title="Against your usual">
-      <div style={{ fontSize: 13, color: 'var(--positive)' }}>
+      <div style={{ fontSize: 13, color: 'var(--positive-ink)' }}>
         Nothing is running hot this month. Every category is at or below its three-month average.
       </div>
     </Section>;
@@ -145,13 +225,13 @@ function CategoryLeaks({ insights, money, blur }) {
   return (
     <Section title="Against your usual" hint="this month vs your 3-month average">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, ...blur }}>
-        {over.map((l) => <LeakRow key={l.categoryId} leak={l} money={money} tone="var(--negative)" />)}
+        {over.map((l) => <LeakRow key={l.categoryId} leak={l} money={money} tone="var(--negative-ink)" />)}
         {under.length > 0 && (
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
+            <div className="fc-eyebrow">
               Down on last months
             </div>
-            {under.map((l) => <LeakRow key={l.categoryId} leak={l} money={money} tone="var(--positive)" />)}
+            {under.map((l) => <LeakRow key={l.categoryId} leak={l} money={money} tone="var(--positive-ink)" />)}
           </div>
         )}
       </div>
@@ -193,7 +273,7 @@ function LeakCost({ insights, money, blur }) {
         ...blur,
       }}>
         {rows.map((p) => (
-          <div key={p.categoryId} style={{ background: 'var(--surface-sunken)', borderRadius: 12, padding: 14, minWidth: 0 }}>
+          <div key={p.categoryId} style={{ background: 'var(--surface-sunken)', borderRadius: 'var(--r-card-in-12)', padding: 16, minWidth: 0 }}>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
             <div className="tabular" style={{ fontSize: 'clamp(18px, 3.5vw, 22px)', fontWeight: 700, letterSpacing: '-0.02em', marginTop: 4 }}>
               {money(p.futureValue5y)}
@@ -231,7 +311,7 @@ function GoalImpact({ insights, money, blur }) {
         {g.monthsNow != null && g.monthsAfter != null && (
           <div style={{ display: 'flex', gap: 20, flex: 'none' }}>
             <Stat label="Now" value={Math.round(g.monthsNow) + ' mo'} />
-            <Stat label="After" value={Math.round(g.monthsAfter) + ' mo'} tone="var(--positive)" />
+            <Stat label="After" value={Math.round(g.monthsAfter) + ' mo'} tone="var(--positive-ink)" />
           </div>
         )}
       </div>
@@ -268,7 +348,7 @@ function Wins({ insights, blur }) {
 
       {rate.length > 1 && (
         <div style={{ marginTop: 16 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 8 }}>
+          <div className="fc-eyebrow" style={{ marginBottom: 8 }}>
             Savings rate trend
           </div>
           <SavingsBars rows={rate} />
@@ -281,7 +361,7 @@ function Wins({ insights, blur }) {
 function Stat({ label, value, tone }) {
   return (
     <div>
-      <div style={{ fontSize: 10, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>{label}</div>
+      <div className="fc-eyebrow">{label}</div>
       <div className="tabular" style={{ fontSize: 20, fontWeight: 700, color: tone }}>{value}</div>
     </div>
   );
@@ -289,8 +369,8 @@ function Stat({ label, value, tone }) {
 
 function Tile({ label, value, sub }) {
   return (
-    <div style={{ background: 'var(--surface-sunken)', borderRadius: 12, padding: 14, minWidth: 0 }}>
-      <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>{label}</div>
+    <div style={{ background: 'var(--surface-sunken)', borderRadius: 'var(--r-card-in-12)', padding: 16, minWidth: 0 }}>
+      <div className="fc-eyebrow">{label}</div>
       <div className="tabular" style={{ fontSize: 'clamp(18px, 3.5vw, 22px)', fontWeight: 700, marginTop: 4, letterSpacing: '-0.02em' }}>{value}</div>
       <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2 }}>{sub}</div>
     </div>
@@ -316,7 +396,7 @@ function SavingsBars({ rows }) {
                 background: negative ? 'var(--negative)' : 'var(--accent)',
                 opacity: negative ? 0.8 : 0.9,
               }} />
-            <div style={{ fontSize: 9, color: 'var(--text-tertiary)' }}>{m.ym.slice(5)}</div>
+            <div style={{ fontSize: 'var(--fs-micro)', color: 'var(--text-tertiary)' }}>{m.ym.slice(5)}</div>
           </div>
         );
       })}

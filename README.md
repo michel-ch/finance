@@ -2,9 +2,10 @@
 
 Local-first personal finance cockpit. Multi-account, multi-currency, with
 forecasting, budgets, goals, recurring rules, investments, and a privacy-blur
-toggle. **No bundler, no backend** — the JSX is compiled offline into committed
-scripts (`npm run build:jsx` in `tests/`), and all data lives in `localStorage`,
-namespaced per profile.
+toggle. **No bundler, and in its offline version no backend** — the JSX is compiled
+offline into committed scripts (`npm run build:jsx` in `tests/`), and all data lives in
+`localStorage`, namespaced per profile. A separate online version (accounts, data on a
+server) is described under "Two versions" below.
 
 <p align="center">
   <img src="screenshots/desktop/01-home.png" alt="Finch home dashboard" width="900">
@@ -37,12 +38,36 @@ you're in. They run side by side on different origins, so each has its own
 isolated `localStorage`. See [`docs/demo-vs-production.md`](docs/demo-vs-production.md)
 for the full diff and how to keep them in sync.
 
+## Platform targets
+
+`web/`, `android/` and `online/` package the same `webapp/` source — they are not forks:
+
+```bash
+cd tests && npm run build:web      # web/dist: fully offline static bundle (React, pdf.js vendored)
+cd ../android && gradlew.bat assembleDebug   # app/build/outputs/apk/debug/FN-<version>-debug.apk
+cd ../tests && npm run build:online   # online/dist: same bundle, server-backed accounts (online/src/auth.js)
+```
+
+The Android app runs the bundle in a WebView served from the APK's assets on a real
+origin, so the `localStorage` database persists like anywhere else. All output folders
+are generated and gitignored. See [`docs/platforms.md`](docs/platforms.md).
+
+### Two versions: offline and online
+
+The **offline** version (web bundle, Android) is what the rest of this README
+describes: no backend, nothing leaves the device. The **online** version is a separate
+product from the same source: email + password accounts, data stored in Postgres
+behind a small API in [`server/`](server/), served from one origin with automatic
+HTTPS via Docker Compose. It differs from the offline bundle by exactly one file
+swapped at build time. Design, trade-offs and status: [`docs/server-plan.md`](docs/server-plan.md);
+run and deploy: [`server/README.md`](server/README.md).
+
 ## Architecture
 
 Three "flux" views of the runtime, each a filtered slice of one master flux
 table. Component ids and flux ids (`F1..F36`; the rendered diagrams currently stop at
 F21, see the sync note in `docs/architecture-fluxes.md`) are stable across all views. Finch
-is **offline and local-only**: there is no backend and no network flux (the one opt-in exception is a TradingView chart on Investments, off by default). Each
+is **offline and local-only** in its default version: there is no backend and no network flux (the one opt-in exception is a TradingView chart on Investments, off by default; the separate online version adds `server/`, see above). Each
 view below is the rendered draw.io diagram (SVG); the editable `.drawio` source
 and the full flux descriptions are linked under it.
 
@@ -52,7 +77,8 @@ Master flux list and glossary: [`docs/architecture-fluxes.md`](docs/architecture
 
 The big picture: the User reaches the Browser Runtime, which drives the App
 Logic (auth + store + money engine), which reads and writes Local Storage.
-Nothing crosses the External / Network boundary.
+Nothing crosses the External / Network boundary (offline version; the online version's
+`/api` calls are documented in `docs/server-plan.md`, not in these diagrams).
 
 <img src="docs/diagrams/architecture-context.svg" alt="Finch architecture - context (L0)" width="680">
 
@@ -157,7 +183,7 @@ Finance/
     ├── market.js          # Dated, sourced market constants (FCMarket)
     ├── insights.js        # Retrospective + nudge helpers (FCInsights)
     ├── rentbuy.js         # Rent-vs-buy simulation (FCRentBuy)
-    ├── tokens.css         # Design tokens, light + dark, accents
+    ├── tokens.css         # Design tokens: Glass / Vault / Mono styles x light + dark x accents
     ├── components/        # Shared React components — atoms, screens, shells
     ├── desktop/           # Desktop pages + modal overrides
     ├── mobile/            # Mobile pages + bottom tab bar + FAB

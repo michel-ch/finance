@@ -236,12 +236,19 @@
       byTag: dominant(accTag)
     };
   }
-  const PDFJS_WORKER = 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
 
-  // Read every page's positioned text and let FCAnnotate turn it into rows.
-  // Resolves to [] for a PDF with no parseable lines (scanned image, or a
-  // layout the heuristics do not understand).
-  async function extractPdfRows(buffer) {
+  // The worker lives next to whichever pdf.min.js this page loaded: the CDN
+  // in the repo, ../vendor/ in the web and Android bundles. CDN as fallback.
+  const PDFJS_WORKER = function () {
+    const tag = document.querySelector('script[src*="pdf.min.js"]');
+    return tag ? tag.src.replace(/pdf\.min\.js(\?.*)?$/, 'pdf.worker.min.js') : 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  }();
+
+  // Read every page's positioned text once, as FCAnnotate lines per page.
+  // onProgress(page, total) runs before each page so the drop zone can say
+  // how far pdf.js has got. The payslip check and the statement parser both
+  // work from these lines.
+  async function readPdfPages(buffer, onProgress) {
     const lib = window.pdfjsLib;
     if (!lib || !window.FCAnnotate) throw new Error('PDF support did not load');
     if (lib.GlobalWorkerOptions && !lib.GlobalWorkerOptions.workerSrc) lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
@@ -251,14 +258,19 @@
       data: buffer,
       isEvalSupported: false
     }).promise;
-    let rows = [];
+    const pages = [];
     for (let p = 1; p <= doc.numPages; p++) {
-      const page = await doc.getPage(p);
-      const tc = await page.getTextContent();
-      const lines = window.FCAnnotate.linesFromTextItems(tc.items);
-      rows = rows.concat(window.FCAnnotate.parseStatementLines(lines));
+      if (onProgress) onProgress(p, doc.numPages);
+      const tc = await (await doc.getPage(p)).getTextContent();
+      pages.push(window.FCAnnotate.linesFromTextItems(tc.items));
     }
-    return rows;
+    return pages;
+  }
+
+  // Statement rows from the page lines. [] for a PDF with no parseable lines
+  // (scanned image, or a layout the heuristics do not understand).
+  function statementRows(pages) {
+    return pages.reduce((rows, lines) => rows.concat(window.FCAnnotate.parseStatementLines(lines)), []);
   }
 
   // Multi-value chip input with native datalist autocomplete. Used for tags.
@@ -302,7 +314,7 @@
         padding: '1px 4px 1px 6px',
         borderRadius: 999,
         background: 'var(--accent-tint)',
-        color: 'var(--accent)',
+        color: 'var(--accent-ink)',
         fontSize: 11,
         fontWeight: 600,
         whiteSpace: 'nowrap'
@@ -316,11 +328,14 @@
         cursor: 'pointer',
         color: 'inherit',
         padding: 0,
-        fontSize: 14,
-        lineHeight: 1
+        lineHeight: 1,
+        display: 'inline-flex'
       },
       "aria-label": 'Remove ' + t
-    }, "\xD7"))), /*#__PURE__*/React.createElement("input", {
+    }, /*#__PURE__*/React.createElement(Icon, {
+      name: "x",
+      size: 12
+    })))), /*#__PURE__*/React.createElement("input", {
       list: listId,
       type: "text",
       value: text,
@@ -361,7 +376,8 @@
     rules,
     categories,
     onForgetRule,
-    error
+    error,
+    progress
   }) {
     const fileRef = React.useRef(null);
     const [hover, setHover] = React.useState(false);
@@ -406,19 +422,14 @@
         padding: 16
       }
     }, /*#__PURE__*/React.createElement("div", {
+      className: "fc-eyebrow",
       style: {
-        fontSize: 11,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
         marginBottom: 10
       }
     }, "Saved templates"), templates.length === 0 ? /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 13,
-        color: 'var(--text-tertiary)',
-        fontStyle: 'italic'
+        color: 'var(--text-tertiary)'
       }
     }, "No templates yet \u2014 your first import will offer to save one.") : /*#__PURE__*/React.createElement("div", {
       style: {
@@ -481,7 +492,7 @@
       }
     }, /*#__PURE__*/React.createElement(Icon, {
       name: "upload",
-      size: 28,
+      size: 24,
       color: hover ? 'var(--accent)' : 'var(--text-tertiary)'
     }), /*#__PURE__*/React.createElement("div", {
       style: {
@@ -501,7 +512,23 @@
         display: 'none'
       },
       onChange: e => handleFiles(e.target.files)
-    })), error && /*#__PURE__*/React.createElement("div", {
+    })), progress && /*#__PURE__*/React.createElement("div", {
+      className: "fc-card",
+      "data-testid": "import-progress",
+      "aria-live": "polite",
+      style: {
+        padding: 12,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        fontSize: 13,
+        color: 'var(--text-secondary)'
+      }
+    }, /*#__PURE__*/React.createElement(window.FC.Spinner, {
+      label: 'Reading ' + progress.name
+    }), /*#__PURE__*/React.createElement("span", null, progress.total ? 'Reading page ' + progress.page + ' of ' + progress.total : 'Opening', ' · ', /*#__PURE__*/React.createElement("span", {
+      className: "fc-code"
+    }, progress.name))), error && /*#__PURE__*/React.createElement("div", {
       className: "fc-card",
       "data-testid": "import-error",
       style: {
@@ -517,19 +544,14 @@
         padding: 16
       }
     }, /*#__PURE__*/React.createElement("div", {
+      className: "fc-eyebrow",
       style: {
-        fontSize: 11,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
         marginBottom: 10
       }
     }, "Remembered annotations"), !rules || rules.length === 0 ? /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 13,
-        color: 'var(--text-tertiary)',
-        fontStyle: 'italic'
+        color: 'var(--text-tertiary)'
       }
     }, "None yet. Tick \"Remember\" on a row while reviewing and the next statement labels itself.") : /*#__PURE__*/React.createElement("div", {
       style: {
@@ -548,8 +570,8 @@
         fontSize: 13
       }
     }, /*#__PURE__*/React.createElement("span", {
+      className: "fc-code",
       style: {
-        fontFamily: 'var(--font-mono)',
         fontWeight: 600
       }
     }, r.match), /*#__PURE__*/React.createElement("span", {
@@ -677,10 +699,8 @@
         marginTop: 4
       }
     }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontFamily: 'var(--font-mono)'
-      }
-    }, fileName), " \xB7 ", hasHeader ? rows.length - 1 : rows.length, " rows \xB7 pick what each column means. Map two columns to ", /*#__PURE__*/React.createElement("em", null, "Description"), " to merge debit/credit labels.")), /*#__PURE__*/React.createElement("div", {
+      className: "fc-code"
+    }, fileName), " \xB7 ", hasHeader ? rows.length - 1 : rows.length, " rows \xB7 pick what each column means. Map two columns to ", /*#__PURE__*/React.createElement("strong", null, "Description"), " to merge debit/credit labels.")), /*#__PURE__*/React.createElement("div", {
       className: "fc-card",
       style: {
         padding: 12,
@@ -765,10 +785,10 @@
       key: ri
     }, headers.map((_, ci) => /*#__PURE__*/React.createElement("td", {
       key: ci,
+      className: "fc-code",
       style: {
         padding: '8px 12px',
         borderBottom: ri === previewRows.length - 1 ? 'none' : '1px solid var(--border)',
-        fontFamily: 'var(--font-mono)',
         color: mapping[ci] === 'ignore' ? 'var(--text-tertiary)' : 'var(--text-primary)',
         whiteSpace: 'nowrap',
         overflow: 'hidden',
@@ -827,7 +847,7 @@
     }), !canContinue && /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: 12,
-        color: 'var(--warning)',
+        color: 'var(--warning-ink)',
         alignSelf: 'center'
       }
     }, "Map at least Date and Amount."), /*#__PURE__*/React.createElement("button", {
@@ -902,6 +922,30 @@
       }) : r));
     }
     const rememberCount = rows.filter(r => r._sel && r._remember).length;
+    // The commit is synchronous, but a second click in the same frame still
+    // reaches the handler before the reset re-renders: the ref stops it, and
+    // flushSync paints the busy state before the writes start.
+    const committingRef = React.useRef(false);
+    const [committing, setCommitting] = React.useState(false);
+    function commit() {
+      if (committingRef.current) return;
+      committingRef.current = true;
+      ReactDOM.flushSync(() => setCommitting(true));
+      try {
+        onCommit(rows.filter(r => r._sel).map(r => Object.assign({}, r, {
+          accountId: r.accountId || defaultAccountId || null
+        })));
+      } catch (e) {
+        // The store refused a write: hand the button back instead of leaving it dead.
+        committingRef.current = false;
+        setCommitting(false);
+        window.dispatchEvent(new CustomEvent('fc:toast', {
+          detail: {
+            message: window.FC.SAVE_FAILED
+          }
+        }));
+      }
+    }
     const selectedCount = rows.filter(r => r._sel).length;
     const dupeCount = rows.filter(r => r.duplicate).length;
     const headers = csvHeaders || [];
@@ -1006,7 +1050,7 @@
         color: 'var(--text-secondary)',
         marginTop: 4
       }
-    }, rows.length, " parsed rows \xB7 ", dupeCount, " already in the ledger (same date and amount; committing such a row renames the existing transaction to the bank's wording and never adds a second one \u2014 untick it, or Exclude, to leave it alone). Each row keeps the bank's ", /*#__PURE__*/React.createElement("strong", null, "Description"), " read-only on the left. Edit ", /*#__PURE__*/React.createElement("strong", null, "Custom description"), ", ", /*#__PURE__*/React.createElement("strong", null, "Category"), ", and ", /*#__PURE__*/React.createElement("strong", null, "Tags"), " per row before commit (\u21BA restores the original; \u2728 marks a category auto-suggested from a similar past transaction; \u25CF marks one filled from a remembered annotation). Tick ", /*#__PURE__*/React.createElement("strong", null, "Remember"), " and the same merchant is labelled for you on every future statement.")), /*#__PURE__*/React.createElement("div", {
+    }, rows.length, " parsed rows \xB7 ", dupeCount, " already in the ledger (same date and amount; committing such a row renames the existing transaction to the bank's wording and never adds a second one \u2014 untick it, or Exclude, to leave it alone). Each row keeps the bank's ", /*#__PURE__*/React.createElement("strong", null, "Description"), " read-only on the left. Edit ", /*#__PURE__*/React.createElement("strong", null, "Custom description"), ", ", /*#__PURE__*/React.createElement("strong", null, "Category"), ", and ", /*#__PURE__*/React.createElement("strong", null, "Tags"), " per row before commit (\u21BA restores the original; the sparkle marks a category auto-suggested from a similar past transaction; \u25CF marks one filled from a remembered annotation). Tick ", /*#__PURE__*/React.createElement("strong", null, "Remember"), " and the same merchant is labelled for you on every future statement.")), /*#__PURE__*/React.createElement("div", {
       className: "fc-card",
       style: {
         padding: '12px 16px',
@@ -1017,12 +1061,8 @@
       }
     }, /*#__PURE__*/React.createElement("label", {
       htmlFor: "fc-import-account",
+      className: "fc-eyebrow",
       style: {
-        fontSize: 11,
-        fontWeight: 700,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        color: 'var(--text-tertiary)',
         whiteSpace: 'nowrap'
       }
     }, "Account"), /*#__PURE__*/React.createElement("select", {
@@ -1068,11 +1108,7 @@
       style: {
         color: 'var(--text-tertiary)'
       }
-    }, "Opening"), ' ', /*#__PURE__*/React.createElement("strong", {
-      style: {
-        fontFamily: 'var(--font-mono)'
-      }
-    }, /*#__PURE__*/React.createElement(MoneyDisplay, {
+    }, "Opening"), ' ', /*#__PURE__*/React.createElement("strong", null, /*#__PURE__*/React.createElement(MoneyDisplay, {
       amount: meta.opening.amount,
       currency: "EUR",
       size: "small",
@@ -1085,11 +1121,7 @@
       style: {
         color: 'var(--text-tertiary)'
       }
-    }, "\xB7 Closing"), ' ', /*#__PURE__*/React.createElement("strong", {
-      style: {
-        fontFamily: 'var(--font-mono)'
-      }
-    }, /*#__PURE__*/React.createElement(MoneyDisplay, {
+    }, "\xB7 Closing"), ' ', /*#__PURE__*/React.createElement("strong", null, /*#__PURE__*/React.createElement(MoneyDisplay, {
       amount: meta.closing.amount,
       currency: "EUR",
       size: "small",
@@ -1116,17 +1148,10 @@
         minWidth: 0
       }
     }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 10,
-        fontWeight: 700,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        color: 'var(--text-tertiary)'
-      }
+      className: "fc-eyebrow"
     }, "Period"), /*#__PURE__*/React.createElement("span", {
       style: {
-        color: 'var(--text-primary)',
-        fontFamily: 'var(--font-mono)'
+        color: 'var(--text-primary)'
       }
     }, period ? period.start + ' → ' + period.end : '—')), /*#__PURE__*/React.createElement("div", {
       style: {
@@ -1135,13 +1160,7 @@
         gap: 2
       }
     }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 10,
-        fontWeight: 700,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        color: 'var(--text-tertiary)'
-      }
+      className: "fc-eyebrow"
     }, "Inflow"), /*#__PURE__*/React.createElement(MoneyDisplay, {
       amount: totals.inflow,
       currency: "EUR",
@@ -1156,13 +1175,7 @@
         gap: 2
       }
     }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 10,
-        fontWeight: 700,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        color: 'var(--text-tertiary)'
-      }
+      className: "fc-eyebrow"
     }, "Outflow"), /*#__PURE__*/React.createElement(MoneyDisplay, {
       amount: -totals.outflow,
       currency: "EUR",
@@ -1177,13 +1190,7 @@
         gap: 2
       }
     }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 10,
-        fontWeight: 700,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        color: 'var(--text-tertiary)'
-      }
+      className: "fc-eyebrow"
     }, "Net"), /*#__PURE__*/React.createElement(MoneyDisplay, {
       amount: totals.net,
       currency: "EUR",
@@ -1319,7 +1326,7 @@
     }, headers[i] || 'Col ' + (i + 1)), /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: 9,
-        color: map[i] && map[i] !== 'ignore' ? 'var(--accent)' : 'var(--text-tertiary)',
+        color: map[i] && map[i] !== 'ignore' ? 'var(--accent-ink)' : 'var(--text-tertiary)',
         fontWeight: 600
       }
     }, (map[i] || 'ignore') === 'ignore' ? '—' : map[i])))), /*#__PURE__*/React.createElement("th", {
@@ -1334,7 +1341,7 @@
       })
     }, /*#__PURE__*/React.createElement("span", {
       style: {
-        color: 'var(--accent)'
+        color: 'var(--accent-ink)'
       }
     }, "Custom description (edit)")), /*#__PURE__*/React.createElement("th", {
       style: Object.assign({}, thStyle, {
@@ -1343,7 +1350,7 @@
       })
     }, /*#__PURE__*/React.createElement("span", {
       style: {
-        color: 'var(--accent)'
+        color: 'var(--accent-ink)'
       }
     }, "Category (edit)")), /*#__PURE__*/React.createElement("th", {
       style: Object.assign({}, thStyle, {
@@ -1352,7 +1359,7 @@
       })
     }, /*#__PURE__*/React.createElement("span", {
       style: {
-        color: 'var(--accent)'
+        color: 'var(--accent-ink)'
       }
     }, "Tags (multi)")), /*#__PURE__*/React.createElement("th", {
       style: Object.assign({}, thStyle, {
@@ -1369,7 +1376,7 @@
     }, "Remember"))), /*#__PURE__*/React.createElement("tbody", null, rows.map(r => /*#__PURE__*/React.createElement("tr", {
       key: r.id,
       style: {
-        background: r.duplicate ? 'var(--warning-soft, rgba(245, 158, 11, 0.08))' : 'transparent'
+        background: r.duplicate ? 'var(--warning-soft)' : 'transparent'
       }
     }, /*#__PURE__*/React.createElement("td", {
       style: Object.assign({}, tdStyle, {
@@ -1389,25 +1396,24 @@
       style: {
         fontSize: 9,
         fontWeight: 700,
-        color: 'var(--warning)',
+        color: 'var(--warning-ink)',
         padding: '1px 4px',
-        borderRadius: 3,
-        background: 'rgba(245,158,11,0.15)',
+        borderRadius: 'var(--r-xs)',
         marginTop: 2,
         display: 'inline-block'
       }
     }, "DUP")), visibleCols.map(ci => /*#__PURE__*/React.createElement("td", {
       key: 'c' + ci,
+      className: "fc-code",
       title: blurred ? undefined : r._raw && r._raw[ci] || '',
       style: Object.assign({}, tdStyle, {
-        fontFamily: 'var(--font-mono)',
         color: map[ci] === 'ignore' ? 'var(--text-tertiary)' : 'var(--text-primary)'
       })
     }, r._raw && r._raw[ci] || '')), /*#__PURE__*/React.createElement("td", {
+      className: "fc-code",
       title: blurred ? undefined : r.descriptionOriginal || '',
       style: Object.assign({}, tdStyle, {
         borderLeft: '2px solid var(--accent)',
-        fontFamily: 'var(--font-mono)',
         color: r.descriptionOriginal ? 'var(--text-primary)' : 'var(--text-tertiary)',
         maxWidth: 280
       })
@@ -1433,7 +1439,6 @@
       style: {
         height: 26,
         fontSize: 12,
-        fontFamily: 'var(--font-mono)',
         width: '100%',
         minWidth: 180
       }
@@ -1487,11 +1492,14 @@
     }, c.icon || '·', " ", c.name))), r._suggestedCategory && /*#__PURE__*/React.createElement("span", {
       title: "Auto-suggested from a similar past transaction \u2014 change to confirm",
       style: {
-        fontSize: 11,
-        color: 'var(--accent)',
-        flexShrink: 0
+        color: 'var(--accent-ink)',
+        flexShrink: 0,
+        display: 'inline-flex'
       }
-    }, "\u2728"), r._rule && !r._suggestedCategory && /*#__PURE__*/React.createElement("span", {
+    }, /*#__PURE__*/React.createElement(Icon, {
+      name: "sparkles",
+      size: 12
+    })), r._rule && !r._suggestedCategory && /*#__PURE__*/React.createElement("span", {
       "data-testid": "rule-marker",
       title: "Filled from a remembered annotation",
       style: {
@@ -1589,11 +1597,13 @@
       style: {
         height: 36
       },
-      disabled: selectedCount === 0,
-      onClick: () => onCommit(rows.filter(r => r._sel).map(r => Object.assign({}, r, {
-        accountId: r.accountId || defaultAccountId || null
-      })))
-    }, /*#__PURE__*/React.createElement(Icon, {
+      disabled: selectedCount === 0 || committing,
+      "aria-busy": committing || undefined,
+      onClick: commit
+    }, committing ? /*#__PURE__*/React.createElement("span", {
+      className: "fc-spinner",
+      "aria-hidden": "true"
+    }) : /*#__PURE__*/React.createElement(Icon, {
       name: "check",
       size: 14
     }), " Commit ", selectedCount, " transaction", selectedCount === 1 ? '' : 's')));
@@ -1617,6 +1627,8 @@
     const [savedTplName, setSavedTplName] = React.useState(null);
     const [committedMsg, setCommittedMsg] = React.useState(null);
     const [sourceError, setSourceError] = React.useState(null);
+    // { name, page, total } while pdf.js reads a dropped PDF, else null.
+    const [pdfProgress, setPdfProgress] = React.useState(null);
     const [rules, setRules] = React.useState(() => FCStore ? FCStore.list('importRules') : []);
     function forgetRule(id) {
       if (!FCStore) return;
@@ -1754,26 +1766,28 @@
     // PDF: no column mapping to do. Parsed rows become a three-column table
     // and go straight to review with a fixed mapping.
     // A payslip is not a statement: five labelled totals, no table of rows.
-    async function tryPayslip(buffer) {
-      const lib = window.pdfjsLib;
-      if (!lib || !window.FCAnnotate || !window.FCPayroll) return null;
-      const doc = await lib.getDocument({
-        data: buffer,
-        isEvalSupported: false
-      }).promise;
-      let lines = [];
-      for (let p = 1; p <= doc.numPages; p++) {
-        const tc = await (await doc.getPage(p)).getTextContent();
-        lines = lines.concat(window.FCAnnotate.linesFromTextItems(tc.items));
-      }
+    function tryPayslip(pages) {
+      if (!window.FCPayroll) return null;
+      const lines = [].concat.apply([], pages);
       const text = lines.map(l => l.text).join('\n');
       if (!/bulletin de paie|bulletin de salaire|fiche de paie|payslip|net [àa] payer/i.test(text)) return null;
       return window.FCPayroll.parsePayslip(lines);
     }
     function handlePdf(name, buffer) {
       setSourceError(null);
-      tryPayslip(buffer.slice(0)).then(ps => {
-        if (!ps) return extractPdfRows(buffer).then(rows => handleStatementRows(name, rows));
+      setPdfProgress({
+        name,
+        page: 0,
+        total: 0
+      });
+      readPdfPages(buffer, (page, total) => setPdfProgress({
+        name,
+        page,
+        total
+      })).then(pages => {
+        setPdfProgress(null);
+        const ps = tryPayslip(pages);
+        if (!ps) return handleStatementRows(name, statementRows(pages));
         if (!ps.complete) {
           setSourceError('This looks like a payslip but only ' + ps.found.length + ' of its totals were readable. Enter it on the Income page.');
           return;
@@ -1803,6 +1817,7 @@
         window.dispatchEvent(new CustomEvent('fc:payslip-saved'));
         setCommittedMsg('Payslip ' + row.periodYm + ' added: gross ' + Math.round(row.gross) + ', net paid ' + Math.round(row.netPaid) + '. See the Income page.');
       }).catch(err => {
+        setPdfProgress(null);
         setSourceError('Could not read ' + name + ': ' + (err && err.message ? err.message : 'unknown error') + '.');
       });
     }
@@ -1990,7 +2005,11 @@
         FCStore.set('importStaging', []);
       } catch (e) {}
       // Notify other screens to refresh.
-      window.dispatchEvent(new CustomEvent('fc:tx-saved'));
+      window.dispatchEvent(new CustomEvent('fc:tx-saved', {
+        detail: {
+          message: 'Imported ' + selectedRows.length + ' transaction' + (selectedRows.length === 1 ? '' : 's')
+        }
+      }));
       setCommittedMsg(`Committed ${selectedRows.length} transaction${selectedRows.length === 1 ? '' : 's'}.`);
       // Reset flow
       setStep(1);
@@ -2045,11 +2064,11 @@
     }, /*#__PURE__*/React.createElement(Icon, {
       name: "check",
       size: 16,
-      color: "var(--positive)"
+      color: "var(--positive-ink)"
     }), /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: 13,
-        color: 'var(--positive)',
+        color: 'var(--positive-ink)',
         fontWeight: 600
       }
     }, committedMsg), savedTplName && /*#__PURE__*/React.createElement("span", {
@@ -2076,7 +2095,8 @@
       rules: rules,
       categories: categories,
       onForgetRule: forgetRule,
-      error: sourceError
+      error: sourceError,
+      progress: pdfProgress
     }), step === 2 && /*#__PURE__*/React.createElement(MapStep, {
       rows: csvRows,
       fileName: fileName,
@@ -2128,7 +2148,7 @@
           padding: '6px 10px',
           borderRadius: 999,
           background: active ? 'var(--accent-tint)' : 'transparent',
-          color: active ? 'var(--accent)' : done ? 'var(--text-secondary)' : 'var(--text-tertiary)',
+          color: active ? 'var(--accent-ink)' : done ? 'var(--text-secondary)' : 'var(--text-tertiary)',
           fontSize: 12,
           fontWeight: 600
         }
@@ -2137,15 +2157,18 @@
           width: 18,
           height: 18,
           borderRadius: 9,
-          background: active ? 'var(--accent)' : done ? 'var(--positive)' : 'var(--surface-sunken)',
-          color: active || done ? '#fff' : 'var(--text-tertiary)',
+          background: active ? 'var(--accent)' : done ? 'var(--positive-soft)' : 'var(--surface-sunken)',
+          color: active ? 'var(--accent-fg)' : done ? 'var(--positive-ink)' : 'var(--text-tertiary)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           fontSize: 10,
           fontWeight: 700
         }
-      }, done ? '✓' : n), /*#__PURE__*/React.createElement("span", null, label)), n < steps.length && /*#__PURE__*/React.createElement("span", {
+      }, done ? /*#__PURE__*/React.createElement(Icon, {
+        name: "check",
+        size: 12
+      }) : n), /*#__PURE__*/React.createElement("span", null, label)), n < steps.length && /*#__PURE__*/React.createElement("span", {
         style: {
           width: 12,
           height: 1,

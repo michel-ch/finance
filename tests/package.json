@@ -9,7 +9,8 @@
   "devDependencies": {
     "@babel/core": "^7.29.7",
     "@babel/preset-react": "^7.29.7",
-    "@playwright/test": "^1.59.1"
+    "@playwright/test": "^1.59.1",
+    "newman": "^6.2.3"
   },
   "scripts": {
     "test": "playwright test",
@@ -25,7 +26,16 @@
     "build:jsx": "node build-jsx.mjs",
     "build:jsx:check": "node build-jsx.mjs --check",
     "build:jsx:watch": "node build-jsx.mjs --watch",
-    "build:jsx:demo": "node build-jsx.mjs --root ../../Finance-demo"
+    "build:jsx:demo": "node build-jsx.mjs --root ../../Finance-demo",
+    "build:web": "node build-jsx.mjs && node build-web.mjs",
+    "build:web:check": "node build-web.mjs --check",
+    "build:online": "node build-jsx.mjs && node build-web.mjs --online",
+    "build:online:check": "node build-web.mjs --online --check",
+    "test:online": "playwright test -c online.config.mjs",
+    "test:server": "npm --prefix ../server test",
+    "test:api": "node run-api-collection.mjs",
+    "check:compose": "node compose-check.mjs",
+    "check:fly": "node fly-check.mjs"
   },
   "keywords": [],
   "author": "",

@@ -231,7 +231,7 @@ test.describe('home.html (demo)', () => {
 
   test('"View all" Recent activity → transactions.html', async ({ page }) => {
     await bootDemo(page, 'home');
-    const btn = page.locator('section', { has: page.locator('h2', { hasText: 'Recent activity' }) }).locator('button', { hasText: 'View all' }).first();
+    const btn = page.locator('section', { has: page.locator('h2', { hasText: 'Recent transactions' }) }).locator('button', { hasText: 'View all' }).first();
     await btn.click();
     await page.waitForTimeout(400);
     const ok = page.url().includes('/transactions.html');
@@ -547,7 +547,9 @@ test.describe('transactions.html (demo)', () => {
 
   test('"Delete by filter" opens BulkDeleteTxModal', async ({ page }) => {
     await bootDemo(page, 'transactions');
-    const btn = page.locator('main button', { hasText: 'Delete by filter' }).first();
+    // Lives in the screen's overflow menu, portaled to <body>.
+    await page.locator('main button[aria-label="More actions"]').click();
+    const btn = page.getByRole('menuitem', { name: 'Delete by filter' });
     await btn.click();
     await page.waitForTimeout(250);
     const dlg = page.locator('[role="dialog"]');
@@ -563,7 +565,9 @@ test.describe('transactions.html (demo)', () => {
 
   test('"+ Add" opens AddTransactionModal', async ({ page }) => {
     await bootDemo(page, 'transactions');
-    const btn = page.locator('main button.fc-btn-primary', { hasText: /^Add$/ }).first();
+    // The screen's own "Add" duplicated the shell header's; the header one remains.
+    // Secondary since the 2026-11 design pass: the accent is each screen's own primary.
+    const btn = page.locator('header button', { hasText: 'Add transaction' }).first();
     await btn.click();
     await page.waitForTimeout(250);
     const dlg = page.locator('[role="dialog"]');

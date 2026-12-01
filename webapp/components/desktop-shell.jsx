@@ -31,6 +31,14 @@ window.FC.DesktopShell = function DesktopShell({
   children, profile, query, setQuery,
 }) {
   const [notifOpen, setNotifOpen] = React.useState(false);
+  // Where the portalled panel sits: under the bell, right edges aligned.
+  const [notifAt, setNotifAt] = React.useState(null);
+  const bellRef = React.useRef(null);
+  function toggleNotif() {
+    const r = bellRef.current && bellRef.current.getBoundingClientRect();
+    if (r) setNotifAt({ top: r.bottom + 8, right: Math.max(16, window.innerWidth - r.right) });
+    setNotifOpen(o => !o);
+  }
   const [navOpen, setNavOpen] = React.useState(false);
   const notifications = buildNotifications();
 
@@ -69,7 +77,8 @@ window.FC.DesktopShell = function DesktopShell({
     <div style={{
       display: 'grid',
       gridTemplateColumns: mobile ? '1fr' : sidebarWidth + 'px 1fr',
-      minHeight: '100%', background: 'var(--bg)',
+      // The page itself: Glass paints a gradient here, the other styles a flat color.
+      minHeight: '100vh', background: 'var(--frame-bg, var(--bg))',
     }}>
       {mobile && navOpen && (
         <div onClick={() => setNavOpen(false)}
@@ -105,10 +114,7 @@ window.FC.DesktopShell = function DesktopShell({
             ƒ
           </div>
           {!railOnly && (
-            <div>
-              <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.01em' }}>Cabinet</div>
-              <div style={{ fontSize: 11, color: 'var(--text-tertiary)', letterSpacing: '0.4px', textTransform: 'uppercase', fontWeight: 600 }}>Personal · EUR</div>
-            </div>
+            <div style={{ fontSize: 'var(--fs-body)', fontWeight: 'var(--fw-semibold)', letterSpacing: 'var(--track-tight)' }}>Cabinet</div>
           )}
         </div>
 
@@ -141,7 +147,7 @@ window.FC.DesktopShell = function DesktopShell({
                     background: 'var(--accent)', borderRadius: 2,
                   }} />
                 )}
-                <Icon name={it.icon} size={18} />
+                <Icon name={it.icon} size={16} />
                 {!railOnly && <span style={{ flex: 1 }}>{it.label}</span>}
               </button>
             );
@@ -169,11 +175,11 @@ window.FC.DesktopShell = function DesktopShell({
                 <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {profile.name}
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>switch profile</div>
+                <div style={{ fontSize: 'var(--fs-micro)', color: 'var(--text-tertiary)' }}>Switch profile</div>
               </div>
             )}
           </button>
-          <button className="fc-btn fc-btn-ghost" style={{ width: 28, height: 28, padding: 0 }} onClick={() => onNav('settings')}>
+          <button className="fc-btn fc-btn-ghost" aria-label="Settings" title="Settings" style={{ width: 28, height: 28, padding: 0 }} onClick={() => onNav('settings')}>
             <Icon name="settings" size={16} />
           </button>
         </div>
@@ -184,11 +190,11 @@ window.FC.DesktopShell = function DesktopShell({
       <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <header style={{
           height: 60,
-          padding: mobile ? '0 12px' : '0 28px',
-          display: 'flex', alignItems: 'center', gap: mobile ? 8 : 16,
+          padding: mobile ? '0 var(--sp-3)' : '0 var(--sp-8)',
+          display: 'flex', alignItems: 'center', gap: mobile ? 'var(--sp-2)' : 'var(--sp-3)',
           background: 'var(--bg)',
           borderBottom: '1px solid var(--border)',
-          position: 'sticky', top: 0, zIndex: 5, backdropFilter: 'blur(12px)',
+          position: 'sticky', top: 0, zIndex: 'var(--z-sticky)',
         }}>
           {mobile && (
             <button className="fc-btn fc-btn-ghost" aria-label="Open navigation"
@@ -226,41 +232,47 @@ window.FC.DesktopShell = function DesktopShell({
             {!compact && <span style={{ fontSize: 12 }}>{blurred ? 'Hidden' : 'Visible'}</span>}
           </button>
 
-          <button className="fc-btn fc-btn-ghost" style={{ width: 34, height: 34, padding: 0 }} onClick={onToggleTheme}>
+          <button className="fc-btn fc-btn-ghost" style={{ width: 34, height: 34, padding: 0 }} onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
           </button>
 
           <div style={{ position: 'relative' }}>
             <button
+              ref={bellRef}
               className="fc-btn fc-btn-ghost"
               style={{ width: 34, height: 34, padding: 0, position: 'relative' }}
-              onClick={() => setNotifOpen(o => !o)}
+              onClick={toggleNotif}
               title={notifications.length === 0 ? 'No notifications' : notifications.length + ' notification' + (notifications.length === 1 ? '' : 's')}
             >
               <Icon name="bell" size={16} />
               {notifications.length > 0 && (
-                <span style={{
-                  position: 'absolute', top: 8, right: 9, width: 6, height: 6, borderRadius: 3,
-                  background: 'var(--negative)',
+                <span className="fc-dot" style={{
+                  position: 'absolute', top: 8, right: 9, background: 'var(--negative)',
                 }} />
               )}
             </button>
-            {notifOpen && (
+            {/* Portalled to <body>: a fixed overlay inside a backdrop-filtered
+                ancestor (any .fc-card, a blurred header) is trapped in that box. */}
+            {notifOpen && notifAt && ReactDOM.createPortal(
               <>
                 <div
+                  data-testid="notif-overlay"
                   onClick={() => setNotifOpen(false)}
-                  style={{ position: 'fixed', inset: 0, zIndex: 49 }}
+                  style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-dropdown)' }}
                 />
                 <div
                   className="fc-card"
+                  data-testid="notif-panel"
                   style={{
-                    position: 'absolute', top: 42, right: 0,
+                    position: 'fixed', top: notifAt.top, right: notifAt.right,
                     width: 'min(340px, calc(100vw - 32px))', maxHeight: 460, overflowY: 'auto',
                     background: 'var(--surface-raised)',
                     border: '1px solid var(--border)',
                     borderRadius: 'var(--r-card)',
                     boxShadow: 'var(--shadow-modal)',
-                    padding: 0, zIndex: 50,
+                    padding: 0, zIndex: 'var(--z-dropdown)',
                   }}
                 >
                   <div style={{
@@ -298,7 +310,7 @@ window.FC.DesktopShell = function DesktopShell({
                           width: 28, height: 28, borderRadius: 8,
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           background: n.tone === 'warn' ? 'var(--negative-soft)' : 'var(--surface-sunken)',
-                          color: n.tone === 'warn' ? 'var(--negative)' : 'var(--text-secondary)',
+                          color: n.tone === 'warn' ? 'var(--negative-ink)' : 'var(--text-secondary)',
                           fontSize: 13, flex: 'none',
                         }}>{n.icon}</span>
                         <span style={{ flex: 1, minWidth: 0 }}>
@@ -309,12 +321,13 @@ window.FC.DesktopShell = function DesktopShell({
                     ))
                   )}
                 </div>
-              </>
+              </>,
+              document.body
             )}
           </div>
 
           <button
-            className="fc-btn fc-btn-primary"
+            className="fc-btn fc-btn-secondary"
             style={{ height: 34, padding: mobile ? '0 10px' : undefined, flex: 'none' }}
             title="Add transaction"
             onClick={() => window.dispatchEvent(new CustomEvent('fc:add-transaction'))}
@@ -326,7 +339,7 @@ window.FC.DesktopShell = function DesktopShell({
 
         <main style={{
           flex: 1, width: '100%', minWidth: 0, overflow: 'auto',
-          padding: mobile ? '20px 16px 80px' : '28px 32px 60px',
+          padding: mobile ? 'var(--sp-5) var(--sp-4) 80px' : 'var(--sp-6) var(--sp-8) var(--sp-16)',
         }} className="fc-scroll">
           {children}
         </main>

@@ -281,6 +281,26 @@ test('edit transaction: "apply to similar" recategorizes other same-seller rows,
   expect(txs.find((t) => t.id === 'tx_sim_3').categoryId, 'unrelated merchant must stay untouched').toBeFalsy();
 });
 
+test('edit sheet: Delete removes the transaction and a transfer takes its paired leg with it', async ({ page }) => {
+  await gotoFresh(page, '/desktop/transactions.html');
+  const seeded = await seedTransferPair(page);
+  await page.reload();
+  await page.waitForSelector('header');
+  await page.waitForTimeout(700);
+
+  await page.getByText('Transfer → Savings').first().click();
+  const modal = page.getByRole('dialog', { name: /edit transaction/i });
+  await expect(modal).toBeVisible({ timeout: 5_000 });
+
+  page.once('dialog', (d) => d.accept());
+  await modal.getByRole('button', { name: /^Delete$/ }).click();
+  await expect(modal).not.toBeVisible({ timeout: 5_000 });
+
+  const remaining = await page.evaluate(() => window.FCStore.list('transactions'));
+  expect(remaining.find((t) => t.id === seeded.outId), 'the edited leg is gone').toBeFalsy();
+  expect(remaining.find((t) => t.id === seeded.inId), 'the paired leg is gone too').toBeFalsy();
+});
+
 test('manual transaction rejects malformed amount strings and missing dates', async ({ page }) => {
   await gotoFresh(page, '/desktop/home.html');
   await page.keyboard.press('Control+n');
@@ -409,7 +429,7 @@ test('add budget via Edit budgets', async ({ page }) => {
   // Direct nav — seedIfEmpty will populate categories on first load.
   await gotoFresh(page, '/desktop/budgets.html');
 
-  await page.getByRole('button', { name: /Edit budgets/i }).click();
+  await page.getByRole('button', { name: /Add budget/i }).click();
   const modal = page.locator('div[role="dialog"]').last();
   await expect(modal).toBeVisible({ timeout: 5_000 });
 
@@ -550,4 +570,23 @@ test('settings: accent amber persists across reload', async ({ page }) => {
 
   const accent = await page.evaluate(() => document.documentElement.dataset.accent);
   expect(accent).toBe('amber');
+});
+
+test('settings: style vault persists across reload, glass is the default', async ({ page }) => {
+  await gotoFresh(page, '/desktop/settings.html');
+  await expect(page.getByText('Appearance', { exact: true })).toBeVisible({ timeout: 5_000 });
+
+  // A profile with no style yet lands on glass.
+  expect(await page.evaluate(() => document.documentElement.dataset.style)).toBe('glass');
+
+  await page.getByRole('button', { name: /^Vault$/ }).click();
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => document.documentElement.dataset.style)).toBe('vault');
+
+  await page.reload();
+  await page.waitForSelector('header');
+  expect(await page.evaluate(() => document.documentElement.dataset.style)).toBe('vault');
+  // The style block actually took: Vault's gold accent, not Glass teal.
+  const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toUpperCase());
+  expect(accent).toBe('#C9A227');
 });

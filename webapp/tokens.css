@@ -1,153 +1,278 @@
 /* Personal finance cockpit — design tokens
-   Light + dark themes, semantic colors, type scale, spacing.
-   Per ui-design.md §3. */
+   Three styles (Glass default · Vault · Mono) × light + dark, plus three
+   accents for Glass. Values are the design handoff's tokens.css mapped onto
+   the token names the components already use; the handoff's own names are
+   kept as aliases so either vocabulary resolves. Keyed by data-style,
+   data-theme and data-accent on <html>. */
 
 :root {
-  /* Spacing scale */
-  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+  /* Spacing scale. Page sections are --sp-6 apart, sibling cards --sp-4. */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px; --sp-5: 20px;
   --sp-6: 24px; --sp-8: 32px; --sp-12: 48px; --sp-16: 64px;
 
-  /* Radius */
-  --r-card: 12px;
+  /* Density (handoff): list row padding and section gap */
+  --row-comfortable: 12px; --row-compact: 7px;
+  --gap-comfortable: 16px; --gap-compact: 10px;
+
+  /* Radius — card/control come from the style block below. A rounded element
+     nested inside another takes the outer radius minus the padding between
+     them (--r-*-in-N), so the two curves stay concentric. */
+  --r-xs: 4px; --r-sm: 6px;
   --r-card-mobile: 16px;
-  --r-btn: 8px;
-  --r-input: 8px;
   --r-modal: 16px;
   --r-pill: 999px;
+  --radius-pill: var(--r-pill);
+  --r-btn-in-4: max(2px, calc(var(--r-btn) - 4px));
+  --r-card-in-4: max(var(--r-xs), calc(var(--r-card) - 4px));
+  --r-card-in-12: max(var(--r-xs), calc(var(--r-card) - 12px));
+  --r-card-in-16: max(var(--r-xs), calc(var(--r-card) - 16px));
 
-  /* Type scale (desktop) */
+  /* Type scale. Every size in the app is one of these. */
   --fs-display: 48px;  --lh-display: 56px;
+  --fs-hero: 56px;     --lh-hero: 60px;     /* the one number a screen is about */
   --fs-h1: 28px;       --lh-h1: 36px;
   --fs-h2: 20px;       --lh-h2: 28px;
+  --fs-h3: 16px;       --lh-h3: 22px;
   --fs-body: 15px;     --lh-body: 22px;
+  --fs-label: 14px;    --lh-label: 20px;
   --fs-small: 13px;    --lh-small: 18px;
+  --fs-caption: 12px;  --lh-caption: 16px;
   --fs-micro: 11px;    --lh-micro: 14px;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600;
+  --track-eyebrow: 0.05em; --track-tight: -0.01em;
 
-  /* Fonts */
-  --font-system: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  --font-display: "Fraunces", "Cormorant Garamond", Georgia, serif;
-  --font-mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  /* Layers */
+  --z-sticky: 5; --z-dropdown: 50; --z-overlay: 100; --z-modal: 200; --z-toast: 300;
+
+  /* Fonts — self-hosted in fonts.css; the style block picks the family */
+  --font-geist: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-geist-mono: "Geist Mono", "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
   /* Motion */
   --ease: cubic-bezier(.2, .7, .3, 1);
   --t-fast: 150ms;
   --t-med: 250ms;
+  --dur-ui: var(--t-fast); --dur-panel: var(--t-med); --dur-chart: 300ms;
+  --dur-progress: 600ms;
+
+  /* Status colours as TEXT (amounts, pills, inline status). The plain
+     --positive etc. are fill colours and fall under 4.5:1 as text in the
+     light themes; each theme block overrides these where that happens. */
+  --positive-ink: var(--positive); --negative-ink: var(--negative);
+  --warning-ink: var(--warning);   --info-ink: var(--info);
+
+  --shadow-fab: 0 8px 24px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
-/* LIGHT */
-[data-theme="light"], :root:not([data-theme]) {
+/* ──────────────────────────────────────────────────────────── */
+/* GLASS (default) — Finch's palette with translucent surfaces   */
+
+:root:not([data-style]), [data-style="glass"] {
+  --font-system: var(--font-geist);
+  --font-body: var(--font-system);
+  --font-display: var(--font-geist);
+  --font-mono: var(--font-geist-mono);
+  --weight-display: 600; --tracking-display: -0.025em;
+  --r-card: 16px; --r-btn: 10px; --r-input: 10px;
+  --border-width: 1px;
+  --blur: 16px;
+  --shadow-card: 0 10px 30px rgba(40, 60, 80, 0.10);
+  --shadow-raised: 0 4px 12px rgba(28, 25, 23, 0.06), 0 2px 4px rgba(28, 25, 23, 0.04);
+  --shadow-modal: 0 24px 60px rgba(20, 30, 50, 0.3);
+}
+
+:root:not([data-style])[data-theme="light"], :root:not([data-style]):not([data-theme]),
+[data-style="glass"][data-theme="light"], [data-style="glass"]:not([data-theme]) {
+  color-scheme: light;
   --bg: #FAFAF9;
-  --surface: #FFFFFF;
-  --surface-raised: #FFFFFF;
-  --surface-sunken: #F5F5F4;
-  --border: #E7E5E4;
+  --frame-bg: linear-gradient(135deg, #E6F3F0 0%, #F4EDF8 50%, #E9EEF9 100%);
+  --surface: rgba(255, 255, 255, 0.62);
+  --surface-raised: rgba(255, 255, 255, 0.82);
+  --surface-modal: rgba(255, 255, 255, 0.94);   /* dialogs: near-opaque, blurred */
+  --surface-sunken: rgba(255, 255, 255, 0.55);
+  --border: rgba(255, 255, 255, 0.85);
   --border-strong: #D6D3D1;
   --text-primary: #1C1917;
   --text-secondary: #57534E;
-  --text-tertiary: #A8A29E;
+  --text-tertiary: #6D6A74;   /* handoff #8A8694 is 3.1:1 on the light gradient; this clears 4.5 */
 
-  --accent: #0D9488;
-  --accent-fg: #FFFFFF;
-  --accent-soft: #CCFBF1;
-  --accent-tint: rgba(13, 148, 136, 0.08);
-
-  --positive: #16A34A;
-  --positive-soft: #DCFCE7;
-  --negative: #DC2626;
-  --negative-soft: #FEE2E2;
-  --warning: #D97706;
-  --warning-soft: #FEF3C7;
-}
-.fc-input {
-  width: 100%; height: 34px; padding: 0 10px;
-  border: 1px solid var(--border); border-radius: 7px;
-  background: var(--surface); color: var(--text-primary);
-  font-size: 13px; font-family: var(--font-system); outline: none;
-}
-.fc-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
-:root { --noop: 0;
-  --info: #2563EB;
-  --info-soft: #DBEAFE;
-
-  --forecast: rgba(13, 148, 136, 0.5);
-  --forecast-band: rgba(13, 148, 136, 0.12);
-
-  --shadow-card: 0 1px 2px rgba(28, 25, 23, 0.04), 0 1px 3px rgba(28, 25, 23, 0.06);
-  --shadow-raised: 0 4px 12px rgba(28, 25, 23, 0.06), 0 2px 4px rgba(28, 25, 23, 0.04);
-  --shadow-modal: 0 24px 48px rgba(28, 25, 23, 0.18), 0 12px 24px rgba(28, 25, 23, 0.10);
-
+  --positive: #16A34A;  --positive-soft: #DCFCE7;
+  --negative: #DC2626;  --negative-soft: #FEE2E2;
+  --warning: #D97706;   --warning-soft: #FEF3C7;
+  --info: #2563EB;      --info-soft: #DBEAFE;
+  --positive-ink: #117B38; --negative-ink: #B91C1C; --warning-ink: #A25904; --info-ink: #1D4ED8;
+  --scrim: rgba(28, 25, 23, 0.35);
   --grid-line: rgba(28, 25, 23, 0.06);
 }
 
-/* DARK */
-[data-theme="dark"] {
+:root:not([data-style])[data-theme="dark"], [data-style="glass"][data-theme="dark"] {
+  color-scheme: dark;
   --bg: #0C0A09;
-  --surface: #1C1917;
-  --surface-raised: #292524;
-  --surface-sunken: #161413;
-  --border: #44403C;
+  --frame-bg: linear-gradient(135deg, #0D1B1E 0%, #1A1226 50%, #0E1522 100%);
+  --surface: rgba(255, 255, 255, 0.07);
+  --surface-raised: rgba(255, 255, 255, 0.10);
+  --surface-modal: rgba(28, 25, 23, 0.94);      /* dialogs: near-opaque, blurred */
+  --surface-sunken: rgba(255, 255, 255, 0.06);
+  --border: rgba(255, 255, 255, 0.13);
   --border-strong: #57534E;
   --text-primary: #FAFAF9;
   --text-secondary: #D6D3D1;
-  --text-tertiary: #78716C;
+  --text-tertiary: #A8A29E;   /* #88817D was 3.8:1 on a card, 3.2 on a sunken tile inside one */
 
-  --accent: #14B8A6;
-  --accent-fg: #042F2A;
-  --accent-soft: #134E4A;
-  --accent-tint: rgba(20, 184, 166, 0.12);
-
-  --positive: #22C55E;
-  --positive-soft: #14532D;
-  --negative: #EF4444;
-  --negative-soft: #4B1D1D;
-  --warning: #F59E0B;
-  --warning-soft: #4A2D08;
-  --info: #3B82F6;
-  --info-soft: #1E3A8A;
-
-  --forecast: rgba(20, 184, 166, 0.55);
-  --forecast-band: rgba(20, 184, 166, 0.15);
-
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
-  --shadow-raised: 0 4px 12px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.3);
-  --shadow-modal: 0 24px 48px rgba(0, 0, 0, 0.6), 0 12px 24px rgba(0, 0, 0, 0.4);
-
+  --positive: #22C55E;  --positive-soft: #14532D;
+  --negative: #EF4444;  --negative-soft: #7F1D1D;
+  --warning: #F59E0B;   --warning-soft: #78350F;
+  --info: #3B82F6;      --info-soft: #1E3A8A;
+  --positive-ink: #4ADE80; --negative-ink: #FCA5A5; --warning-ink: #FBBF24; --info-ink: #93C5FD;
+  --scrim: rgba(0, 0, 0, 0.55);
   --grid-line: rgba(255, 255, 255, 0.05);
 }
 
-/* Accent variants (Tweaks) */
-[data-accent="indigo"] {
-  --accent: #4F46E5;
-  --accent-fg: #FFFFFF;
-  --accent-soft: #E0E7FF;
-  --accent-tint: rgba(79, 70, 229, 0.08);
-  --forecast: rgba(79, 70, 229, 0.5);
-  --forecast-band: rgba(79, 70, 229, 0.12);
+/* Glass accents — the user picks one (Vault and Mono carry their own) */
+:root:not([data-style]):not([data-accent]), :root:not([data-style])[data-accent="teal"],
+[data-style="glass"]:not([data-accent]), [data-style="glass"][data-accent="teal"] {
+  --accent: #0D9488; --accent-fg: #FFFFFF; --accent-soft: #CCFBF1; --accent-ink: #0F766E;
+  --accent-tint: rgba(13, 148, 136, 0.08);
+  --forecast: rgba(13, 148, 136, 0.5); --forecast-band: rgba(13, 148, 136, 0.12);
 }
-[data-theme="dark"][data-accent="indigo"] {
-  --accent: #818CF8;
-  --accent-fg: #1E1B4B;
-  --accent-soft: #312E81;
+:root:not([data-style])[data-theme="dark"]:not([data-accent]), :root:not([data-style])[data-theme="dark"][data-accent="teal"],
+[data-style="glass"][data-theme="dark"]:not([data-accent]), [data-style="glass"][data-theme="dark"][data-accent="teal"] {
+  --accent: #14B8A6; --accent-fg: #042F2A; --accent-soft: #134E4A; --accent-ink: #5EEAD4;
+  --accent-tint: rgba(20, 184, 166, 0.12);
+  --forecast: rgba(20, 184, 166, 0.55); --forecast-band: rgba(20, 184, 166, 0.15);
+}
+:root:not([data-style])[data-accent="indigo"], [data-style="glass"][data-accent="indigo"] {
+  --accent: #4F46E5; --accent-fg: #FFFFFF; --accent-soft: #E0E7FF; --accent-ink: #4338CA;
+  --accent-tint: rgba(79, 70, 229, 0.08);
+  --forecast: rgba(79, 70, 229, 0.5); --forecast-band: rgba(79, 70, 229, 0.12);
+}
+:root:not([data-style])[data-theme="dark"][data-accent="indigo"], [data-style="glass"][data-theme="dark"][data-accent="indigo"] {
+  --accent: #818CF8; --accent-fg: #1E1B4B; --accent-soft: #312E81; --accent-ink: #A5B4FC;
   --accent-tint: rgba(129, 140, 248, 0.12);
-  --forecast: rgba(129, 140, 248, 0.55);
-  --forecast-band: rgba(129, 140, 248, 0.15);
+  --forecast: rgba(129, 140, 248, 0.55); --forecast-band: rgba(129, 140, 248, 0.15);
+}
+:root:not([data-style])[data-accent="amber"], [data-style="glass"][data-accent="amber"] {
+  --accent: #B45309; --accent-fg: #FFFFFF; --accent-soft: #FEF3C7; --accent-ink: #92400E;
+  --accent-tint: rgba(180, 83, 9, 0.08);
+  --forecast: rgba(180, 83, 9, 0.5); --forecast-band: rgba(180, 83, 9, 0.12);
+}
+:root:not([data-style])[data-theme="dark"][data-accent="amber"], [data-style="glass"][data-theme="dark"][data-accent="amber"] {
+  --accent: #F59E0B; --accent-fg: #422006; --accent-soft: #78350F; --accent-ink: #FCD34D;
+  --accent-tint: rgba(245, 158, 11, 0.12);
+  --forecast: rgba(245, 158, 11, 0.55); --forecast-band: rgba(245, 158, 11, 0.15);
 }
 
-[data-accent="amber"] {
-  --accent: #B45309;
-  --accent-fg: #FFFFFF;
-  --accent-soft: #FEF3C7;
-  --accent-tint: rgba(180, 83, 9, 0.08);
-  --forecast: rgba(180, 83, 9, 0.5);
-  --forecast-band: rgba(180, 83, 9, 0.12);
+/* ──────────────────────────────────────────────────────────── */
+/* VAULT (dark-first) — navy, gold, grotesk                      */
+/* Space Grotesk and JetBrains Mono are self-hosted in fonts.css; */
+/* the stacks fall through to Geist / Geist Mono if one is missing.*/
+
+[data-style="vault"] {
+  --font-system: "Space Grotesk", var(--font-geist);
+  --font-body: var(--font-system);
+  --font-display: var(--font-system);
+  --font-mono: "JetBrains Mono", var(--font-geist-mono);
+  --weight-display: 700; --tracking-display: -0.02em;
+  --r-card: 12px; --r-btn: 8px; --r-input: 8px;
+  --border-width: 1px;
+  --blur: 0px;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-raised: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.6);
+  --accent-fg: #1A1400;
+  --surface-modal: var(--surface-raised);
 }
-[data-theme="dark"][data-accent="amber"] {
-  --accent: #F59E0B;
-  --accent-fg: #422006;
-  --accent-soft: #4A2D08;
-  --accent-tint: rgba(245, 158, 11, 0.12);
-  --forecast: rgba(245, 158, 11, 0.55);
-  --forecast-band: rgba(245, 158, 11, 0.15);
+[data-style="vault"][data-theme="dark"], [data-style="vault"]:not([data-theme]) {
+  color-scheme: dark;
+  --bg: #06080F; --frame-bg: #06080F;
+  --surface: #0B1020; --surface-raised: #111833; --surface-sunken: #111833;
+  --border: #1C2440; --border-strong: #2A3458;
+  --text-primary: #E8EDF7; --text-secondary: #B4BDD4; --text-tertiary: #7F8AA8;
+  --accent: #C9A227; --accent-soft: rgba(201, 162, 39, 0.16); --accent-ink: #E0B73A;
+  --accent-tint: rgba(201, 162, 39, 0.10);
+  --forecast: rgba(201, 162, 39, 0.55); --forecast-band: rgba(201, 162, 39, 0.14);
+  --positive: #5FD3A6; --positive-soft: rgba(95, 211, 166, 0.14);
+  --negative: #FF6B7A; --negative-soft: rgba(255, 107, 122, 0.14);
+  --warning: #F59E0B;  --warning-soft: #78350F;
+  --info: #3B82F6;     --info-soft: #1E3A8A;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --grid-line: rgba(255, 255, 255, 0.05);
+}
+[data-style="vault"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #EEF1F8; --frame-bg: #EEF1F8;
+  --surface: #FFFFFF; --surface-raised: #FFFFFF; --surface-sunken: #E4E9F4;
+  --border: #CDD5E6; --border-strong: #B9C3DA;
+  --text-primary: #0B1020; --text-secondary: #3D4866; --text-tertiary: #5F6880;   /* handoff #7F8AA8 is 3.4:1 on white; #6C7692 was 3.7 on sunken */
+  --accent: #9A7A14; --accent-fg: #FFFFFF; --accent-soft: rgba(154, 122, 20, 0.14); --accent-ink: #7A600E;
+  --accent-tint: rgba(154, 122, 20, 0.08);
+  --forecast: rgba(154, 122, 20, 0.5); --forecast-band: rgba(154, 122, 20, 0.12);
+  --positive: #16A34A; --positive-soft: #DCFCE7;
+  --negative: #DC2626; --negative-soft: #FEE2E2;
+  --warning: #D97706;  --warning-soft: #FEF3C7;
+  --info: #2563EB;     --info-soft: #DBEAFE;
+  --positive-ink: #0F7032; --negative-ink: #B91C1C; --warning-ink: #8F4F03; --info-ink: #1D4ED8;
+  --scrim: rgba(28, 25, 23, 0.35);
+  --grid-line: rgba(11, 16, 32, 0.06);
+}
+
+/* ──────────────────────────────────────────────────────────── */
+/* MONO — black and white, one blue; tonal surfaces, no borders  */
+
+[data-style="mono"] {
+  --font-system: var(--font-geist);
+  --font-body: var(--font-system);
+  --font-display: var(--font-geist);
+  --font-mono: var(--font-geist-mono);
+  --weight-display: 500; --tracking-display: -0.03em;
+  --r-card: 14px; --r-btn: 10px; --r-input: 10px;
+  --border-width: 0px;
+  --blur: 0px;
+  --shadow-card: none;
+  --shadow-raised: none;
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.5);
+  --accent-fg: #FFFFFF;
+  --surface-modal: var(--surface-raised);
+}
+[data-style="mono"][data-theme="dark"], [data-style="mono"]:not([data-theme]) {
+  color-scheme: dark;
+  --bg: #000000; --frame-bg: #000000;
+  --surface: #121212; --surface-raised: #1C1C1E; --surface-sunken: #1C1C1E;
+  --border: #262628; --border-strong: #3A3A3C;
+  --text-primary: #FFFFFF; --text-secondary: #C7C7CC; --text-tertiary: #8E8E93;
+  --accent: #4C7DFF; --accent-soft: rgba(76, 125, 255, 0.16); --accent-ink: #8FB0FF;
+  --accent-tint: rgba(76, 125, 255, 0.10);
+  --forecast: rgba(76, 125, 255, 0.55); --forecast-band: rgba(76, 125, 255, 0.14);
+  --positive: #30D158; --positive-soft: rgba(48, 209, 88, 0.14);
+  --negative: #FF453A; --negative-soft: rgba(255, 69, 58, 0.14);
+  --warning: #FFD60A;  --warning-soft: rgba(255, 214, 10, 0.14);
+  --info: #64D2FF;     --info-soft: rgba(100, 210, 255, 0.14);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --grid-line: rgba(255, 255, 255, 0.06);
+}
+[data-style="mono"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #FFFFFF; --frame-bg: #FFFFFF;
+  --surface: #F5F5F7; --surface-raised: #FFFFFF; --surface-sunken: #EBEBEF;
+  --border: #E2E2E6; --border-strong: #D6D6DA;
+  --text-primary: #0A0A0A; --text-secondary: #3A3A3C; --text-tertiary: #636367;   /* handoff #8E8E93 is 3.0:1 on the light surface; #6E6E72 was 4.3 on sunken */
+  --accent: #2F62E6; --accent-soft: rgba(47, 98, 230, 0.12); --accent-ink: #1F4ECF;
+  --accent-tint: rgba(47, 98, 230, 0.08);
+  --forecast: rgba(47, 98, 230, 0.5); --forecast-band: rgba(47, 98, 230, 0.12);
+  --positive: #1F9D4A; --positive-soft: rgba(31, 157, 74, 0.12);
+  --negative: #D92D20; --negative-soft: rgba(217, 45, 32, 0.12);
+  --warning: #D97706;  --warning-soft: #FEF3C7;
+  --info: #2563EB;     --info-soft: #DBEAFE;
+  --positive-ink: #117B38; --negative-ink: #B91C1C; --warning-ink: #8F4F03; --info-ink: #1D4ED8;
+  --scrim: rgba(0, 0, 0, 0.35);
+  --grid-line: rgba(10, 10, 10, 0.06);
+}
+
+/* Handoff aliases — same values under the handoff's names */
+:root {
+  --text-1: var(--text-primary); --text-2: var(--text-secondary); --text-3: var(--text-tertiary);
+  --sunken: var(--surface-sunken);
+  --radius-card: var(--r-card); --radius-control: var(--r-btn);
 }
 
 /* ──────────────────────────────────────────────────────────── */
@@ -161,25 +286,50 @@ html, body {
   font-size: var(--fs-body);
   line-height: var(--lh-body);
   color: var(--text-primary);
-  background: var(--bg);
+  background: var(--frame-bg, var(--bg));
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: "ss01", "cv01", "cv02";
+  /* Figures line up in every column, not only inside .tabular */
+  font-variant-numeric: tabular-nums;
 }
 
 button, input, select, textarea {
   font-family: inherit;
   font-size: inherit;
   color: inherit;
+  font-variant-numeric: inherit;
 }
 
 button { cursor: pointer; border: none; background: none; }
 
+h1, h2, h3, h4 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
 .tabular { font-variant-numeric: tabular-nums; }
+/* Mono is for machine text only: IBANs, tickers, raw bank lines, file names. */
+.fc-code { font-family: var(--font-mono); font-size: 0.92em; }
 
 .display-font {
   font-family: var(--font-display);
-  font-feature-settings: "ss01", "ss02";
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+}
+
+/* The small uppercase label above a figure or a section */
+.fc-eyebrow {
+  font-size: var(--fs-micro); line-height: var(--lh-micro);
+  font-weight: var(--fw-semibold); letter-spacing: var(--track-eyebrow);
+  text-transform: uppercase; color: var(--text-tertiary);
+}
+
+/* Reduced motion: no transitions or animations anywhere, layout unchanged */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* ──────────────────────────────────────────────────────────── */
@@ -187,16 +337,26 @@ button { cursor: pointer; border: none; background: none; }
 
 .fc-card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--r-card);
   box-shadow: var(--shadow-card);
+  backdrop-filter: blur(var(--blur));
+  -webkit-backdrop-filter: blur(var(--blur));
 }
 
 .fc-card-flat {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--r-card);
 }
+
+.fc-input {
+  width: 100%; height: 34px; padding: 0 10px;
+  border: 1px solid var(--border-strong); border-radius: var(--r-input);
+  background: var(--surface-sunken); color: var(--text-primary);
+  font-size: 13px; font-family: var(--font-system); outline: none;
+}
+.fc-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
 
 .fc-pill {
   display: inline-flex;
@@ -205,10 +365,9 @@ button { cursor: pointer; border: none; background: none; }
   height: 22px;
   padding: 0 8px;
   border-radius: var(--r-pill);
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
 }
 
 .fc-btn {
@@ -217,13 +376,16 @@ button { cursor: pointer; border: none; background: none; }
   border-radius: var(--r-btn);
   font-size: var(--fs-body);
   font-weight: 500;
-  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), filter var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
   border: 1px solid transparent;
   white-space: nowrap;
 }
+.fc-btn:active:not(:disabled) { transform: scale(0.98); }
+.fc-btn:disabled, .fc-btn[aria-busy="true"] { opacity: 0.55; cursor: not-allowed; filter: none; }
+.fc-btn[aria-busy="true"] { cursor: progress; }
 
 .fc-btn-primary { background: var(--accent); color: var(--accent-fg); }
-.fc-btn-primary:hover { filter: brightness(1.08); }
+.fc-btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
 
 .fc-btn-secondary {
   background: var(--surface);
@@ -241,16 +403,57 @@ button { cursor: pointer; border: none; background: none; }
 .fc-divider { height: 1px; background: var(--border); border: 0; margin: var(--sp-4) 0; }
 
 /* Privacy blur */
-.fc-blur-target { transition: filter var(--t-med) var(--ease); }
 .fc-money-blurred {
   display: inline-block;
   letter-spacing: 0.05em;
 }
 
-/* Dot grid texture for backgrounds (subtle) */
-.fc-dot-grid {
-  background-image: radial-gradient(circle at 1px 1px, var(--grid-line) 1px, transparent 0);
-  background-size: 16px 16px;
+/* A 6px colour key: account type, category, status. Replaces filled badges. */
+.fc-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: currentColor; }
+
+/* Segmented control. The thumb sits 4px inside the track, so its radius is
+   the track's minus 4px and the curves stay concentric. */
+.fc-seg {
+  display: inline-flex; gap: 2px; padding: 4px;
+  background: var(--surface-sunken); border-radius: var(--r-btn);
+}
+.fc-seg-item {
+  height: 28px; padding: 0 12px; border-radius: var(--r-btn-in-4);
+  font-size: var(--fs-small); font-weight: var(--fw-medium); color: var(--text-secondary);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.fc-seg-item:hover { color: var(--text-primary); }
+.fc-seg-item[aria-pressed="true"] { background: var(--surface-raised); color: var(--text-primary); box-shadow: var(--shadow-card); }
+
+/* Loading */
+@keyframes fc-spin { to { transform: rotate(360deg); } }
+@keyframes fc-shimmer { 0% { opacity: 0.55; } 50% { opacity: 1; } 100% { opacity: 0.55; } }
+.fc-spinner {
+  display: inline-block; width: 14px; height: 14px; flex-shrink: 0;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: fc-spin 700ms linear infinite;
+}
+.fc-skeleton {
+  display: block; background: var(--surface-sunken); border-radius: var(--r-sm);
+  animation: fc-shimmer 1.4s var(--ease) infinite;
+}
+
+/* Feedback: a changed figure flashes once, a toast confirms a save */
+@keyframes fc-flash { from { background: var(--accent-tint); } to { background: transparent; } }
+.fc-flash { animation: fc-flash var(--dur-progress) var(--ease) 1; border-radius: var(--r-xs); }
+@keyframes fc-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.fc-rise { animation: fc-rise var(--t-med) var(--ease) both; }
+.fc-toasts {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  z-index: var(--z-toast); display: flex; flex-direction: column; gap: 8px; align-items: center;
+  pointer-events: none;
+}
+.fc-toast {
+  display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px;
+  background: var(--surface-raised); color: var(--text-primary);
+  border: var(--border-width) solid var(--border); border-radius: var(--r-btn);
+  box-shadow: var(--shadow-raised); font-size: var(--fs-small); font-weight: var(--fw-medium);
+  animation: fc-rise var(--t-med) var(--ease) both; pointer-events: auto;
 }
 
 /* Focus ring */
@@ -279,6 +482,6 @@ html::-webkit-scrollbar-thumb {
   transition: background 160ms var(--ease);
 }
 html::-webkit-scrollbar-thumb:hover {
-  background: var(--accent);
+  background: var(--text-tertiary);
 }
 html::-webkit-scrollbar-corner { background: transparent; }

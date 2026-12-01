@@ -57,6 +57,8 @@
     const [transactions, setTransactions] = R.useState([]);
     const [filter, setFilter] = R.useState(emptyFilter());
     const [confirming, setConfirming] = R.useState(false);
+    // One delete per open, even when the confirm click lands twice.
+    const doneRef = R.useRef(false);
 
     function emptyFilter() {
       return {
@@ -78,6 +80,7 @@
         setTransactions(window.FCStore.list('transactions') || []);
         setFilter(emptyFilter());
         setConfirming(false);
+        doneRef.current = false;
         setOpen(true);
       }
       window.addEventListener('fc:bulk-delete-tx', onOpen);
@@ -116,10 +119,14 @@
         setConfirming(true);
         return;
       }
+      if (doneRef.current) return;
+      doneRef.current = true;
       const remainingIds = new Set(matched.map(t => t.id));
       const remaining = transactions.filter(t => !remainingIds.has(t.id));
       window.FCStore.set('transactions', remaining);
-      window.dispatchEvent(new Event('fc:tx-saved'));
+      window.dispatchEvent(new CustomEvent('fc:tx-saved', {
+        detail: { message: 'Deleted ' + matched.length + ' transaction' + (matched.length === 1 ? '' : 's') },
+      }));
       setOpen(false);
     }
 
@@ -129,22 +136,19 @@
       background: 'var(--surface)', color: 'var(--text-primary)',
       fontSize: 13, outline: 'none', fontFamily: 'inherit',
     };
-    const labelStyle = {
-      display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.5px',
-      textTransform: 'uppercase', color: 'var(--text-tertiary)', marginBottom: 6,
-    };
+    const labelStyle = { display: 'block', marginBottom: 6 };
 
     return (
       <div
         onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false); }}
         style={{
           position: 'fixed', inset: 0, zIndex: 220,
-          background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
+          background: 'var(--scrim)', backdropFilter: 'blur(4px)',
           display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
           padding: '6vh 16px', overflowY: 'auto',
         }}
       >
-        <div role="dialog" aria-labelledby="bulk-del-title" style={{
+        <div role="dialog" aria-modal="true" aria-labelledby="bulk-del-title" style={{
           width: '100%', maxWidth: 560,
           background: 'var(--surface-raised)',
           border: '1px solid var(--border)',
@@ -165,18 +169,18 @@
 
           <div style={{ padding: '8px 24px 16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div>
-              <label style={labelStyle}>Date from</label>
+              <label className="fc-eyebrow" style={labelStyle}>Date from</label>
               <input type="date" style={inputStyle} value={filter.dateFrom}
                 onChange={e => update({ dateFrom: e.target.value })} />
             </div>
             <div>
-              <label style={labelStyle}>Date to</label>
+              <label className="fc-eyebrow" style={labelStyle}>Date to</label>
               <input type="date" style={inputStyle} value={filter.dateTo}
                 onChange={e => update({ dateTo: e.target.value })} />
             </div>
 
             <div>
-              <label style={labelStyle}>Account</label>
+              <label className="fc-eyebrow" style={labelStyle}>Account</label>
               <select style={inputStyle} value={filter.accountId}
                 onChange={e => {
                   const id = e.target.value;
@@ -188,7 +192,7 @@
               </select>
             </div>
             <div>
-              <label style={labelStyle}>Category</label>
+              <label className="fc-eyebrow" style={labelStyle}>Category</label>
               <select style={inputStyle} value={filter.categoryId}
                 onChange={e => {
                   const id = e.target.value;
@@ -201,7 +205,7 @@
             </div>
 
             <div>
-              <label style={labelStyle}>Currency</label>
+              <label className="fc-eyebrow" style={labelStyle}>Currency</label>
               <select style={inputStyle} value={filter.currency}
                 onChange={e => update({ currency: e.target.value })}>
                 <option value="">Any currency</option>
@@ -211,24 +215,24 @@
               </select>
             </div>
             <div>
-              <label style={labelStyle}>Tag contains</label>
+              <label className="fc-eyebrow" style={labelStyle}>Tag contains</label>
               <input type="text" style={inputStyle} value={filter.tag} placeholder="e.g. paris"
                 onChange={e => update({ tag: e.target.value })} />
             </div>
 
             <div>
-              <label style={labelStyle}>Min amount</label>
+              <label className="fc-eyebrow" style={labelStyle}>Min amount</label>
               <input type="number" inputMode="decimal" style={inputStyle} value={filter.amountMin} placeholder="0"
                 onChange={e => update({ amountMin: e.target.value })} />
             </div>
             <div>
-              <label style={labelStyle}>Max amount</label>
+              <label className="fc-eyebrow" style={labelStyle}>Max amount</label>
               <input type="number" inputMode="decimal" style={inputStyle} value={filter.amountMax} placeholder="∞"
                 onChange={e => update({ amountMax: e.target.value })} />
             </div>
 
             <div style={{ gridColumn: '1 / 3' }}>
-              <label style={labelStyle}>Type</label>
+              <label className="fc-eyebrow" style={labelStyle}>Type</label>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {[
                   ['expense', 'Expense'],
@@ -236,11 +240,11 @@
                   ['transfer', 'Transfer'],
                   ['pending', 'Pending only'],
                 ].map(([k, l]) => (
-                  <button key={k} type="button" onClick={() => toggleType(k)} style={{
+                  <button key={k} type="button" onClick={() => toggleType(k)} aria-pressed={filter.types.includes(k)} style={{
                     height: 30, padding: '0 12px', borderRadius: 999,
                     border: '1px solid ' + (filter.types.includes(k) ? 'var(--accent)' : 'var(--border)'),
                     background: filter.types.includes(k) ? 'var(--accent-tint)' : 'var(--surface-sunken)',
-                    color: filter.types.includes(k) ? 'var(--accent)' : 'var(--text-primary)',
+                    color: filter.types.includes(k) ? 'var(--accent-ink)' : 'var(--text-primary)',
                     fontSize: 12, fontWeight: 600, cursor: 'pointer',
                   }}>{l}</button>
                 ))}
@@ -253,10 +257,10 @@
             margin: '0 24px 16px', padding: '12px 14px',
             background: matched.length > 0 ? 'var(--negative-soft)' : 'var(--surface-sunken)',
             border: '1px solid ' + (matched.length > 0 ? 'var(--negative)' : 'var(--border)'),
-            borderRadius: 10, fontSize: 13,
+            borderRadius: 'var(--r-btn)', fontSize: 13,
           }}>
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: matched.length ? 8 : 0 }}>
-              <strong style={{ color: matched.length > 0 ? 'var(--negative)' : 'var(--text-primary)' }}>
+              <strong style={{ color: matched.length > 0 ? 'var(--negative-ink)' : 'var(--text-primary)' }}>
                 {matched.length === 0
                   ? 'No transactions match — refine your filters.'
                   : 'Will permanently delete ' + matched.length + ' of ' + total + ' transactions.'}
@@ -294,8 +298,9 @@
               disabled={matched.length === 0}
               className="fc-btn"
               style={{
-                background: matched.length === 0 ? 'var(--surface-sunken)' : 'var(--negative)',
-                color: matched.length === 0 ? 'var(--text-tertiary)' : '#fff',
+                background: matched.length === 0 ? 'var(--surface-sunken)' : 'var(--negative-soft)',
+                border: '1px solid ' + (matched.length === 0 ? 'var(--border)' : 'var(--negative)'),
+                color: matched.length === 0 ? 'var(--text-tertiary)' : 'var(--negative-ink)',
                 cursor: matched.length === 0 ? 'not-allowed' : 'pointer',
                 fontWeight: 600,
               }}>

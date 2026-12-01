@@ -47,6 +47,17 @@ window.FC.DesktopShell = function DesktopShell({
   setQuery
 }) {
   const [notifOpen, setNotifOpen] = React.useState(false);
+  // Where the portalled panel sits: under the bell, right edges aligned.
+  const [notifAt, setNotifAt] = React.useState(null);
+  const bellRef = React.useRef(null);
+  function toggleNotif() {
+    const r = bellRef.current && bellRef.current.getBoundingClientRect();
+    if (r) setNotifAt({
+      top: r.bottom + 8,
+      right: Math.max(16, window.innerWidth - r.right)
+    });
+    setNotifOpen(o => !o);
+  }
   const [navOpen, setNavOpen] = React.useState(false);
   const notifications = buildNotifications();
 
@@ -128,8 +139,9 @@ window.FC.DesktopShell = function DesktopShell({
     style: {
       display: 'grid',
       gridTemplateColumns: mobile ? '1fr' : sidebarWidth + 'px 1fr',
-      minHeight: '100%',
-      background: 'var(--bg)'
+      // The page itself: Glass paints a gradient here, the other styles a flat color.
+      minHeight: '100vh',
+      background: 'var(--frame-bg, var(--bg))'
     }
   }, mobile && navOpen && /*#__PURE__*/React.createElement("div", {
     onClick: () => setNavOpen(false),
@@ -177,21 +189,13 @@ window.FC.DesktopShell = function DesktopShell({
       fontSize: 17,
       letterSpacing: '-0.04em'
     }
-  }, "\u0192"), !railOnly && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+  }, "\u0192"), !railOnly && /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 15,
-      fontWeight: 600,
-      letterSpacing: '-0.01em'
+      fontSize: 'var(--fs-body)',
+      fontWeight: 'var(--fw-semibold)',
+      letterSpacing: 'var(--track-tight)'
     }
-  }, "Cabinet"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      letterSpacing: '0.4px',
-      textTransform: 'uppercase',
-      fontWeight: 600
-    }
-  }, "Personal \xB7 EUR"))), /*#__PURE__*/React.createElement("nav", {
+  }, "Cabinet")), /*#__PURE__*/React.createElement("nav", {
     style: {
       padding: 12,
       display: 'flex',
@@ -241,7 +245,7 @@ window.FC.DesktopShell = function DesktopShell({
       }
     }), /*#__PURE__*/React.createElement(Icon, {
       name: it.icon,
-      size: 18
+      size: 16
     }), !railOnly && /*#__PURE__*/React.createElement("span", {
       style: {
         flex: 1
@@ -290,11 +294,13 @@ window.FC.DesktopShell = function DesktopShell({
     }
   }, profile.name), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 'var(--fs-micro)',
       color: 'var(--text-tertiary)'
     }
-  }, "switch profile"))), /*#__PURE__*/React.createElement("button", {
+  }, "Switch profile"))), /*#__PURE__*/React.createElement("button", {
     className: "fc-btn fc-btn-ghost",
+    "aria-label": "Settings",
+    title: "Settings",
     style: {
       width: 28,
       height: 28,
@@ -313,16 +319,15 @@ window.FC.DesktopShell = function DesktopShell({
   }, /*#__PURE__*/React.createElement("header", {
     style: {
       height: 60,
-      padding: mobile ? '0 12px' : '0 28px',
+      padding: mobile ? '0 var(--sp-3)' : '0 var(--sp-8)',
       display: 'flex',
       alignItems: 'center',
-      gap: mobile ? 8 : 16,
+      gap: mobile ? 'var(--sp-2)' : 'var(--sp-3)',
       background: 'var(--bg)',
       borderBottom: '1px solid var(--border)',
       position: 'sticky',
       top: 0,
-      zIndex: 5,
-      backdropFilter: 'blur(12px)'
+      zIndex: 'var(--z-sticky)'
     }
   }, mobile && /*#__PURE__*/React.createElement("button", {
     className: "fc-btn fc-btn-ghost",
@@ -394,7 +399,9 @@ window.FC.DesktopShell = function DesktopShell({
       height: 34,
       padding: 0
     },
-    onClick: onToggleTheme
+    onClick: onToggleTheme,
+    "aria-label": theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
+    title: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
   }, /*#__PURE__*/React.createElement(Icon, {
     name: theme === 'dark' ? 'sun' : 'moon',
     size: 16
@@ -403,6 +410,7 @@ window.FC.DesktopShell = function DesktopShell({
       position: 'relative'
     }
   }, /*#__PURE__*/React.createElement("button", {
+    ref: bellRef,
     className: "fc-btn fc-btn-ghost",
     style: {
       width: 34,
@@ -410,34 +418,34 @@ window.FC.DesktopShell = function DesktopShell({
       padding: 0,
       position: 'relative'
     },
-    onClick: () => setNotifOpen(o => !o),
+    onClick: toggleNotif,
     title: notifications.length === 0 ? 'No notifications' : notifications.length + ' notification' + (notifications.length === 1 ? '' : 's')
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "bell",
     size: 16
   }), notifications.length > 0 && /*#__PURE__*/React.createElement("span", {
+    className: "fc-dot",
     style: {
       position: 'absolute',
       top: 8,
       right: 9,
-      width: 6,
-      height: 6,
-      borderRadius: 3,
       background: 'var(--negative)'
     }
-  })), notifOpen && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  })), notifOpen && notifAt && ReactDOM.createPortal(/*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    "data-testid": "notif-overlay",
     onClick: () => setNotifOpen(false),
     style: {
       position: 'fixed',
       inset: 0,
-      zIndex: 49
+      zIndex: 'var(--z-dropdown)'
     }
   }), /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
+    "data-testid": "notif-panel",
     style: {
-      position: 'absolute',
-      top: 42,
-      right: 0,
+      position: 'fixed',
+      top: notifAt.top,
+      right: notifAt.right,
       width: 'min(340px, calc(100vw - 32px))',
       maxHeight: 460,
       overflowY: 'auto',
@@ -446,7 +454,7 @@ window.FC.DesktopShell = function DesktopShell({
       borderRadius: 'var(--r-card)',
       boxShadow: 'var(--shadow-modal)',
       padding: 0,
-      zIndex: 50
+      zIndex: 'var(--z-dropdown)'
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -508,7 +516,7 @@ window.FC.DesktopShell = function DesktopShell({
       alignItems: 'center',
       justifyContent: 'center',
       background: n.tone === 'warn' ? 'var(--negative-soft)' : 'var(--surface-sunken)',
-      color: n.tone === 'warn' ? 'var(--negative)' : 'var(--text-secondary)',
+      color: n.tone === 'warn' ? 'var(--negative-ink)' : 'var(--text-secondary)',
       fontSize: 13,
       flex: 'none'
     }
@@ -532,8 +540,8 @@ window.FC.DesktopShell = function DesktopShell({
       fontSize: 11,
       color: 'var(--text-tertiary)'
     }
-  }, n.meta))))))), /*#__PURE__*/React.createElement("button", {
-    className: "fc-btn fc-btn-primary",
+  }, n.meta)))))), document.body)), /*#__PURE__*/React.createElement("button", {
+    className: "fc-btn fc-btn-secondary",
     style: {
       height: 34,
       padding: mobile ? '0 10px' : undefined,
@@ -550,7 +558,7 @@ window.FC.DesktopShell = function DesktopShell({
       width: '100%',
       minWidth: 0,
       overflow: 'auto',
-      padding: mobile ? '20px 16px 80px' : '28px 32px 60px'
+      padding: mobile ? 'var(--sp-5) var(--sp-4) 80px' : 'var(--sp-6) var(--sp-8) var(--sp-16)'
     },
     className: "fc-scroll"
   }, children)));

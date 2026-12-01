@@ -46,7 +46,7 @@ flux** in this model -- this is deliberate, not an omission.
 | rentbuy | window.FCRentBuy (rent-vs-buy simulation) | App Logic |
 | ls_auth | fc.profiles / session / pinLocked keys | Local Storage |
 | ls_data | fc.data.{profileId}.{table} (16 tables) | Local Storage |
-| none | No network / fully offline | External |
+| none | No network / fully offline (offline version; the online version's `/api` fluxes live in `docs/server-plan.md`) | External |
 
 ## Fluxes (F1..F24)
 
@@ -90,6 +90,8 @@ Solid edges = runtime / auth (the request and authentication path). Dotted edges
 | F36 | Payslip in context | data | Income, Transactions, Insights, Home render | FCPayroll.match(payslip, txs) -> "seen" / marker; FCPayroll.year -> Insights "What you earned"; profile.incomeProfile.grossMonthly -> Home allowance line | the savings rate is unchanged by any of it | income-screen.jsx; transactions-screen.jsx; insights-screen.jsx; atoms.jsx |
 | F33 | Income at onboarding | data | Onboarding step 3 income + payday, written at Finish | FCStore.create('recurring', {direction: 'in', freq: 'monthly', nextDate: next payday, accountId}) | optional; makes savingsPlan.incomeSource 'rules' from day one | onboarding-flow.jsx |
 | F38 | Import matches an existing row | data | Import staging build, then commit | buildStaging keys the ledger on date+amount (not wording) -> row.duplicate + row.matchedTxId, selected by default -> commit: FCStore.update(matchedTxId, {description, merchant, descriptionOriginal}) and no create | a transaction added by hand ahead of the statement keeps its amount, category, account and date and takes the bank's title; untick or Exclude to leave it alone | import-flow.jsx |
+| F39 | Visual style | ui | Boot (`loadOpts`) and Settings -> Appearance -> Style | `profile.style` -> `document.documentElement.dataset.style` (glass when absent) -> `tokens.css` resolves the palette by `data-style` x `data-theme` x `data-accent`; the Style chip writes `FCAuth.updateProfile({style})` | components never read the style; they use the same token names under every style | desktop/page.js; mobile/page.js; settings-screen.jsx; tokens.css |
+| F40 | Delete from the Edit sheet | data | Edit Transaction modal footer, Delete (edit only) | confirm -> `FCStore.remove(editId)`; a `transferPairId` removes the paired leg first -> `fc:tx-saved` | never offered on a new transaction | add-transaction.jsx |
 | F37 | Apply to similar transactions | data | Edit Transaction modal, category changed on a row with a merchant stem shared by others | FCAnnotate.similarTransactions(descriptionOriginal, ledger, excludeId, categoryId) -> live count -> checkbox -> on save, FCStore.update per match (categoryId/category/cat_icon only) | never touches amount, date, account or tags of a matched row; never on a brand-new transaction | add-transaction.jsx; annotate.js |
 | F26 | Savings plan | data | Home render; Settings/onboarding write `profile.savingsTarget` | FC.SavingsPlanCard -> insights.savingsPlan(target, bills) -> status + prescription + streak | allowance = income x (1 - target); pace by day; fixed categories (housing regex, recurring rules) never prescribed | atoms.jsx (SavingsPlanCard); insights.js (savingsPlan) |
 | F25 | Market assumptions | data | Page load | market.js -> window.FCMarket -> insights.PROJECTION_RATE + rentbuy.PRESETS defaults, and the provenance card on the Rent vs. buy screen | no I/O; `observed` series are displayed as a contrast, never compounded | market.js:1-110; rentbuy.js:73-98; insights.js:26-32 |
@@ -107,7 +109,7 @@ Solid edges = runtime / auth (the request and authentication path). Dotted edges
 
 - **FX** -- foreign-exchange conversion. Balances in non-base currencies are
   converted to the base currency using cached rates (`fxCache`).
-- **OIDC** -- not applicable. Finch has no identity provider and no network auth;
+- **OIDC** -- not applicable. The offline Finch has no identity provider and no network auth (the online version uses its own email + password accounts, cookie sessions, no third-party provider);
   authentication is a local SHA-256 password hash plus an optional PIN.
 - **PIN** -- short numeric code that re-locks the app on idle and gates re-entry
   without a full logout.

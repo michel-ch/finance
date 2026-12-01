@@ -41,24 +41,34 @@ FC.MoneyDisplay = function MoneyDisplay({
   weight,                 // optional override
 }) {
   const sizeMap = {
-    display: { fontSize: 48, lineHeight: '56px', fontWeight: 600, letterSpacing: '-0.02em' },
-    h1:      { fontSize: 28, lineHeight: '36px', fontWeight: 600, letterSpacing: '-0.01em' },
-    h2:      { fontSize: 20, lineHeight: '28px', fontWeight: 600 },
-    body:    { fontSize: 15, lineHeight: '22px', fontWeight: 500 },
-    small:   { fontSize: 13, lineHeight: '18px', fontWeight: 500 },
-    micro:   { fontSize: 11, lineHeight: '14px', fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase' },
+    hero:    { fontSize: 'clamp(36px, 10vw, var(--fs-hero))', lineHeight: 1.08, fontWeight: 600, letterSpacing: '-0.02em' },
+    display: { fontSize: 'clamp(32px, 10vw, var(--fs-display))', lineHeight: 1.15, fontWeight: 600, letterSpacing: '-0.02em' },
+    h1:      { fontSize: 'var(--fs-h1)', lineHeight: 'var(--lh-h1)', fontWeight: 600, letterSpacing: '-0.01em' },
+    h2:      { fontSize: 'var(--fs-h2)', lineHeight: 'var(--lh-h2)', fontWeight: 600 },
+    body:    { fontSize: 'var(--fs-body)', lineHeight: 'var(--lh-body)', fontWeight: 500 },
+    small:   { fontSize: 'var(--fs-small)', lineHeight: 'var(--lh-small)', fontWeight: 500 },
+    micro:   { fontSize: 'var(--fs-micro)', lineHeight: 'var(--lh-micro)', fontWeight: 600 },
   };
-  const sty = sizeMap[size] || sizeMap.body;
+  const sty = Object.assign({}, sizeMap[size] || sizeMap.body);
   if (weight) sty.fontWeight = weight;
 
   let color;
   if (colorize) {
-    if (amount > 0) color = 'var(--positive)';
-    else if (amount < 0) color = 'var(--negative)';
+    if (amount > 0) color = 'var(--positive-ink)';
+    else if (amount < 0) color = 'var(--negative-ink)';
     else color = 'var(--text-primary)';
   }
 
   const formatted = FC.formatMoney(amount, currency, { signed });
+
+  // A figure that changes while on screen flashes once, so a save is visible
+  // where it landed. The first render does not flash.
+  const prev = React.useRef(formatted);
+  const [flash, setFlash] = React.useState(0);
+  React.useEffect(function () {
+    if (prev.current !== formatted) { prev.current = formatted; setFlash(n => n + 1); }
+  }, [formatted]);
+  const flashClass = flash ? ' fc-flash' : '';
 
   if (blurred) {
     // Replicate visual width with •
@@ -76,7 +86,8 @@ FC.MoneyDisplay = function MoneyDisplay({
 
   const main = (
     <span
-      className="tabular"
+      key={flash}
+      className={'tabular' + flashClass}
       style={{ ...sty, color, fontFamily: display ? 'var(--font-display)' : undefined }}
     >
       {formatted}
@@ -90,17 +101,17 @@ FC.MoneyDisplay = function MoneyDisplay({
       return (
         <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end' }}>
           <span className="tabular fc-money-blurred" style={{ ...sty, color }}>{'•'.repeat(dotCount)}</span>
-          <span className="tabular fc-money-blurred" style={{ fontSize: 11, lineHeight: '14px', color: 'var(--text-tertiary)', fontWeight: 500 }}>≈ ••••</span>
+          <span className="tabular fc-money-blurred" style={{ fontSize: 'var(--fs-micro)', lineHeight: 'var(--lh-micro)', color: 'var(--text-tertiary)', fontWeight: 500 }}>≈ ••••</span>
         </span>
       );
     }
     return (
       <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-        <span className="tabular" style={{ ...sty, color }}>
+        <span key={flash} className={'tabular' + flashClass} style={{ ...sty, color }}>
           {FC.formatMoney(originalAmount, originalCurrency, { signed })}
         </span>
         <span className="tabular" style={{
-          fontSize: 11, lineHeight: '14px', color: 'var(--text-tertiary)', fontWeight: 500,
+          fontSize: 'var(--fs-micro)', lineHeight: 'var(--lh-micro)', color: 'var(--text-tertiary)', fontWeight: 500,
         }}>
           ≈ {FC.formatMoney(amount, currency)}
         </span>
@@ -147,18 +158,20 @@ FC.Sparkline = function Sparkline({
 // ──────────────────────────────────────────────────────────
 // StatusPill — on-track / slipping / off-track + generic
 
-FC.StatusPill = function StatusPill({ status = 'on-track', label, icon }) {
+// The status reads from the word and a 6px dot; the tint stays faint so a row
+// of pills does not shout louder than the figures beside it.
+FC.StatusPill = function StatusPill({ status = 'on-track', label }) {
   const map = {
-    'on-track':   { bg: 'var(--positive-soft)', fg: 'var(--positive)', dot: 'var(--positive)', text: label || 'On track',  ico: '●' },
-    'slipping':   { bg: 'var(--warning-soft)',  fg: 'var(--warning)',  dot: 'var(--warning)',  text: label || 'Slipping',  ico: '◐' },
-    'off-track':  { bg: 'var(--negative-soft)', fg: 'var(--negative)', dot: 'var(--negative)', text: label || 'Off track', ico: '✕' },
-    'pending':    { bg: 'var(--surface-sunken)', fg: 'var(--text-secondary)', dot: 'var(--text-tertiary)', text: label || 'Pending', ico: '◌' },
-    'forecast':   { bg: 'var(--accent-tint)', fg: 'var(--accent)', dot: 'var(--accent)', text: label || 'Forecast', ico: '◇' },
+    'on-track':   { bg: 'var(--positive-soft)', fg: 'var(--positive-ink)', dot: 'var(--positive)', text: label || 'On track' },
+    'slipping':   { bg: 'var(--warning-soft)',  fg: 'var(--warning-ink)',  dot: 'var(--warning)',  text: label || 'Slipping' },
+    'off-track':  { bg: 'var(--negative-soft)', fg: 'var(--negative-ink)', dot: 'var(--negative)', text: label || 'Off track' },
+    'pending':    { bg: 'var(--surface-sunken)', fg: 'var(--text-secondary)', dot: 'var(--text-tertiary)', text: label || 'Pending' },
+    'forecast':   { bg: 'var(--accent-tint)', fg: 'var(--accent-ink)', dot: 'var(--accent)', text: label || 'Forecast' },
   };
   const s = map[status] || map['on-track'];
   return (
     <span className="fc-pill" style={{ background: s.bg, color: s.fg }}>
-      <span style={{ fontSize: 8 }}>{icon || s.ico}</span>
+      <span className="fc-dot" style={{ background: s.dot }} />
       {s.text}
     </span>
   );
@@ -209,9 +222,9 @@ FC.ProgressRing = function ProgressRing({
 };
 
 // ──────────────────────────────────────────────────────────
-// Lucide-ish icons (1.5px stroke)
+// Lucide-ish icons, one stroke weight. Sizes in use: 12, 14, 16, 20, 24.
 
-FC.Icon = function Icon({ name, size = 20, color = 'currentColor', strokeWidth = 1.75 }) {
+FC.Icon = function Icon({ name, size = 20, color = 'currentColor', strokeWidth = 1.75, style }) {
   const paths = {
     home:        <><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></>,
     wallet:      <><path d="M3 7h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M3 7V6a2 2 0 0 1 2-2h11"/><circle cx="17" cy="14" r="1.4"/></>,
@@ -229,7 +242,16 @@ FC.Icon = function Icon({ name, size = 20, color = 'currentColor', strokeWidth =
     search:      <><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></>,
     filter:      <><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></>,
     chevron:     <><path d="m9 6 6 6-6 6"/></>,
+    'chevron-left': <><path d="m15 6-6 6 6 6"/></>,
     'chevron-down': <><path d="m6 9 6 6 6-6"/></>,
+    'arrow-up-right': <><path d="M7 17 17 7"/><path d="M8 7h9v9"/></>,
+    clock:       <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
+    inbox:       <><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6l2.5-8Z"/></>,
+    scissors:    <><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></>,
+    file:        <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></>,
+    refresh:     <><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5"/></>,
+    flag:        <><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></>,
+    more:        <><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></>,
     arrow:       <><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></>,
     'arrow-up':  <><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></>,
     'arrow-down':<><path d="M12 5v14"/><path d="m18 13-6 6-6-6"/></>,
@@ -262,7 +284,8 @@ FC.Icon = function Icon({ name, size = 20, color = 'currentColor', strokeWidth =
   };
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
-      strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block', flex: 'none' }}>
+      strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+      style={Object.assign({ display: 'block', flex: 'none' }, style)}>
       {paths[name] || null}
     </svg>
   );
@@ -271,12 +294,13 @@ FC.Icon = function Icon({ name, size = 20, color = 'currentColor', strokeWidth =
 // ──────────────────────────────────────────────────────────
 // Avatar (initials)
 
+// Neutral by default: the accent is kept for the one action a screen asks for.
 FC.Avatar = function Avatar({ initials, size = 32, color }) {
-  const bg = color || 'var(--accent)';
   return (
     <div style={{
       width: size, height: size, borderRadius: '50%',
-      background: bg, color: 'var(--accent-fg)',
+      background: color || 'var(--surface-sunken)', color: color ? 'var(--accent-fg)' : 'var(--text-primary)',
+      border: color ? undefined : '1px solid var(--border)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontSize: size * 0.4, fontWeight: 600, letterSpacing: '0.03em',
       flex: 'none',
@@ -293,39 +317,47 @@ FC.Avatar = function Avatar({ initials, size = 32, color }) {
 // nothing when there is nothing honest to say. Screens can pass the engine
 // result straight through without a null check of their own.
 
+// A nudge links to a screen by id; its button names the screen as the sidebar does.
+const SCREEN_LABELS = {
+  home: 'Home', accounts: 'Accounts', cards: 'Cards', transactions: 'Transactions',
+  forecast: 'Forecast', simulator: 'Can I afford?', rentbuy: 'Rent vs. buy', goals: 'Goals',
+  budgets: 'Budgets', insights: 'Insights', income: 'Income', recurring: 'Recurring',
+  investments: 'Investments', networth: 'Net Worth', import: 'Import', settings: 'Settings',
+};
+
 FC.Nudge = function Nudge({ nudge, onNav, style }) {
   if (!nudge || !nudge.title) return null;
 
   const tones = {
-    good:    { border: 'var(--positive)', tint: 'var(--positive-soft)', icon: 'check',    color: 'var(--positive)' },
-    warn:    { border: 'var(--warning)',  tint: 'var(--warning-soft)',  icon: 'alert',    color: 'var(--warning)' },
-    bad:     { border: 'var(--negative)', tint: 'var(--negative-soft)', icon: 'alert',    color: 'var(--negative)' },
-    neutral: { border: 'var(--border)',   tint: 'var(--surface-sunken)', icon: 'info',    color: 'var(--text-secondary)' },
+    good:    { tint: 'var(--positive-soft)', icon: 'check', color: 'var(--positive-ink)' },
+    warn:    { tint: 'var(--warning-soft)',  icon: 'alert', color: 'var(--warning-ink)' },
+    bad:     { tint: 'var(--negative-soft)', icon: 'alert', color: 'var(--negative-ink)' },
+    neutral: { tint: 'var(--surface-sunken)', icon: 'info', color: 'var(--text-secondary)' },
   };
   const t = tones[nudge.tone] || tones.neutral;
 
+  // The 16px icon's glyph is centred on a 20px first line: 2px down.
   return (
     <div style={Object.assign({
       display: 'flex', alignItems: 'flex-start', gap: 12,
-      padding: '14px 16px', borderRadius: 12, minWidth: 0,
+      padding: '14px 16px', borderRadius: 'var(--r-card)', minWidth: 0,
       background: t.tint,
-      borderLeft: '3px solid ' + t.border,
     }, style)}>
-      <div style={{ color: t.color, flex: 'none', marginTop: 1 }}>
-        <FC.Icon name={t.icon} size={17} />
+      <div style={{ color: t.color, flex: 'none', marginTop: 2 }}>
+        <FC.Icon name={t.icon} size={16} />
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 600, lineHeight: '20px' }}>{nudge.title}</div>
+        <div style={{ fontSize: 'var(--fs-label)', fontWeight: 600, lineHeight: 'var(--lh-label)' }}>{nudge.title}</div>
         {nudge.detail && (
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3, lineHeight: '18px' }}>
+          <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-secondary)', marginTop: 2, lineHeight: '18px' }}>
             {nudge.detail}
           </div>
         )}
       </div>
       {nudge.action && onNav && (
-        <button className="fc-btn fc-btn-ghost" style={{ height: 28, flex: 'none', fontSize: 12 }}
+        <button className="fc-btn fc-btn-ghost" style={{ height: 28, flex: 'none', fontSize: 'var(--fs-caption)' }}
           onClick={() => onNav(nudge.action)}>
-          Look
+          {nudge.actionLabel || 'Open ' + (SCREEN_LABELS[nudge.action] || nudge.action)}
         </button>
       )}
     </div>
@@ -447,77 +479,220 @@ FC.SavingsPlanCard = function SavingsPlanCard({ data, blurred, onNav, compact, s
   if (plan && plan.streak > 0) scoreboard = plan.streak + (plan.streak === 1 ? ' month' : ' months') + ' on target.';
   else if (plan && plan.lastMiss) scoreboard = 'Missed last month by ' + plan.lastMiss.points + ' points.';
 
-  const tones = {
-    good:    { bar: 'var(--positive)', color: 'var(--positive)' },
-    warn:    { bar: 'var(--warning)',  color: 'var(--warning)' },
-    bad:     { bar: 'var(--negative)', color: 'var(--negative)' },
-    neutral: { bar: 'var(--border)',   color: 'var(--text-secondary)' },
-  };
-  const t = tones[tone];
-  // Spend against the month's allowance, with the pace line marked.
-  const fill = plan ? Math.min(1, plan.spend / plan.allowance) : 0;
-  const pace = plan ? Math.min(1, plan.paceAllowance / plan.allowance) : 0;
+  // Status reads from the pill, not from a colored edge (hierarchy by weight
+  // and size, per the design handoff's "Flow" savings card).
+  const pillStatus = { good: 'on-track', warn: 'slipping', bad: 'off-track' }[tone];
+  const pillLabel = { good: 'On track', warn: 'Slipping', bad: 'Off track' }[tone];
+
+  // The month as one 28px bar: what is spent, what the projection adds, and
+  // the rest saved; a 2px line marks the target, a tick where spend should be
+  // today. Shares of income, so the saved part is literally the savings rate.
+  const income = plan && plan.incomeBase > 0 ? plan.incomeBase : 0;
+  const projectedSpend = income ? income * (1 - plan.projectedRate) : 0;
+  const spentShare = income ? Math.min(1, plan.spend / income) : 0;
+  const projectedShare = income ? Math.min(1, projectedSpend / income) : 0;
+  const targetAt = plan ? 1 - plan.target : 0;
+  const paceAt = income ? Math.min(1, plan.paceAllowance / income) : 0;
+  const figures = plan && income ? [
+    ['Income', money(income)],
+    ['Projected spend', money(projectedSpend)],
+    ['Saved', money(income - projectedSpend)],
+    plan.status === 'behind' ? ['Gap', money(plan.gap)] : ['Room left', money(plan.remainingAllowance)],
+  ] : null;
 
   return (
     <div className="fc-card" data-testid="savings-plan" style={Object.assign({
-      padding: compact ? 16 : '18px 20px', display: 'flex', flexDirection: 'column', gap: 10,
-      borderLeft: '3px solid ' + t.bar,
+      padding: compact ? 16 : '18px 22px', display: 'flex', flexDirection: 'column', gap: compact ? 10 : 14,
     }, style)}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
-        <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
-          Savings target
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="fc-eyebrow">
+            Savings plan{plan ? ' · ' + monthName(plan.ym) : ''}
+          </div>
+          {pillStatus && <FC.StatusPill status={pillStatus} label={pillLabel} />}
         </div>
-        {scoreboard && <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{scoreboard}</div>}
+        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+          {plan && income ? 'Target ' + pct(plan.target) + ' · ' + money(income * plan.target) : 'Target ' + pct(target)}
+          {scoreboard ? ' · ' + scoreboard : ''}
+        </div>
       </div>
       {monthClose && (
         <div data-testid="month-close" style={{
-          fontSize: 13, fontWeight: 600, color: monthClose.hit ? 'var(--positive)' : 'var(--negative)',
+          fontSize: 13, fontWeight: 600, color: monthClose.hit ? 'var(--positive-ink)' : 'var(--negative-ink)',
         }}>
           {monthName(monthClose.ym)} closed at {pct(monthClose.rate)}. {monthClose.hit
             ? 'Target met' + (plan.streak > 1 ? ', ' + plan.streak + ' in a row.' : '.')
             : 'Target was ' + pct(plan.target) + '. New month, same number.'}
         </div>
       )}
-      <div style={{ fontSize: compact ? 15 : 17, fontWeight: 600, lineHeight: 1.3, letterSpacing: '-0.01em' }}>{title}</div>
-      <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: '19px' }}>{detail}</div>
-      {plan && (
-        <div style={{ position: 'relative', height: 6, borderRadius: 3, background: 'var(--surface-sunken)', marginTop: 2 }}>
-          <div style={{ width: (fill * 100) + '%', height: '100%', borderRadius: 3, background: t.bar, transition: 'width 300ms var(--ease)' }} />
-          <div title="Where you should be today" style={{
-            position: 'absolute', top: -3, left: 'calc(' + (pace * 100) + '% - 1px)', width: 2, height: 12,
-            background: 'var(--text-tertiary)', borderRadius: 1,
-          }} />
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: compact ? 14 : 20, flexWrap: 'wrap' }}>
+        {plan && (
+          <div className="display-font tabular" data-testid="savings-rate" style={{
+            fontSize: compact ? 36 : 'var(--fs-hero)', lineHeight: compact ? '40px' : 'var(--lh-hero)', flex: 'none',
+            color: plan.projectedRate < 0 ? 'var(--negative-ink)' : 'var(--text-primary)',
+          }}>{pct(plan.projectedRate)}</div>
+        )}
+        <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ fontSize: 15, fontWeight: 600, lineHeight: '22px', letterSpacing: '-0.01em' }}>{title}</div>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: '19px' }}>{detail}</div>
+        </div>
+      </div>
+      {plan && income > 0 && (
+        <div style={{ position: 'relative', height: 28, borderRadius: 'var(--r-btn)', background: 'var(--surface-sunken)', overflow: 'visible' }}>
+          {/* Side by side, not layered: spend in text-3, what is left in accent. */}
+          <div title="Spent so far" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: (spentShare * 100) + '%', borderRadius: 'inherit', background: 'var(--text-tertiary)', opacity: 0.55, transition: 'width 300ms var(--ease)' }} />
+          <div title="Projected spend" style={{ position: 'absolute', top: 0, bottom: 0, left: (spentShare * 100) + '%', width: (Math.max(0, projectedShare - spentShare) * 100) + '%', background: 'var(--text-tertiary)', opacity: 0.3, transition: 'width 300ms var(--ease)' }} />
+          <div title="Saved" style={{ position: 'absolute', top: 0, bottom: 0, left: (projectedShare * 100) + '%', right: 0, borderRadius: 'inherit', background: 'var(--accent)', opacity: 0.9, transition: 'left 300ms var(--ease)' }} />
+          <div title={'Target: keep spend under ' + pct(targetAt) + ' of income'} style={{ position: 'absolute', top: -3, bottom: -3, left: 'calc(' + (targetAt * 100) + '% - 1px)', width: 2, background: 'var(--text-primary)', borderRadius: 1 }} />
+          <div title="Where spend should be today" style={{ position: 'absolute', top: 8, bottom: 8, left: 'calc(' + (paceAt * 100) + '% - 1px)', width: 2, background: 'var(--text-primary)', opacity: 0.35, borderRadius: 1 }} />
+        </div>
+      )}
+      {figures && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 12 }}>
+          {figures.map(f => (
+            <div key={f[0]}>
+              <div className="fc-eyebrow">{f[0]}</div>
+              <div className="tabular" style={{ fontSize: 16, fontWeight: 600, lineHeight: '22px' }}>{f[1]}</div>
+            </div>
+          ))}
         </div>
       )}
       {plan && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-tertiary)', gap: 8, flexWrap: 'wrap' }}>
-          <span>Spent {money(plan.spend)}</span>
-          <span title="Where the income figure comes from">
-            Allowance {money(plan.allowance)} at {pct(plan.target)} of {money(plan.incomeBase)}
-            {' '}({plan.incomeSource === 'rules' ? 'monthly income rule' : plan.incomeSource === 'history' ? '3-month median' : 'this month\'s ledger'})
-            {d.profile && d.profile.incomeProfile && d.profile.incomeProfile.grossMonthly > 0
-              ? ', net of a ' + money(d.profile.incomeProfile.grossMonthly) + ' gross' : ''}
-          </span>
+        <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }} title="Where the income figure comes from">
+          Spent {money(plan.spend)} of a {money(plan.allowance)} allowance ({pct(plan.target)} of {money(plan.incomeBase)}
+          {', '}{plan.incomeSource === 'rules' ? 'monthly income rule' : plan.incomeSource === 'history' ? '3-month median' : 'this month\'s ledger'}
+          {d.profile && d.profile.incomeProfile && d.profile.incomeProfile.grossMonthly > 0
+            ? ', net of a ' + money(d.profile.incomeProfile.grossMonthly) + ' gross' : ''}).
         </div>
       )}
       {onNav && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           {plan && plan.status === 'behind' && plan.prescription && plan.prescription.fixable && (
             capped
-              ? <span data-testid="capped" style={{ fontSize: 12, color: 'var(--positive)', fontWeight: 600 }}>
+              ? <span data-testid="capped" className="fc-rise" style={{ fontSize: 12, color: 'var(--positive-ink)', fontWeight: 600 }}>
                   Capped. <a href="budgets.html" onClick={e => { e.preventDefault(); onNav('budgets'); }} style={{ color: 'inherit' }}>See budgets</a>
                 </span>
-              : <button className="fc-btn fc-btn-primary" style={{ height: 28, fontSize: 12, padding: '0 10px' }} onClick={capIt}>
+              : <button className="fc-btn fc-btn-primary" style={{ height: 32, fontSize: 13, padding: '0 14px' }} onClick={capIt}>
                   Cap {plan.prescription.name} at {money(plan.prescription.monthCap != null ? plan.prescription.monthCap : plan.prescription.currentSpend + plan.prescription.cap)} this month
                 </button>
           )}
-          <button className="fc-btn fc-btn-ghost" style={{ height: 28, fontSize: 12, padding: '0 10px' }}
+          <button className="fc-btn fc-btn-ghost" style={{ height: 32, fontSize: 13, padding: '0 12px' }}
             onClick={() => onNav(plan && plan.status === 'behind' ? 'insights' : 'settings')}>
             {plan && plan.status === 'behind' ? 'See where it went' : 'Change target'}
           </button>
         </div>
       )}
     </div>
+  );
+};
+
+// ──────────────────────────────────────────────────────────
+// Loading and empty states
+
+FC.Spinner = function Spinner({ size = 14, label }) {
+  return <span className="fc-spinner" role="status" aria-label={label || 'Loading'} style={{ width: size, height: size }} />;
+};
+
+FC.Skeleton = function Skeleton({ width = '100%', height = 14, radius, style }) {
+  return <span className="fc-skeleton" aria-hidden="true" style={Object.assign({ width, height, borderRadius: radius }, style)} />;
+};
+
+// What the screen would hold, why it is empty, and the one thing that fills it.
+// `action` is { label, onClick }.
+FC.EmptyState = function EmptyState({ icon = 'inbox', title, detail, action, style }) {
+  return (
+    <div data-testid="empty-state" style={Object.assign({
+      display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center',
+      gap: 8, padding: '32px 16px', color: 'var(--text-secondary)',
+    }, style)}>
+      <div style={{
+        width: 40, height: 40, borderRadius: '50%', background: 'var(--surface-sunken)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-tertiary)',
+      }}>
+        <FC.Icon name={icon} size={20} />
+      </div>
+      {title && <div style={{ fontSize: 'var(--fs-label)', fontWeight: 600, color: 'var(--text-primary)' }}>{title}</div>}
+      {detail && <p style={{ margin: 0, fontSize: 'var(--fs-small)', lineHeight: 'var(--lh-small)', maxWidth: 340 }}>{detail}</p>}
+      {action && (
+        <button className="fc-btn fc-btn-secondary" style={{ height: 32, fontSize: 'var(--fs-small)', marginTop: 4 }} onClick={action.onClick}>
+          {action.label}
+        </button>
+      )}
+    </div>
+  );
+};
+
+// options: [{ value, label }]. aria-pressed marks the selected one.
+FC.Segmented = function Segmented({ options, value, onChange, label, style }) {
+  return (
+    <div className="fc-seg" role="group" aria-label={label} style={style}>
+      {options.map(o => (
+        <button key={o.value} type="button" className="fc-seg-item" aria-pressed={o.value === value}
+          onClick={() => onChange && onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+};
+
+// ──────────────────────────────────────────────────────────
+// Toasts — one line confirming a save, near where the eye already is.
+// Listens to the fc:*-saved events every modal already dispatches, so no
+// screen has to call it. A specific message wins: dispatch
+// fc:toast with { detail: { message } }, or put `message` on a save event.
+
+// What a form says when the store refused the write (localStorage is full).
+FC.SAVE_FAILED = 'Could not save. The device storage may be full: free some space and try again.';
+
+const SAVE_MESSAGES = {
+  'fc:tx-saved': 'Ledger updated',
+  'fc:account-saved': 'Accounts updated',
+  'fc:goal-saved': 'Goals updated',
+  'fc:budget-saved': 'Budgets updated',
+  'fc:recurring-saved': 'Recurring updated',
+  'fc:card-saved': 'Cards updated',
+  'fc:holdings-changed': 'Holdings updated',
+  'fc:payslip-saved': 'Payslips updated',
+};
+
+FC.Toasts = function Toasts() {
+  const [items, setItems] = React.useState([]);
+  React.useEffect(function () {
+    let seq = 0;
+    const last = {};
+    function push(message) {
+      if (!message) return;
+      const now = Date.now();
+      if (last[message] && now - last[message] < 1500) return;   // one save can fire several events
+      last[message] = now;
+      const id = ++seq;
+      setItems(list => list.concat({ id, message }).slice(-3));
+      setTimeout(() => setItems(list => list.filter(t => t.id !== id)), 2600);
+    }
+    const handlers = Object.keys(SAVE_MESSAGES).map(name => {
+      const h = e => push((e.detail && e.detail.message) || SAVE_MESSAGES[name]);
+      window.addEventListener(name, h);
+      return [name, h];
+    });
+    const onToast = e => push(e.detail && e.detail.message);
+    window.addEventListener('fc:toast', onToast);
+    return function () {
+      handlers.forEach(([n, h]) => window.removeEventListener(n, h));
+      window.removeEventListener('fc:toast', onToast);
+    };
+  }, []);
+  if (!items.length) return null;
+  return ReactDOM.createPortal(
+    <div className="fc-toasts" role="status" aria-live="polite">
+      {items.map(t => (
+        <div key={t.id} className="fc-toast" data-testid="toast">
+          <span style={{ color: 'var(--positive-ink)' }}><FC.Icon name="check" size={14} /></span>
+          {t.message}
+        </div>
+      ))}
+    </div>,
+    document.body
   );
 };
 

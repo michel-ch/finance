@@ -41,7 +41,8 @@ under the profile id for simplicity. Promote them when implementing `PriceProvid
   createdAt: '2026-05-07T19:30:00.000Z',
   pin: null | '<hash>',
   theme: 'light' | 'dark',
-  accent: 'teal' | 'indigo' | 'amber',
+  style: 'glass' | 'vault' | 'mono',   // visual style (tokens.css data-style); absent = glass
+  accent: 'teal' | 'indigo' | 'amber', // Glass only; Vault and Mono carry their own accent
   density: 'comfortable' | 'compact',
   privacyDefault: false,
   idleLockMinutes: 0,

@@ -9,7 +9,8 @@ var {
   Icon,
   Avatar,
   formatMoney,
-  ScreenNudge
+  ScreenNudge,
+  EmptyState
 } = window.FC;
 
 // ────────────────────────────────────────────────────────────
@@ -28,20 +29,14 @@ window.FC.ProfilePickerScreen = function ProfilePickerScreen({
       flexDirection: 'column',
       alignItems: 'center',
       gap: 40,
-      background: 'radial-gradient(ellipse at top, var(--accent-tint), transparent 60%), var(--bg)'
+      background: 'var(--bg)'
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       textAlign: 'center'
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      letterSpacing: '0.6px',
-      textTransform: 'uppercase',
-      color: 'var(--text-tertiary)',
-      fontWeight: 600
-    }
+    className: "fc-eyebrow"
   }, "Finch"), /*#__PURE__*/React.createElement("h1", {
     style: {
       margin: '8px 0 6px',
@@ -110,7 +105,7 @@ window.FC.ProfilePickerScreen = function ProfilePickerScreen({
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "lock",
-    size: 11,
+    size: 12,
     color: "#fff"
   }))), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -157,7 +152,7 @@ window.FC.ProfilePickerScreen = function ProfilePickerScreen({
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "plus",
-    size: 42
+    size: 24
   })), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 15,
@@ -269,13 +264,7 @@ window.FC.OnboardingScreen = function OnboardingScreen({
       background: i <= 2 ? 'var(--accent)' : 'var(--surface-sunken)'
     }
   }))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      letterSpacing: '0.6px',
-      textTransform: 'uppercase',
-      color: 'var(--accent)',
-      fontWeight: 700
-    }
+    className: "fc-eyebrow"
   }, "Step 2 of 4"), /*#__PURE__*/React.createElement("h1", {
     style: {
       margin: '6px 0 8px',
@@ -297,12 +286,8 @@ window.FC.OnboardingScreen = function OnboardingScreen({
       padding: 20
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow",
     style: {
-      fontSize: 12,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
       marginBottom: 12
     }
   }, "Base currency"), /*#__PURE__*/React.createElement("div", {
@@ -329,8 +314,7 @@ window.FC.OnboardingScreen = function OnboardingScreen({
   }, /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 18,
-      fontWeight: 600,
-      fontFamily: 'var(--font-mono)'
+      fontWeight: 600
     }
   }, c), /*#__PURE__*/React.createElement("span", {
     style: {
@@ -350,13 +334,7 @@ window.FC.OnboardingScreen = function OnboardingScreen({
       marginBottom: 12
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, "Active currencies"), /*#__PURE__*/React.createElement("span", {
     className: "tabular",
     style: {
@@ -396,7 +374,6 @@ window.FC.OnboardingScreen = function OnboardingScreen({
       }
     }), /*#__PURE__*/React.createElement("span", {
       style: {
-        fontFamily: 'var(--font-mono)',
         fontSize: 13,
         fontWeight: 600,
         width: 38
@@ -407,13 +384,8 @@ window.FC.OnboardingScreen = function OnboardingScreen({
         flex: 1
       }
     }, c.name), isBase && /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 10,
-        fontWeight: 700,
-        letterSpacing: '0.4px',
-        color: 'var(--accent)'
-      }
-    }, "BASE"), /*#__PURE__*/React.createElement("span", {
+      className: "fc-eyebrow"
+    }, "Base"), /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: 11,
         color: 'var(--text-tertiary)'
@@ -437,11 +409,7 @@ window.FC.OnboardingScreen = function OnboardingScreen({
       verticalAlign: 'middle',
       marginRight: 6
     }
-  }), "FX rates from ", /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontFamily: 'var(--font-mono)'
-    }
-  }, "frankfurter.app"), " (ECB-based, free). Every cross-currency transaction snapshots the rate at its date so historical net worth stays stable.")), /*#__PURE__*/React.createElement("div", {
+  }), "FX rates come from a starter table stored on this device; nothing is fetched. Every cross-currency transaction snapshots the rate at its date so historical net worth stays stable.")), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       justifyContent: 'space-between',
@@ -525,29 +493,16 @@ window.FC.CardsScreen = function CardsScreen({
       name: "plus",
       size: 14
     }), " Add card")), /*#__PURE__*/React.createElement("div", {
-      className: "fc-card",
-      style: {
-        padding: 48,
-        textAlign: 'center'
+      className: "fc-card"
+    }, /*#__PURE__*/React.createElement(EmptyState, {
+      icon: "credit-card",
+      title: "Add a card",
+      detail: accounts.length ? 'Link a debit or credit card to one of your accounts.' : 'Add an account first, then attach cards to it.',
+      action: {
+        label: 'Add card',
+        onClick: () => window.dispatchEvent(new CustomEvent('fc:edit-card'))
       }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 32,
-        marginBottom: 12
-      }
-    }, "\uD83D\uDCB3"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 18,
-        fontWeight: 600,
-        marginBottom: 6,
-        fontFamily: 'var(--font-display)'
-      }
-    }, "Add a card"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 14,
-        color: 'var(--text-secondary)'
-      }
-    }, accounts.length ? 'Link a debit or credit card to one of your accounts.' : 'Add an account first, then attach cards to it.')));
+    })));
   }
 
   // Map account ids → names so settlement summary doesn't hardcode any.
@@ -612,13 +567,7 @@ window.FC.CardsScreen = function CardsScreen({
       flex: 1
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, "Pending credit liability"), /*#__PURE__*/React.createElement(MoneyDisplay, {
     amount: -totalLiab,
     currency: baseCurrency,
@@ -636,12 +585,8 @@ window.FC.CardsScreen = function CardsScreen({
       width: 360
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow",
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
       marginBottom: 10
     }
   }, "Upcoming settlements"), credit.map(c => /*#__PURE__*/React.createElement("div", {
@@ -665,7 +610,9 @@ window.FC.CardsScreen = function CardsScreen({
       fontSize: 13,
       fontWeight: 500
     }
-  }, c.name || 'Card', " ", c.last4 ? '•• ' + c.last4 : ''), /*#__PURE__*/React.createElement("div", {
+  }, c.name || 'Card', " ", c.last4 ? /*#__PURE__*/React.createElement("span", {
+    className: "fc-code"
+  }, '\u2022\u2022 ' + c.last4) : ''), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 11,
       color: 'var(--text-tertiary)'
@@ -744,8 +691,7 @@ function CardChip({
       color: '#fff',
       fontSize: small ? 9 : 11,
       fontWeight: 700,
-      letterSpacing: '0.04em',
-      fontFamily: 'var(--font-mono)'
+      letterSpacing: '0.04em'
     }
   }, labels[kind]);
 }
@@ -777,14 +723,6 @@ function CreditCardTile({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      position: 'absolute',
-      inset: 0,
-      background: 'radial-gradient(ellipse at top right, var(--accent-tint), transparent 60%)',
-      opacity: 0.25,
-      pointerEvents: 'none'
-    }
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
       display: 'flex',
       alignItems: 'flex-start',
       justifyContent: 'space-between',
@@ -808,13 +746,13 @@ function CreditCardTile({
       flex: 1
     }
   }), /*#__PURE__*/React.createElement("div", {
+    className: "fc-code",
     style: {
-      fontFamily: 'var(--font-mono)',
       fontSize: 15,
       letterSpacing: '0.18em',
       opacity: 0.85
     }
-  }, "\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 ", card.last4), /*#__PURE__*/React.createElement("div", {
+  }, '\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 ', card.last4), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       alignItems: 'flex-end',
@@ -915,12 +853,12 @@ function DebitCardTile({
       fontWeight: 600
     }
   }, card.name, " ", /*#__PURE__*/React.createElement("span", {
+    className: "fc-code",
     style: {
       color: 'var(--text-tertiary)',
-      fontWeight: 500,
-      fontFamily: 'var(--font-mono)'
+      fontWeight: 500
     }
-  }, "\u2022\u2022 ", card.last4)), /*#__PURE__*/React.createElement("div", {
+  }, '\u2022\u2022 ', card.last4)), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 11,
       color: 'var(--text-tertiary)'
@@ -930,13 +868,7 @@ function DebitCardTile({
       textAlign: 'right'
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 10,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.4px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, "This month"), /*#__PURE__*/React.createElement(MoneyDisplay, {
     amount: -(card.cycleSpend || 0),
     currency: currency,
@@ -983,9 +915,7 @@ window.FC.ImportScreen = function ImportScreen({
       marginTop: 4
     }
   }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontFamily: 'var(--font-mono)'
-    }
+    className: "fc-code"
   }, s.file), " \xB7 ", s.bank, " \xB7 ", s.rows, " rows")), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1
@@ -1095,8 +1025,8 @@ window.FC.ImportScreen = function ImportScreen({
       color: 'var(--text-secondary)'
     }
   }, r.date.slice(5)), /*#__PURE__*/React.createElement("span", {
+    className: "fc-code",
     style: {
-      fontFamily: 'var(--font-mono)',
       fontSize: 12,
       whiteSpace: 'nowrap',
       overflow: 'hidden',
@@ -1232,28 +1162,19 @@ window.FC.SimulatorScreen = function SimulatorScreen({
     }, "Can I afford this?"), /*#__PURE__*/React.createElement("div", {
       className: "fc-card",
       style: {
-        padding: 48,
-        textAlign: 'center'
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        paddingBottom: 'var(--sp-8)'
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement(EmptyState, {
+      icon: "wallet",
+      title: "Add an account first",
+      detail: "The simulator needs at least one account to run hypotheticals against.",
       style: {
-        fontSize: 32,
-        marginBottom: 12
+        paddingBottom: 'var(--sp-3)'
       }
-    }, "\uD83D\uDCB8"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 18,
-        fontWeight: 600,
-        marginBottom: 6,
-        fontFamily: 'var(--font-display)'
-      }
-    }, "Add an account first"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 14,
-        color: 'var(--text-secondary)',
-        marginBottom: 18
-      }
-    }, "The simulator needs at least one account to run hypotheticals against."), /*#__PURE__*/React.createElement("a", {
+    }), /*#__PURE__*/React.createElement("a", {
       href: "accounts.html",
       className: "fc-btn fc-btn-primary",
       style: {
@@ -1292,7 +1213,7 @@ window.FC.SimulatorScreen = function SimulatorScreen({
     style: {
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-      gap: 20,
+      gap: 16,
       alignItems: 'flex-start'
     }
   }, /*#__PURE__*/React.createElement("div", {
@@ -1304,13 +1225,7 @@ window.FC.SimulatorScreen = function SimulatorScreen({
       gap: 16
     }
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, "Amount"), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
@@ -1445,12 +1360,12 @@ window.FC.SimulatorScreen = function SimulatorScreen({
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: safe ? 'check' : 'alert',
-    size: 18
+    size: 20
   })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 20,
       fontWeight: 600,
-      color: safe ? 'var(--positive)' : 'var(--negative)',
+      color: safe ? 'var(--positive-ink)' : 'var(--negative-ink)',
       letterSpacing: '-0.01em'
     }
   }, safe ? 'You can afford this.' : 'Not without trade-offs.'), /*#__PURE__*/React.createElement("div", {
@@ -1465,7 +1380,7 @@ window.FC.SimulatorScreen = function SimulatorScreen({
     style: {
       height: 90,
       background: 'var(--surface)',
-      borderRadius: 8,
+      borderRadius: 'var(--r-card-in-16)',
       padding: 12,
       position: 'relative',
       overflow: 'hidden'
@@ -1479,12 +1394,8 @@ window.FC.SimulatorScreen = function SimulatorScreen({
       padding: 20
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow",
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
       marginBottom: 12
     }
   }, "Impact on goals"), /*#__PURE__*/React.createElement("div", {
@@ -1536,7 +1447,7 @@ window.FC.SimulatorScreen = function SimulatorScreen({
       style: {
         fontSize: 12,
         fontWeight: 600,
-        color: 'var(--warning)'
+        color: 'var(--warning-ink)'
       }
     }, hasContrib ? '+' + slip + 'd' : '—'));
   }))), /*#__PURE__*/React.createElement("div", {
@@ -1553,14 +1464,7 @@ window.FC.SimulatorScreen = function SimulatorScreen({
     onClick: () => {
       const name = prompt('Name this scenario:', `${formatMoney(amount, 'EUR')} on ${date}`);
       if (!name) return;
-      const key = 'fc.simulator.scenarios';
-      let saved = [];
-      try {
-        saved = JSON.parse(localStorage.getItem(key) || '[]');
-      } catch (e) {
-        saved = [];
-      }
-      saved.push({
+      window.FCStore.create('simScenarios', {
         name,
         amount,
         from,
@@ -1568,8 +1472,8 @@ window.FC.SimulatorScreen = function SimulatorScreen({
         recurring,
         savedAt: new Date().toISOString()
       });
-      localStorage.setItem(key, JSON.stringify(saved));
-      alert(`Saved "${name}". ${saved.length} scenario${saved.length === 1 ? '' : 's'} stored.`);
+      const count = window.FCStore.list('simScenarios').length;
+      alert(`Saved "${name}". ${count} scenario${count === 1 ? '' : 's'} stored.`);
     }
   }, "Save scenario"), /*#__PURE__*/React.createElement("button", {
     className: "fc-btn fc-btn-primary",

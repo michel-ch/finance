@@ -217,7 +217,7 @@ test.describe('forecast.html', () => {
     try {
       await gotoOn(page, DEMO, 'forecast.html');
 
-      const simBtn = page.getByRole('button', { name: /Simulate a purchase/i });
+      const simBtn = page.getByRole('button', { name: /Preview on chart/i });
       await expect(simBtn).toBeVisible({ timeout: 5_000 });
       await simBtn.click();
 
@@ -657,7 +657,7 @@ test.describe('budgets.html', () => {
       // What we check: the page header is "Budgets" and no errors.
       await expect(page.getByRole('heading', { name: /^Budgets$/ })).toBeVisible({ timeout: 5_000 });
       // Edit budgets button still present
-      await expect(page.getByRole('button', { name: /Edit budgets/i })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Add budget/i })).toBeVisible();
       expect(errors).toEqual([]);
     } catch (e) {
       await shot(page, 'budgets-prod-empty');
@@ -712,7 +712,7 @@ test.describe('budgets.html', () => {
     try {
       await gotoOn(page, DEMO, 'budgets.html');
 
-      await page.getByRole('button', { name: /Edit budgets/i }).click();
+      await page.getByRole('button', { name: /Add budget/i }).click();
       const dialog = page.getByRole('dialog').filter({ hasText: /New budget/i });
       await expect(dialog).toBeVisible({ timeout: 5_000 });
       expect(errors).toEqual([]);

@@ -1,7 +1,10 @@
 // Mobile screens — Home, Forecast, Transactions, plus a generic phone frame.
 // Bottom tab bar, FAB, sheet-style add transaction.
 
-var { MoneyDisplay, Sparkline, StatusPill, ProgressRing, Icon, Avatar, formatMoney } = window.FC;
+var { MoneyDisplay, Sparkline, StatusPill, ProgressRing, Icon, Avatar, formatMoney, EmptyState, Segmented } = window.FC;
+
+// Account type -> the colour of the 6px dot beside an account name.
+var MOBILE_ACCOUNT_DOT = { checking: 'var(--info)', savings: 'var(--positive)', brokerage: 'var(--warning)' };
 
 // ──────────────────────────────────────────────────────────
 // Phone frame (custom — not iOS-branded; lets us style chrome)
@@ -22,7 +25,7 @@ window.FC.PhoneFrame = function PhoneFrame({ children, label, statusBarDark, the
         width: '100%', height: '100%',
         borderRadius: 36,
         overflow: 'hidden',
-        background: 'var(--bg)',
+        background: 'var(--frame-bg, var(--bg))',
         position: 'relative',
         display: 'flex', flexDirection: 'column',
       }}>
@@ -39,7 +42,7 @@ window.FC.PhoneFrame = function PhoneFrame({ children, label, statusBarDark, the
             width: 110, height: 32, borderRadius: 18, background: '#0d0d0d',
           }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <Icon name="repeat" size={13} />
+            <Icon name="repeat" size={12} />
             <span style={{ fontSize: 11 }}>•••</span>
             <svg width="22" height="11" viewBox="0 0 22 11">
               <rect x="0.5" y="0.5" width="18" height="10" rx="2" stroke="currentColor" fill="none" opacity="0.5"/>
@@ -86,8 +89,8 @@ function MobileTabs({ active, onNav }) {
             padding: '6px 0',
             color: isActive ? 'var(--accent)' : 'var(--text-tertiary)',
           }}>
-            <Icon name={t.icon} size={22} strokeWidth={isActive ? 2 : 1.75} />
-            <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.1px' }}>{t.label}</span>
+            <Icon name={t.icon} size={20} strokeWidth={isActive ? 2 : 1.75} />
+            <span style={{ fontSize: 'var(--fs-micro)', fontWeight: 600 }}>{t.label}</span>
           </button>
         );
       })}
@@ -99,16 +102,24 @@ function MobileTabs({ active, onNav }) {
 // Mobile Home
 
 window.FC.MobileHome = function MobileHome({ blurred, data, displayFont, onNav, onTogglePrivacy, chrome = true }) {
+  const currency = (data.profile && data.profile.baseCurrency) || 'EUR';
+  // Finch keeps no net-worth snapshots yet, so there is usually no history to
+  // compare against. Without one the change line is left out, not faked as +0.
+  const spark = data.netWorthSpark || [];
+  const delta = data.netWorthDelta;
+  const hasHistory = spark.length > 1 && typeof delta === 'number' && isFinite(delta);
+  const direction = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
+  const bills = window.FC.upcomingBills(data.bills, 4, 30);
   return (
     <>
       {/* Header */}
-      <div style={{ padding: '8px 20px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ padding: 'var(--sp-2) var(--sp-5) var(--sp-4)', display: 'flex', alignItems: 'center', gap: 'var(--sp-3)' }}>
         <Avatar initials={data.profile.initials} size={36} />
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase' }}>
+          <div className="fc-eyebrow">
             {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </div>
-          <div style={{ fontSize: 16, fontWeight: 600, letterSpacing: '-0.01em' }}>
+          <div style={{ fontSize: 'var(--fs-h3)', fontWeight: 600, letterSpacing: '-0.01em' }}>
             {(() => {
               const h = new Date().getHours();
               const greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
@@ -119,42 +130,38 @@ window.FC.MobileHome = function MobileHome({ blurred, data, displayFont, onNav, 
         {chrome && (
           <>
             <button type="button" aria-label={blurred ? 'Show amounts' : 'Hide amounts'} className="fc-btn fc-btn-ghost" onClick={onTogglePrivacy} style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
-              <Icon name={blurred ? 'eye-off' : 'eye'} size={18} />
+              <Icon name={blurred ? 'eye-off' : 'eye'} size={20} />
             </button>
             <button type="button" aria-label="Notifications" className="fc-btn fc-btn-ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: 18, position: 'relative' }}>
-              <Icon name="bell" size={18} />
+              <Icon name="bell" size={20} />
               <span style={{ position: 'absolute', top: 8, right: 9, width: 6, height: 6, borderRadius: 3, background: 'var(--negative)' }} />
             </button>
           </>
         )}
       </div>
 
-      <div style={{ padding: '0 20px 96px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div style={{ padding: '0 var(--sp-5) 96px', display: 'flex', flexDirection: 'column', gap: 'var(--sp-6)' }}>
         <window.FC.SavingsPlanCard data={data} blurred={blurred} onNav={onNav} compact />
         {/* Hero */}
-        <div className="fc-card" style={{
-          padding: 20, borderRadius: 16,
-          background: 'linear-gradient(135deg, var(--surface) 0%, var(--surface) 60%, var(--accent-tint) 100%)',
-        }}>
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
-            Net worth · EUR
+        <div className="fc-card" style={{ padding: 'var(--sp-5)' }}>
+          <div className="fc-eyebrow">Net worth · {currency}</div>
+          <div style={{ marginTop: 'var(--sp-1)', marginBottom: 'var(--sp-1)' }}>
+            <MoneyDisplay amount={data.netWorthBase} currency={currency} size="display" display={displayFont} blurred={blurred} />
           </div>
-          <div style={{ marginTop: 6, marginBottom: 6 }}>
-            <MoneyDisplay amount={data.netWorthBase} currency="EUR" size="display" display={displayFont} blurred={blurred} />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-            <span style={{
-              display: 'inline-flex', alignItems: 'center', gap: 3,
-              padding: '2px 7px', borderRadius: 5,
-              background: 'var(--positive-soft)', color: 'var(--positive)',
-              fontSize: 12, fontWeight: 600,
-            }}>
-              <Icon name="arrow-up" size={11} />
-              <span className="tabular">{blurred ? '••••' : formatMoney(data.netWorthDelta, 'EUR')}</span>
-            </span>
-            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>vs last month</span>
-          </div>
-          <Sparkline values={data.netWorthSpark} width={320} height={42} blurred={blurred} color="var(--accent)" />
+          {hasHistory && (
+            <>
+              <div data-testid="nw-delta" data-direction={direction} style={{
+                display: 'flex', alignItems: 'center', gap: 'var(--sp-1)', marginBottom: 'var(--sp-3)',
+                fontSize: 'var(--fs-caption)', fontWeight: 600,
+                color: direction === 'up' ? 'var(--positive-ink)' : direction === 'down' ? 'var(--negative-ink)' : 'var(--text-secondary)',
+              }}>
+                {direction !== 'flat' && <Icon name={direction === 'up' ? 'arrow-up' : 'arrow-down'} size={12} />}
+                <span>{blurred ? '••••' : formatMoney(Math.abs(delta), currency)}</span>
+                <span style={{ marginLeft: 'var(--sp-1)', color: 'var(--text-secondary)', fontWeight: 'var(--fw-regular)' }}>vs last month</span>
+              </div>
+              <Sparkline values={spark} width={320} height={42} blurred={blurred} color="var(--accent)" />
+            </>
+          )}
         </div>
 
         {/* Forecast peek */}
@@ -168,29 +175,27 @@ window.FC.MobileHome = function MobileHome({ blurred, data, displayFont, onNav, 
             : null;
           return (
             <button type="button" aria-label="Open forecast" onClick={() => onNav('forecast')} className="fc-card" style={{
-              padding: 16, borderRadius: 16, textAlign: 'left',
-              display: 'flex', alignItems: 'center', gap: 14,
+              padding: 'var(--sp-4)', textAlign: 'left',
+              display: 'flex', alignItems: 'center', gap: 'var(--sp-3)',
             }}>
               <div style={{
-                width: 44, height: 44, borderRadius: 12,
-                background: 'var(--accent-tint)', color: 'var(--accent)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                width: 40, height: 40, borderRadius: 'var(--r-btn)',
+                background: 'var(--surface-sunken)', color: 'var(--text-secondary)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none',
               }}>
-                <Icon name="trend" size={22} />
+                <Icon name="trend" size={20} />
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase' }}>
-                  30-day low
-                </div>
+                <div className="fc-eyebrow">Lowest balance, next 30 days</div>
                 {low ? (
                   <>
-                    <MoneyDisplay amount={low.v} currency="EUR" size="h2" blurred={blurred} />
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                    <MoneyDisplay amount={low.v} currency={currency} size="h2" colorize={low.v < 0} blurred={blurred} />
+                    <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-secondary)', marginTop: 2 }}>
                       {lowDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                     </div>
                   </>
                 ) : (
-                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
+                  <div style={{ fontSize: 'var(--fs-small)', color: 'var(--text-secondary)', marginTop: 'var(--sp-1)' }}>
                     Open Forecast to see projections.
                   </div>
                 )}
@@ -202,61 +207,62 @@ window.FC.MobileHome = function MobileHome({ blurred, data, displayFont, onNav, 
 
         {/* Accounts horizontal scroll */}
         <div>
-          <SectionHeader title="Accounts" actionLabel="All →" />
-          <div style={{
-            display: 'flex', gap: 10, overflowX: 'auto', padding: '0 0 4px',
-            margin: '0 -20px', paddingLeft: 20, paddingRight: 20,
-          }} className="fc-scroll">
-            {data.accounts.length === 0 && (
-              <div className="fc-card" style={{ padding: 14, borderRadius: 16, flex: 1, textAlign: 'center', fontSize: 12, color: 'var(--text-tertiary)' }}>
-                No accounts yet.
-              </div>
-            )}
-            {data.accounts.map(acc => (
-              <div key={acc.id} className="fc-card" style={{
-                padding: 14, borderRadius: 16, minWidth: 180, flex: 'none',
-                display: 'flex', flexDirection: 'column', gap: 8,
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{
-                    width: 22, height: 22, borderRadius: 6,
-                    background: 'var(--surface-sunken)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <Icon name={acc.type === 'savings' ? 'coins' : acc.type === 'brokerage' ? 'chart' : 'wallet'} size={12} />
+          <SectionHeader title="Accounts" action={{ label: 'All accounts', onClick: () => onNav('accounts') }} />
+          {data.accounts.length === 0 ? (
+            <div className="fc-card">
+              <EmptyState icon="wallet" title="No accounts yet"
+                detail="Add the account your salary lands in and your balance shows up here."
+                action={{ label: 'Add an account', onClick: () => onNav('accounts') }}
+                style={{ padding: 'var(--sp-5) var(--sp-4)' }} />
+            </div>
+          ) : (
+            <div style={{
+              display: 'flex', gap: 'var(--sp-3)', overflowX: 'auto', padding: '0 0 var(--sp-1)',
+              margin: '0 calc(-1 * var(--sp-5))', paddingLeft: 'var(--sp-5)', paddingRight: 'var(--sp-5)',
+            }} className="fc-scroll">
+              {data.accounts.map(acc => (
+                <div key={acc.id} className="fc-card" style={{
+                  padding: 'var(--sp-3)', minWidth: 180, flex: 'none',
+                  display: 'flex', flexDirection: 'column', gap: 'var(--sp-2)',
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-2)', color: 'var(--text-secondary)' }}>
+                    <Icon name={acc.type === 'savings' ? 'coins' : acc.type === 'brokerage' ? 'chart' : 'wallet'} size={14} />
+                    <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {acc.name}
+                    </span>
                   </div>
-                  <span style={{ fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {acc.name}
-                  </span>
+                  <MoneyDisplay amount={acc.balance} currency={acc.currency} size="body" blurred={blurred} weight={600} />
+                  {acc.spark && acc.spark.length > 1 && <Sparkline values={acc.spark} width={150} height={20} blurred={blurred} />}
                 </div>
-                <MoneyDisplay amount={acc.balance} currency={acc.currency} size="body" blurred={blurred} weight={600} />
-                <Sparkline values={acc.spark} width={150} height={20} blurred={blurred} />
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Goals strip */}
         <div>
-          <SectionHeader title="Goals" actionLabel="All →" />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <SectionHeader title="Goals" action={data.goals.length ? { label: 'All goals', onClick: () => onNav('goals') } : null} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-2)' }}>
             {data.goals.length === 0 && (
-              <div className="fc-card" style={{ padding: 14, borderRadius: 16, textAlign: 'center', fontSize: 12, color: 'var(--text-tertiary)' }}>
-                No goals yet.
+              <div className="fc-card">
+                <EmptyState icon="target" title="No goals yet"
+                  detail="Name something you are saving for and Finch tracks the pace."
+                  action={{ label: 'Set a goal', onClick: () => onNav('goals') }}
+                  style={{ padding: 'var(--sp-5) var(--sp-4)' }} />
               </div>
             )}
             {data.goals.slice(0, 3).map(g => (
               <div key={g.id} className="fc-card" style={{
-                padding: 14, borderRadius: 16,
-                display: 'flex', alignItems: 'center', gap: 12,
+                padding: 'var(--sp-3)',
+                display: 'flex', alignItems: 'center', gap: 'var(--sp-3)',
               }}>
                 <ProgressRing value={g.current / g.target} size={44} stroke={4} status={g.status} showPercent={false} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ fontSize: 14 }}>{g.icon}</span>
-                    <span style={{ fontSize: 13, fontWeight: 600 }}>{g.title}</span>
+                    <span style={{ fontSize: 'var(--fs-small)', fontWeight: 600 }}>{g.title}</span>
                   </div>
-                  <div className="tabular" style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
+                  <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-secondary)' }}>
                     {blurred ? '••••' : formatMoney(g.current, 'EUR')} / {blurred ? '••••' : formatMoney(g.target, 'EUR')}
                   </div>
                 </div>
@@ -266,30 +272,31 @@ window.FC.MobileHome = function MobileHome({ blurred, data, displayFont, onNav, 
           </div>
         </div>
 
-        {/* Upcoming bills */}
+        {/* Upcoming bills: the 30-day window upcomingBills() is asked for */}
         <div>
-          <SectionHeader title="Upcoming" subtitle="Next 5 days" actionLabel="All →" />
-          <div className="fc-card" style={{ padding: 4, borderRadius: 16 }}>
-            {data.bills.length === 0 && (
-              <div style={{ padding: '16px 12px', textAlign: 'center', fontSize: 12, color: 'var(--text-tertiary)' }}>
-                No recurring bills yet.
-              </div>
+          <SectionHeader title="Bills due" subtitle="Next 30 days" action={{ label: 'All bills', onClick: () => onNav('recurring') }} />
+          <div className="fc-card" style={{ padding: 'var(--sp-1)' }}>
+            {bills.length === 0 && (
+              <EmptyState icon="calendar" title={data.bills.length ? 'Nothing due in the next 30 days' : 'No recurring bills yet'}
+                detail={data.bills.length ? null : 'Add rent, subscriptions and salary so the forecast can see them coming.'}
+                action={data.bills.length ? null : { label: 'Add a bill', onClick: () => onNav('recurring') }}
+                style={{ padding: 'var(--sp-5) var(--sp-4)' }} />
             )}
-            {window.FC.upcomingBills(data.bills, 4, 30).map((b, i) => (
+            {bills.map((b, i) => (
               <div key={b.id} style={{
-                padding: '10px 12px',
-                display: 'flex', alignItems: 'center', gap: 12,
-                borderBottom: i < 3 ? '1px solid var(--border)' : 'none',
+                padding: 'var(--sp-3)',
+                display: 'flex', alignItems: 'center', gap: 'var(--sp-3)',
+                borderBottom: i < bills.length - 1 ? '1px solid var(--border)' : 'none',
               }}>
                 <div style={{
-                  width: 32, height: 32, borderRadius: 10, background: 'var(--surface-sunken)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14,
+                  width: 32, height: 32, borderRadius: 'var(--r-btn)', background: 'var(--surface-sunken)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flex: 'none',
                 }}>{b.icon}</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize: 'var(--fs-small)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {b.name}
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
+                  <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-secondary)' }}>
                     {window.FC.localDate(b.nextDate).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
                   </div>
                 </div>
@@ -309,11 +316,11 @@ window.FC.MobileHome = function MobileHome({ blurred, data, displayFont, onNav, 
             borderRadius: 999,
             background: 'var(--accent)', color: 'var(--accent-fg)',
             display: 'flex', alignItems: 'center', gap: 8,
-            boxShadow: '0 8px 24px rgba(13, 148, 136, 0.35), 0 2px 8px rgba(13, 148, 136, 0.2)',
+            boxShadow: 'var(--shadow-fab)',
             fontSize: 14, fontWeight: 600,
             zIndex: 4,
           }}>
-            <Icon name="plus" size={18} strokeWidth={2.25} />
+            <Icon name="plus" size={20} strokeWidth={2.25} />
             Add
           </button>
           <MobileTabs active="home" onNav={onNav} />
@@ -323,17 +330,23 @@ window.FC.MobileHome = function MobileHome({ blurred, data, displayFont, onNav, 
   );
 };
 
-function SectionHeader({ title, subtitle, actionLabel }) {
+// `action` is { label, onClick }: a real link to the full list, not a label.
+function SectionHeader({ title, subtitle, action }) {
   return (
     <div style={{
-      display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
-      marginBottom: 10, padding: '0 2px',
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      marginBottom: 'var(--sp-2)', padding: '0 2px', minHeight: 28,
     }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600, letterSpacing: '-0.01em' }}>{title}</h3>
-        {subtitle && <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{subtitle}</span>}
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 'var(--sp-2)' }}>
+        <h3 style={{ margin: 0, fontSize: 'var(--fs-h3)', fontWeight: 600, letterSpacing: '-0.01em' }}>{title}</h3>
+        {subtitle && <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-secondary)' }}>{subtitle}</span>}
       </div>
-      {actionLabel && <span style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 600 }}>{actionLabel}</span>}
+      {action && (
+        <button type="button" className="fc-btn fc-btn-ghost" onClick={action.onClick}
+          style={{ height: 28, padding: '0 var(--sp-2)', fontSize: 'var(--fs-small)', color: 'var(--accent-ink)' }}>
+          {action.label}
+        </button>
+      )}
     </div>
   );
 }
@@ -344,57 +357,53 @@ function SectionHeader({ title, subtitle, actionLabel }) {
 window.FC.MobileForecast = function MobileForecast({ blurred, data, onNav, chrome = true }) {
   const HORIZONS = [30, 60, 90, 365];
   const [horizon, setHorizon] = React.useState(30);
-  const projection = ((data.forecast && data.forecast.projection) || []).slice(0, horizon);
+  const currency = (data.profile && data.profile.baseCurrency) || 'EUR';
+  // The shell builds a 30-day forecast; a longer horizon asks the engine for
+  // its own, so 60d/90d/1y show the occurrences that land beyond day 30.
+  const live = React.useMemo(() => {
+    const base = data.forecast || { history: [], projection: [], events: [] };
+    if (horizon === 30 || !window.FCStore || typeof window.FCStore.buildForecast !== 'function') return base;
+    return window.FCStore.buildForecast({ days: horizon, baseCurrency: currency });
+  }, [horizon, currency, data]);
+  const projection = (live.projection || []).slice(0, horizon + 1);
+  const events = live.events || [];
   const lowest = projection.length
     ? projection.reduce((m, p) => p.v < m.v ? p : m, projection[0])
     : null;
+  const windowLabel = horizon === 365 ? 'next 12 months' : 'next ' + horizon + ' days';
 
   return (
     <>
       {chrome && (
-        <div style={{ padding: '8px 20px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ padding: 'var(--sp-2) var(--sp-5) var(--sp-4)', display: 'flex', alignItems: 'center', gap: 'var(--sp-3)' }}>
           <button type="button" aria-label="Back to home" className="fc-btn fc-btn-ghost" onClick={() => onNav('home')} style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
-            <Icon name="chevron" size={18} style={{ transform: 'rotate(180deg)' }} />
+            <Icon name="chevron-left" size={20} />
           </button>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', flex: 1 }}>Forecast</h1>
-          <button type="button" aria-label="Filter forecast" className="fc-btn fc-btn-ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
-            <Icon name="filter" size={18} />
-          </button>
+          <h1 style={{ margin: 0, fontSize: 'var(--fs-h1)', fontWeight: 600, letterSpacing: '-0.02em', flex: 1 }}>Forecast</h1>
         </div>
       )}
 
-      <div style={{ padding: '16px 20px 100px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div style={{ display: 'flex', gap: 4, padding: 4, background: 'var(--surface-sunken)', borderRadius: 10 }}>
-          {HORIZONS.map(h => {
-            const isActive = h === horizon;
-            return (
-              <button key={h} type="button" aria-pressed={isActive} onClick={() => setHorizon(h)} style={{
-                flex: 1, height: 30, borderRadius: 8,
-                fontSize: 12, fontWeight: 600,
-                background: isActive ? 'var(--surface)' : 'transparent',
-                color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-                boxShadow: isActive ? 'var(--shadow-card)' : 'none',
-              }}>{h === 365 ? '1y' : h + 'd'}</button>
-            );
-          })}
-        </div>
+      <div style={{ padding: 'var(--sp-4) var(--sp-5) 100px', display: 'flex', flexDirection: 'column', gap: 'var(--sp-4)' }}>
+        <Segmented label="Forecast horizon" value={horizon} onChange={setHorizon}
+          options={HORIZONS.map(h => ({ value: h, label: h === 365 ? '1y' : h + 'd' }))}
+          style={{ alignSelf: 'flex-start' }} />
 
         {lowest ? (
-          <div className="fc-card" style={{ padding: 16, borderRadius: 16 }}>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
-              Lowest projected · {new Date(data.today.getTime() + lowest.d * 86400000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+          <div className="fc-card" style={{ padding: 'var(--sp-4)' }}>
+            <div className="fc-eyebrow">
+              Lowest balance · {new Date(data.today.getTime() + lowest.d * 86400000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
             </div>
-            <div style={{ marginTop: 4 }}>
-              <MoneyDisplay amount={lowest.v} currency="EUR" size="h1" blurred={blurred}
+            <div style={{ marginTop: 'var(--sp-1)' }}>
+              <MoneyDisplay amount={lowest.v} currency={currency} size="h1" blurred={blurred}
                 colorize={lowest.v < 0} />
             </div>
-            <MobileForecastChart projection={projection} history={data.forecast.history} blurred={blurred} today={data.today} />
+            <MobileForecastChart projection={projection} history={live.history || []} blurred={blurred} today={data.today} />
           </div>
         ) : (
-          <div className="fc-card" style={{ padding: 24, borderRadius: 16, textAlign: 'center' }}>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-              Forecast comes online once you have accounts and recurring rules.
-            </div>
+          <div className="fc-card">
+            <EmptyState icon="trend" title="No forecast yet"
+              detail="Add an account and Finch projects its balance day by day."
+              action={{ label: 'Add an account', onClick: () => onNav('accounts') }} />
           </div>
         )}
 
@@ -405,51 +414,55 @@ window.FC.MobileForecast = function MobileForecast({ blurred, data, onNav, chrom
           aria-label="Simulate a purchase"
           onClick={() => onNav('simulator')}
           style={{
-            padding: 14, borderRadius: 16, textAlign: 'left',
-            background: 'var(--accent-tint)', borderColor: 'var(--accent)',
-            display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer',
+            padding: 'var(--sp-3)', textAlign: 'left',
+            display: 'flex', alignItems: 'center', gap: 'var(--sp-3)', cursor: 'pointer',
           }}
         >
           <div style={{
-            width: 36, height: 36, borderRadius: 10, background: 'var(--accent)', color: 'var(--accent-fg)',
+            width: 36, height: 36, borderRadius: 'var(--r-btn)', background: 'var(--surface-sunken)', color: 'var(--text-secondary)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none',
           }}>
-            <Icon name="sparkles" size={18} />
+            <Icon name="sparkles" size={20} />
           </div>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent)' }}>Simulate a purchase</div>
-            <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 1 }}>See how it changes your forecast</div>
+            <div style={{ fontSize: 'var(--fs-small)', fontWeight: 600 }}>Simulate a purchase</div>
+            <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-secondary)', marginTop: 1 }}>See how it changes your forecast</div>
           </div>
-          <Icon name="chevron" size={16} color="var(--accent)" />
+          <Icon name="chevron" size={16} color="var(--text-tertiary)" />
         </button>
 
-        <SectionHeader title="Upcoming events" subtitle="next 30 days" />
-        <div className="fc-card" style={{ padding: 0, borderRadius: 16, overflow: 'hidden' }}>
-          {((data.forecast && data.forecast.events) || []).slice(0, 6).map((ev, i, arr) => {
-            const dt = window.FC.localDate(ev.date);
-            const today0 = new Date(data.today); today0.setHours(0, 0, 0, 0);
-            const daysOut = Math.round((dt - today0) / 86400000);
-            const positive = ev.a > 0;
-            return (
-              <div key={i} style={{
-                padding: '12px 14px',
-                display: 'flex', alignItems: 'center', gap: 12,
-                borderBottom: i === arr.length - 1 ? 'none' : '1px solid var(--border)',
-              }}>
-                <div style={{
-                  width: 8, height: 8, borderRadius: 4,
-                  background: positive ? 'var(--positive)' : 'var(--accent)',
-                }} />
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 13, fontWeight: 500 }}>{ev.n}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
-                    {dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · in {daysOut}d
+        <div>
+          <SectionHeader title="Upcoming events" subtitle={windowLabel} />
+          <div className="fc-card" style={{ padding: 0, overflow: 'hidden' }}>
+            {events.length === 0 && (
+              <EmptyState icon="calendar" title={'Nothing scheduled in the ' + windowLabel}
+                detail="Recurring bills and income appear here before they land."
+                action={{ label: 'Add a recurring bill', onClick: () => onNav('recurring') }}
+                style={{ padding: 'var(--sp-5) var(--sp-4)' }} />
+            )}
+            {events.slice(0, 6).map((ev, i, arr) => {
+              const dt = window.FC.localDate(ev.date);
+              const today0 = new Date(data.today); today0.setHours(0, 0, 0, 0);
+              const daysOut = Math.round((dt - today0) / 86400000);
+              const positive = ev.a > 0;
+              return (
+                <div key={i} style={{
+                  padding: 'var(--sp-3) var(--sp-4)',
+                  display: 'flex', alignItems: 'center', gap: 'var(--sp-3)',
+                  borderBottom: i === arr.length - 1 ? 'none' : '1px solid var(--border)',
+                }}>
+                  <span className="fc-dot" style={{ background: positive ? 'var(--positive)' : 'var(--negative)' }} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 'var(--fs-small)', fontWeight: 500 }}>{ev.n}</div>
+                    <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-secondary)' }}>
+                      {dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · in {daysOut}d
+                    </div>
                   </div>
+                  <MoneyDisplay amount={ev.a} currency={currency} size="small" colorize signed blurred={blurred} />
                 </div>
-                <MoneyDisplay amount={ev.a} currency="EUR" size="small" colorize signed blurred={blurred} />
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -482,7 +495,7 @@ function MobileForecastChart({ projection, history, blurred, today }) {
   return (
     <svg width="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ marginTop: 12, filter: blurred ? 'blur(6px)' : undefined }} shapeRendering="geometricPrecision">
       <line x1={X(projStart)} x2={X(projStart)} y1={padT} y2={h - padB} stroke="var(--border)" strokeWidth="1" strokeDasharray="2 3" />
-      <text x={X(projStart)} y={padT + 10} fontSize="9" fontWeight="600" fill="var(--text-tertiary)" textAnchor="middle">TODAY</text>
+      <text x={X(projStart)} y={padT + 10} fontSize="9" fontWeight="600" fill="var(--text-tertiary)" textAnchor={projStart === 0 ? 'start' : 'middle'}>TODAY</text>
       {histArea && <path d={histArea} fill="var(--accent-tint)" />}
       {histPath && <path d={histPath} fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeLinejoin="miter" strokeLinecap="butt" />}
       <path d={projPath} fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="3 2" strokeLinejoin="miter" strokeLinecap="butt" strokeOpacity="0.95" />
@@ -519,15 +532,15 @@ window.FC.MobileTransactions = function MobileTransactions({ blurred, data, onNa
         <div style={{ padding: '8px 20px 12px', display: 'flex', alignItems: 'center', gap: 12 }}>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', flex: 1 }}>Activity</h1>
           <button type="button" aria-label="Search transactions" className="fc-btn fc-btn-ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
-            <Icon name="search" size={18} />
+            <Icon name="search" size={20} />
           </button>
           <button type="button" aria-label="Filter transactions" className="fc-btn fc-btn-ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: 18 }}>
-            <Icon name="filter" size={18} />
+            <Icon name="filter" size={20} />
           </button>
         </div>
       )}
 
-      <div style={{ padding: '12px 20px 12px', display: 'flex', gap: 8, overflowX: 'auto' }} className="fc-scroll">
+      <div style={{ padding: 'var(--sp-3) var(--sp-5)', display: 'flex', gap: 'var(--sp-2)', overflowX: 'auto' }} className="fc-scroll">
         {[{ key: 'all', label: 'All accounts' }].concat((data.accounts || []).map(a => ({ key: a.id, label: a.name })))
           .map(c => {
             const isActive = c.key === activeAccount;
@@ -538,9 +551,9 @@ window.FC.MobileTransactions = function MobileTransactions({ blurred, data, onNa
                 aria-pressed={isActive}
                 onClick={() => setActiveAccount(c.key)}
                 style={{
-                  padding: '6px 12px', borderRadius: 999, fontSize: 12, fontWeight: 600,
+                  padding: '6px var(--sp-3)', borderRadius: 'var(--r-pill)', fontSize: 'var(--fs-caption)', fontWeight: 600,
                   background: isActive ? 'var(--accent-tint)' : 'var(--surface)',
-                  color: isActive ? 'var(--accent)' : 'var(--text-secondary)',
+                  color: isActive ? 'var(--accent-ink)' : 'var(--text-secondary)',
                   border: '1px solid var(--border)',
                   whiteSpace: 'nowrap', cursor: 'pointer',
                 }}
@@ -551,64 +564,68 @@ window.FC.MobileTransactions = function MobileTransactions({ blurred, data, onNa
 
       <div style={{ padding: '0 0 100px' }}>
         {dates.length === 0 && (
-          <div className="fc-card" style={{ margin: '8px 20px', padding: 24, borderRadius: 16, textAlign: 'center' }}>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-              No transactions yet. Tap + to add one.
-            </div>
+          <div className="fc-card" style={{ margin: 'var(--sp-2) var(--sp-5)' }}>
+            {data.transactions.length === 0 ? (
+              <EmptyState icon="inbox" title="No transactions yet"
+                detail="Log what you spend and it shows up here, newest first."
+                action={{ label: 'Add a transaction', onClick: () => onNav('add') }} />
+            ) : (
+              <EmptyState icon="inbox" title="Nothing on this account yet"
+                action={{ label: 'Show all accounts', onClick: () => setActiveAccount('all') }} />
+            )}
           </div>
         )}
         {dates.map(date => {
           const dt = window.FC.localDate(date);
           return (
             <div key={date}>
-              <div style={{
-                padding: '10px 20px',
-                fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 700,
-                letterSpacing: '0.5px', textTransform: 'uppercase',
+              <div className="fc-eyebrow" style={{
+                padding: 'var(--sp-3) var(--sp-5) var(--sp-2)',
                 background: 'var(--bg)',
                 position: 'sticky', top: 0, zIndex: 1,
               }}>
                 {dt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
               </div>
-              {groups[date].map((tx, i, arr) => (
-                <div key={tx.id} style={{
-                  padding: '10px 20px',
-                  display: 'flex', alignItems: 'center', gap: 12,
-                  borderBottom: i === arr.length - 1 ? 'none' : '1px solid var(--border)',
-                  opacity: tx.pending ? 0.85 : 1,
-                }}>
-                  <div style={{
-                    width: 36, height: 36, borderRadius: 12, background: 'var(--surface-sunken)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flex: 'none',
-                  }}>{tx.cat_icon}</div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                      <span style={{ fontSize: 14, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {groups[date].map((tx, i, arr) => {
+                // Account and category are secondary text; the dot carries the account type.
+                const acc = accountById[tx.accountId] || (data.accounts || []).find(a => a.name === tx.account);
+                const accountName = (acc && acc.name) || tx.account;
+                const category = tx.category || ((data.categories || []).find(c => c.id === tx.categoryId) || {}).name;
+                const meta = [accountName, category, tx.pending ? 'Pending' : null, tx.tags?.length ? '#' + tx.tags[0] : null].filter(Boolean);
+                return (
+                  <div key={tx.id} style={{
+                    padding: 'var(--sp-3) var(--sp-5)',
+                    display: 'flex', alignItems: 'center', gap: 'var(--sp-3)',
+                    borderBottom: i === arr.length - 1 ? 'none' : '1px solid var(--border)',
+                    opacity: tx.pending ? 0.85 : 1,
+                  }}>
+                    <div style={{
+                      width: 36, height: 36, borderRadius: 'var(--r-btn)', background: 'var(--surface-sunken)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flex: 'none',
+                    }}>{tx.cat_icon}</div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 'var(--fs-label)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {tx.merchant}
-                      </span>
-                      {tx.pending && <span style={{
-                        fontSize: 9, fontWeight: 700, color: 'var(--text-tertiary)',
-                        background: 'var(--surface-sunken)', padding: '1px 5px', borderRadius: 4,
-                        textTransform: 'uppercase', letterSpacing: '0.4px',
-                      }}>Pending</span>}
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
-                      {tx.category}{tx.tags?.length ? ` · #${tx.tags[0]}` : ''}
-                    </div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <MoneyDisplay
-                      amount={tx.amount} currency={tx.currency}
-                      size="small" colorize={!tx.transfer} signed blurred={blurred}
-                    />
-                    {tx.currencyConverted && (
-                      <div className="tabular" style={{ fontSize: 10, color: 'var(--text-tertiary)' }}>
-                        ≈ {blurred ? '••••' : formatMoney(tx.currencyConverted, 'EUR')}
                       </div>
-                    )}
+                      <div data-testid="tx-meta" style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, fontSize: 'var(--fs-caption)', color: 'var(--text-secondary)' }}>
+                        {accountName && <span className="fc-dot" style={{ background: (acc && MOBILE_ACCOUNT_DOT[acc.type]) || 'var(--text-tertiary)' }} />}
+                        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{meta.join(' · ')}</span>
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <MoneyDisplay
+                        amount={tx.amount} currency={tx.currency}
+                        size="small" colorize={!tx.transfer} signed blurred={blurred}
+                      />
+                      {tx.currencyConverted && (
+                        <div style={{ fontSize: 'var(--fs-micro)', color: 'var(--text-tertiary)' }}>
+                          ≈ {blurred ? '••••' : formatMoney(tx.currencyConverted, 'EUR')}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           );
         })}
@@ -624,11 +641,11 @@ window.FC.MobileTransactions = function MobileTransactions({ blurred, data, onNa
             borderRadius: 999,
             background: 'var(--accent)', color: 'var(--accent-fg)',
             display: 'flex', alignItems: 'center', gap: 8,
-            boxShadow: '0 8px 24px rgba(13, 148, 136, 0.35), 0 2px 8px rgba(13, 148, 136, 0.2)',
+            boxShadow: 'var(--shadow-fab)',
             fontSize: 14, fontWeight: 600,
             zIndex: 4,
           }}>
-            <Icon name="plus" size={18} strokeWidth={2.25} />
+            <Icon name="plus" size={20} strokeWidth={2.25} />
             Add transaction
           </button>
           <MobileTabs active="transactions" onNav={onNav} />
@@ -680,19 +697,26 @@ function MobileAddForm({ onNav, data }) {
   const [categoryId, setCategoryId] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [err, setErr] = React.useState('');
+  // A double tap fires two clicks before the page navigates away; the ref
+  // stops the second one synchronously, the state shows the busy button.
+  const savingRef = React.useRef(false);
+  const [saving, setSaving] = React.useState(false);
 
   const inputStyle = {
-    width: '100%', height: 38, padding: '0 12px',
-    border: '1px solid var(--border)', borderRadius: 8,
+    width: '100%', height: 40, padding: '0 var(--sp-3)',
+    border: '1px solid var(--border)', borderRadius: 'var(--r-input)',
     background: 'var(--surface)', color: 'var(--text-primary)',
-    fontSize: 14, outline: 'none',
+    fontSize: 'var(--fs-label)', outline: 'none',
   };
 
   function save() {
+    if (savingRef.current) return;
     setErr('');
     const numeric = parseFloat(amount);
     if (!numeric || isNaN(numeric)) { setErr('Enter an amount.'); return; }
     if (!accountId) { setErr('Add an account first.'); return; }
+    savingRef.current = true;
+    setSaving(true);
     const acc = accounts.find(a => a.id === accountId);
     const isBase = currency === baseCurrency;
     const fxRate = window.FCStore.getFxRate(currency, baseCurrency);
@@ -722,61 +746,57 @@ function MobileAddForm({ onNav, data }) {
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>Add transaction</h2>
-        <button className="fc-btn fc-btn-ghost" onClick={() => onNav('home')} style={{ fontSize: 14 }}>Cancel</button>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--sp-4)' }}>
+        <h2 style={{ margin: 0, fontSize: 'var(--fs-h2)', fontWeight: 600, letterSpacing: '-0.01em' }}>Add transaction</h2>
+        <button className="fc-btn fc-btn-ghost" onClick={() => onNav('home')} style={{ fontSize: 'var(--fs-label)' }}>Cancel</button>
       </div>
 
-      <div style={{ padding: 20, borderRadius: 16, background: 'var(--surface-sunken)',
-        display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+      <div style={{ padding: 'var(--sp-5)', borderRadius: 'var(--r-card)', background: 'var(--surface-sunken)',
+        display: 'flex', alignItems: 'center', gap: 'var(--sp-3)', marginBottom: 'var(--sp-3)' }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase' }}>Amount</div>
-          <input type="number" inputMode="decimal" placeholder="0.00" value={amount}
-            onChange={e => setAmount(e.target.value)} className="tabular"
+          <label htmlFor="m-add-amount" className="fc-eyebrow">Amount</label>
+          <input id="m-add-amount" type="number" inputMode="decimal" placeholder="0.00" value={amount}
+            onChange={e => setAmount(e.target.value)}
             style={{ fontSize: 36, fontWeight: 600, letterSpacing: '-0.02em', marginTop: 2,
               border: 'none', background: 'transparent', outline: 'none', width: '100%', color: 'var(--text-primary)' }} />
         </div>
-        <select value={currency} onChange={e => setCurrency(e.target.value)} style={{
-          height: 36, padding: '0 12px', borderRadius: 8,
+        <select aria-label="Currency" value={currency} onChange={e => setCurrency(e.target.value)} style={{
+          height: 36, padding: '0 var(--sp-3)', borderRadius: 'var(--r-input)',
           background: 'var(--surface)', border: '1px solid var(--border)',
-          fontWeight: 700, fontSize: 13, color: 'var(--text-primary)',
+          fontWeight: 600, fontSize: 'var(--fs-small)', color: 'var(--text-primary)',
         }}>
           {activeCurrencies.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
       </div>
 
-      <div role="group" aria-label="Direction" style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-        {[['-', 'Expense'], ['+', 'Income']].map(([v, label]) => (
-          <button key={v} type="button" aria-pressed={sign === v}
-            className={'fc-btn ' + (sign === v ? 'fc-btn-primary' : 'fc-btn-ghost')}
-            onClick={() => setSign(v)} style={{ flex: 1, height: 36 }}>{label}</button>
-        ))}
-      </div>
+      <Segmented label="Direction" value={sign} onChange={setSign}
+        options={[{ value: '-', label: 'Expense' }, { value: '+', label: 'Income' }]}
+        style={{ marginBottom: 'var(--sp-4)', alignSelf: 'flex-start' }} />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>Date</label>
-        <input type="date" value={date} onChange={e => setDate(e.target.value)} style={inputStyle} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-2)' }}>
+        <label htmlFor="m-add-date" className="fc-eyebrow">Date</label>
+        <input id="m-add-date" type="date" value={date} onChange={e => setDate(e.target.value)} style={inputStyle} />
 
-        <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>Account</label>
-        <select value={accountId} onChange={e => setAccountId(e.target.value)} style={inputStyle}>
+        <label htmlFor="m-add-account" className="fc-eyebrow" style={{ marginTop: 'var(--sp-1)' }}>Account</label>
+        <select id="m-add-account" value={accountId} onChange={e => setAccountId(e.target.value)} style={inputStyle}>
           {accounts.length === 0 && <option value="">No accounts — add one first</option>}
           {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
 
-        <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>Category</label>
-        <select value={categoryId} onChange={e => setCategoryId(e.target.value)} style={inputStyle}>
+        <label htmlFor="m-add-category" className="fc-eyebrow" style={{ marginTop: 'var(--sp-1)' }}>Category</label>
+        <select id="m-add-category" value={categoryId} onChange={e => setCategoryId(e.target.value)} style={inputStyle}>
           <option value="">{categories.length === 0 ? 'No categories' : 'Uncategorized'}</option>
           {categories.map(c => <option key={c.id} value={c.id}>{(c.icon || '•') + '  ' + c.name}</option>)}
         </select>
 
-        <label style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>Description</label>
-        <input type="text" placeholder="e.g. Lunch with team" value={description} onChange={e => setDescription(e.target.value)} style={inputStyle} />
+        <label htmlFor="m-add-description" className="fc-eyebrow" style={{ marginTop: 'var(--sp-1)' }}>Description</label>
+        <input id="m-add-description" type="text" placeholder="e.g. Lunch with team" value={description} onChange={e => setDescription(e.target.value)} style={inputStyle} />
       </div>
 
-      {err && <div style={{ color: 'var(--negative)', fontSize: 13, marginTop: 10 }}>{err}</div>}
+      {err && <div role="alert" style={{ color: 'var(--negative-ink)', fontSize: 'var(--fs-small)', marginTop: 'var(--sp-3)' }}>{err}</div>}
 
-      <button className="fc-btn fc-btn-primary" onClick={save} style={{
-        width: '100%', height: 52, marginTop: 14, fontSize: 15, fontWeight: 600,
+      <button className="fc-btn fc-btn-primary" onClick={save} disabled={saving} aria-busy={saving ? 'true' : undefined} style={{
+        width: '100%', height: 52, marginTop: 'var(--sp-4)', fontSize: 'var(--fs-body)', fontWeight: 600,
       }}>Save transaction</button>
     </>
   );
@@ -811,22 +831,22 @@ window.FC.MobileGoals = function MobileGoals({ blurred, data, onNav }) {
   const totalTarget = data.goals.reduce((s, g) => s + g.target, 0);
 
   return (
-    <div style={{ padding: '8px 16px 96px' }}>
-      <div style={{ marginBottom: 16 }}>
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+    <div style={{ padding: 'var(--sp-2) var(--sp-4) 96px' }}>
+      {data.goals.length > 0 && (
+        <div style={{ marginBottom: 'var(--sp-4)', fontSize: 'var(--fs-small)', color: 'var(--text-secondary)' }}>
           {data.goals.length} active · {blurred ? '••••' : formatMoney(totalCommitted, 'EUR')} of {blurred ? '••••' : formatMoney(totalTarget, 'EUR')} committed
-        </div>
-      </div>
-
-      {data.goals.length === 0 && (
-        <div className="fc-card" style={{ padding: 24, borderRadius: 16, textAlign: 'center' }}>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            No goals yet. Create one from the desktop Goals page.
-          </div>
         </div>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {data.goals.length === 0 && (
+        <div className="fc-card">
+          <EmptyState icon="target" title="No goals yet"
+            detail="Name something you are saving for, a target and a date, and Finch tracks the pace."
+            action={{ label: 'Create a goal', onClick: () => { location.href = '../desktop/goals.html'; } }} />
+        </div>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-3)' }}>
         {data.goals.map(g => {
           const progress = g.current / g.target;
           const ccy = g.currency || 'EUR';
@@ -845,8 +865,8 @@ window.FC.MobileGoals = function MobileGoals({ blurred, data, onNav }) {
                 location.reload();
               }}
               style={{
-                padding: 14, borderRadius: 16, textAlign: 'left',
-                display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer',
+                padding: 'var(--sp-4)', textAlign: 'left',
+                display: 'flex', alignItems: 'center', gap: 'var(--sp-3)', cursor: 'pointer',
                 width: '100%',
               }}
             >
@@ -854,12 +874,12 @@ window.FC.MobileGoals = function MobileGoals({ blurred, data, onNav }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span style={{ fontSize: 16 }}>{g.icon}</span>
-                  <span style={{ fontSize: 14, fontWeight: 600 }}>{g.title}</span>
+                  <span style={{ fontSize: 'var(--fs-label)', fontWeight: 600 }}>{g.title}</span>
                 </div>
-                <div className="tabular" style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2 }}>
+                <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-secondary)', marginTop: 2 }}>
                   {blurred ? '••••' : formatMoney(g.current, ccy)} / {blurred ? '••••' : formatMoney(g.target, ccy)}
                 </div>
-                <div style={{ marginTop: 6 }}>
+                <div style={{ marginTop: 'var(--sp-2)' }}>
                   <StatusPill status={g.status} />
                 </div>
               </div>
@@ -892,44 +912,43 @@ window.FC.MobileMore = function MobileMore({ data, onNav }) {
   ];
 
   return (
-    <div style={{ padding: '8px 16px 96px' }}>
-      <div className="fc-card" style={{ padding: 14, borderRadius: 16, display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+    <div style={{ padding: 'var(--sp-2) var(--sp-4) 96px' }}>
+      <div className="fc-card" style={{ padding: 'var(--sp-4)', display: 'flex', alignItems: 'center', gap: 'var(--sp-3)', marginBottom: 'var(--sp-4)' }}>
         <Avatar initials={data.profile.initials} size={44} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 600 }}>{data.profile.name}</div>
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>Base currency · {data.profile.baseCurrency}</div>
+          <div style={{ fontSize: 'var(--fs-body)', fontWeight: 600 }}>{data.profile.name}</div>
+          <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-secondary)' }}>Base currency · {data.profile.baseCurrency}</div>
         </div>
       </div>
 
-      <div className="fc-card" style={{ padding: 4, borderRadius: 16, overflow: 'hidden' }}>
+      <div className="fc-card" style={{ padding: 'var(--sp-1)', overflow: 'hidden' }}>
         {items.map((it, i) => (
           <button key={it.id} type="button" aria-label={it.label} onClick={() => onNav(it.id)} style={{
-            width: '100%', padding: '12px 12px',
-            display: 'flex', alignItems: 'center', gap: 12,
+            width: '100%', padding: 'var(--sp-3)',
+            display: 'flex', alignItems: 'center', gap: 'var(--sp-3)',
             borderBottom: i < items.length - 1 ? '1px solid var(--border)' : 'none',
             background: 'transparent', textAlign: 'left',
             minHeight: 56,
           }}>
             <div style={{
-              width: 38, height: 38, borderRadius: 10, background: 'var(--surface-sunken)',
+              width: 36, height: 36, borderRadius: 'var(--r-btn)', background: 'var(--surface-sunken)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none',
               color: 'var(--text-secondary)',
             }}>
-              <Icon name={it.icon} size={18} />
+              <Icon name={it.icon} size={20} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600 }}>{it.label}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{it.desc}</div>
+              <div style={{ fontSize: 'var(--fs-label)', fontWeight: 600 }}>{it.label}</div>
+              <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-secondary)' }}>{it.desc}</div>
             </div>
             <Icon name="chevron" size={16} color="var(--text-tertiary)" />
           </button>
         ))}
       </div>
 
-      <button type="button" onClick={() => { window.FCAuth && window.FCAuth.logout(); location.replace('../login.html'); }} style={{
-        width: '100%', marginTop: 16, padding: '12px',
-        borderRadius: 12, background: 'var(--surface)', border: '1px solid var(--border)',
-        color: 'var(--negative)', fontSize: 14, fontWeight: 600,
+      <button type="button" className="fc-btn fc-btn-secondary" onClick={() => { window.FCAuth && window.FCAuth.logout(); location.replace('../login.html'); }} style={{
+        width: '100%', marginTop: 'var(--sp-4)', height: 44,
+        color: 'var(--negative-ink)', fontSize: 'var(--fs-label)', fontWeight: 600,
       }}>Log out</button>
     </div>
   );
@@ -943,8 +962,8 @@ window.FC.MobileAdd = function MobileAdd({ data, onNav }) {
   return (
     <div style={{
       minHeight: '100vh', minHeight: '100dvh',
-      display: 'flex', flexDirection: 'column', background: 'var(--bg)',
-      padding: '16px', paddingTop: 'calc(16px + env(safe-area-inset-top))',
+      display: 'flex', flexDirection: 'column', background: 'var(--frame-bg, var(--bg))',
+      padding: 'var(--sp-4)', paddingTop: 'calc(var(--sp-4) + env(safe-area-inset-top))',
     }}>
       <MobileAddForm onNav={onNav} data={data} />
     </div>

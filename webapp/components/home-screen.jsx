@@ -1,96 +1,110 @@
 // Home / Dashboard — desktop.
-// Hero net worth, account row, forecast peek, goals strip, upcoming bills, recent transactions.
+// The savings plan is the hero; net worth and the forecast low sit under it as
+// a KPI strip, then bills, recent transactions, goals and budgets, accounts.
 
-var { MoneyDisplay, Sparkline, StatusPill, ProgressRing, Icon, Avatar, formatMoney, ScreenNudge, SavingsPlanCard } = window.FC;
+var { MoneyDisplay, Sparkline, StatusPill, Icon, Avatar, formatMoney, ScreenNudge, SavingsPlanCard, EmptyState } = window.FC;
 
-window.FC.HomeScreen = function HomeScreen({ blurred, density, displayFont, data, onNav }) {
+window.FC.HomeScreen = function HomeScreen({ blurred, density, data, onNav }) {
   const compact = density === 'compact';
+  const base = data.profile.baseCurrency || 'EUR';
+  // Newest first by date: the store keeps creation order, imports append.
+  const latest = data.transactions.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 5);
+  const attention = data.goals.filter(g => g.status === 'slipping' || g.status === 'off-track').length;
+  const accountCurrencies = new Set(data.accounts.map(a => a.currency || base)).size;
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const viewAll = (id) => (
+    <button className="fc-btn fc-btn-ghost" onClick={() => onNav(id)} style={{ height: 28, padding: '0 var(--sp-2)', fontSize: 'var(--fs-small)' }}>
+      View all <Icon name="chevron" size={14}/>
+    </button>
+  );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 20 : 28 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 'var(--sp-4)' : 'var(--sp-6)' }}>
       {/* Page heading */}
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14, marginTop: 6 }}>
-        <h1 style={{
-          margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 600,
-          letterSpacing: '-0.02em',
-        }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 'var(--sp-3)', flexWrap: 'wrap' }}>
+        <h1 style={{ margin: 0, fontSize: 'var(--fs-h1)', lineHeight: 'var(--lh-h1)', fontWeight: 'var(--fw-semibold)', letterSpacing: 'var(--track-tight)' }}>
           {(() => {
             const h = new Date().getHours();
             const greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
             return greet + ', ' + (data.profile.name || 'there').split(' ')[0];
           })()}
         </h1>
-        <span style={{ fontSize: 14, color: 'var(--text-tertiary)', paddingBottom: 6 }}>
-          {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} · {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+        <span style={{ fontSize: 'var(--fs-label)', color: 'var(--text-tertiary)' }}>
+          {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
         </span>
       </div>
 
+      {/* The one hero: the share of income the user said they would keep. */}
       <SavingsPlanCard data={data} blurred={blurred} onNav={onNav} />
+
+      <div data-testid="home-kpis" style={{
+        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 'var(--sp-4)',
+      }}>
+        <NetWorthTile data={data} blurred={blurred} />
+        <ForecastLowTile data={data} blurred={blurred} onNav={onNav} />
+      </div>
+
       <ScreenNudge id="home" data={data} onNav={onNav} />
 
-      {/* Hero + Forecast peek side by side */}
-      <div style={{
-        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20,
-      }}>
-        <HeroBlock data={data} blurred={blurred} displayFont={displayFont} />
-        <ForecastPeekCard data={data} blurred={blurred} onNav={onNav} />
+      {/* Three cards: upcoming bills, recent transactions, goals and budgets */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--sp-4)', alignItems: 'start' }}>
+        <Section title="Upcoming bills" subtitle="Next 30 days" action={viewAll('recurring')}>
+          <div className="fc-card" style={{ padding: 'var(--sp-1)' }}>
+            {(() => {
+              const upcoming = window.FC.upcomingBills(data.bills, 5, 30);
+              if (!upcoming.length) return <EmptyLine>Nothing due in the next 30 days.</EmptyLine>;
+              return upcoming.map(bill => <BillRow key={bill.id} bill={bill} blurred={blurred} />);
+            })()}
+          </div>
+        </Section>
+
+        <Section title="Recent transactions" subtitle={latest.length ? 'Latest ' + latest.length : null} action={viewAll('transactions')}>
+          <div className="fc-card" style={{ padding: 'var(--sp-1)' }}>
+            {latest.length === 0 && (
+              <EmptyState icon="list" title="No transactions yet" detail="Add one by hand or import a bank statement."
+                action={{ label: 'Add transaction', onClick: () => window.dispatchEvent(new CustomEvent('fc:add-transaction')) }}
+                style={{ padding: 'var(--sp-6) var(--sp-4)' }} />
+            )}
+            {latest.map(tx => (
+              <TxRowCompact key={tx.id} tx={tx} data={data} blurred={blurred} />
+            ))}
+          </div>
+        </Section>
+
+        <Section
+          title="Goals & budgets"
+          subtitle={plural(data.goals.length, 'goal', 'goals') + (attention ? ' · ' + attention + (attention === 1 ? ' needs' : ' need') + ' attention' : '')}
+          action={viewAll('goals')}
+        >
+          <div className="fc-card" style={{ padding: 'var(--sp-1)' }}>
+            {data.goals.length === 0 && (data.budgets || []).length === 0 && (
+              <EmptyLine>No goals or budgets yet.</EmptyLine>
+            )}
+            {data.goals.slice(0, 3).map(g => (
+              <GoalRow key={g.id} goal={g} blurred={blurred} />
+            ))}
+            {(data.budgets || []).slice(0, 3).map((b, i) => (
+              <BudgetStrip key={b.id || i} budget={b} blurred={blurred} onNav={onNav} />
+            ))}
+          </div>
+        </Section>
       </div>
 
       {/* Accounts row */}
       <Section
         title="Accounts"
-        subtitle={`${data.accounts.length} accounts · ${data.profile.activeCurrencies.length} currencies`}
-        action={<button className="fc-btn fc-btn-ghost" onClick={() => onNav('accounts')} style={{ height: 28, padding: '0 8px', fontSize: 13 }}>View all <Icon name="chevron" size={14}/></button>}
+        subtitle={data.accounts.length ? plural(data.accounts.length, 'account', 'accounts') + ' · ' + plural(accountCurrencies, 'currency', 'currencies') : null}
+        action={viewAll('accounts')}
       >
-        <div style={{
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12,
-        }}>
-          {data.accounts.map(acc => (
-            <AccountCard key={acc.id} account={acc} blurred={blurred} onNav={onNav} />
-          ))}
-        </div>
-      </Section>
-
-      {/* Two-col: Goals + Bills */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
-        <Section
-          title="Goals"
-          subtitle={`${data.goals.length} active${data.goals.filter(g => g.status === 'slipping' || g.status === 'off-track').length ? ' · ' + data.goals.filter(g => g.status === 'slipping' || g.status === 'off-track').length + ' needs attention' : ''}`}
-          action={<button className="fc-btn fc-btn-ghost" onClick={() => onNav('goals')} style={{ height: 28, padding: '0 8px', fontSize: 13 }}>View all <Icon name="chevron" size={14}/></button>}
-        >
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
-            {data.goals.slice(0, 3).map(g => <GoalMiniCard key={g.id} goal={g} blurred={blurred} />)}
+        {data.accounts.length === 0 ? (
+          <div className="fc-card"><EmptyLine>No accounts yet.</EmptyLine></div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 'var(--sp-4)' }}>
+            {data.accounts.map(acc => (
+              <AccountCard key={acc.id} account={acc} blurred={blurred} onNav={onNav} />
+            ))}
           </div>
-        </Section>
-
-        <Section
-          title="Upcoming"
-          subtitle="Next 5 bills"
-          action={<button className="fc-btn fc-btn-ghost" onClick={() => onNav('recurring')} style={{ height: 28, padding: '0 8px', fontSize: 13 }}>View all <Icon name="chevron" size={14}/></button>}
-        >
-          <div className="fc-card" style={{ padding: 4 }}>
-            {(() => {
-              const upcoming = window.FC.upcomingBills(data.bills, 5, 30);
-              if (!upcoming.length) return <div style={{ padding: 16, textAlign: 'center', fontSize: 12, color: 'var(--text-tertiary)' }}>Nothing due in the next 30 days.</div>;
-              return upcoming.map((bill, i) => (
-                <BillRow key={bill.id} bill={bill} blurred={blurred} last={i === upcoming.length - 1} />
-              ));
-            })()}
-          </div>
-        </Section>
-      </div>
-
-      {/* Recent transactions */}
-      <Section
-        title="Recent activity"
-        subtitle="Last 7 days"
-        action={<button className="fc-btn fc-btn-ghost" onClick={() => onNav('transactions')} style={{ height: 28, padding: '0 8px', fontSize: 13 }}>View all <Icon name="chevron" size={14}/></button>}
-      >
-        <div className="fc-card" style={{ padding: 0, overflow: 'hidden' }}>
-          {data.transactions.slice(0, 6).map((tx, i, arr) => (
-            <TxRowCompact key={tx.id} tx={tx} blurred={blurred} last={i === arr.length - 1} />
-          ))}
-        </div>
+        )}
       </Section>
     </div>
   );
@@ -99,10 +113,10 @@ window.FC.HomeScreen = function HomeScreen({ blurred, density, displayFont, data
 // ── Section header ──────────────────────────
 function Section({ title, subtitle, action, children }) {
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16, lineHeight: '24px', fontWeight: 600, letterSpacing: '-0.005em' }}>{title}</h2>
-        {subtitle && <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{subtitle}</span>}
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-3)' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 'var(--sp-3)' }}>
+        <h2 style={{ margin: 0, fontSize: 'var(--fs-h3)', lineHeight: 'var(--lh-h3)', fontWeight: 'var(--fw-semibold)' }}>{title}</h2>
+        {subtitle && <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-tertiary)' }}>{subtitle}</span>}
         <span style={{ flex: 1 }} />
         {action}
       </div>
@@ -111,189 +125,116 @@ function Section({ title, subtitle, action, children }) {
   );
 }
 
-// ── Hero block ──────────────────────────────
-function HeroBlock({ data, blurred, displayFont }) {
-  const positive = data.netWorthDelta > 0;
+function EmptyLine({ children }) {
+  return <div style={{ padding: 'var(--sp-4)', textAlign: 'center', fontSize: 'var(--fs-small)', color: 'var(--text-tertiary)' }}>{children}</div>;
+}
+
+// ── KPI tiles: eyebrow, one h2 figure, one plain line ──
+const tileStyle = {
+  padding: 'var(--sp-5)', display: 'flex', flexDirection: 'column', gap: 'var(--sp-1)',
+  textAlign: 'left', minWidth: 0, color: 'inherit',
+};
+const tileMeta = { fontSize: 'var(--fs-small)', lineHeight: 'var(--lh-small)', color: 'var(--text-secondary)', marginTop: 'var(--sp-1)' };
+
+function NetWorthTile({ data, blurred }) {
+  const base = data.profile.baseCurrency || 'EUR';
+  // A delta needs at least two real points of history; without them there is
+  // nothing to compare against, so say so instead of printing "0.00 vs last month".
+  const hasHistory = (data.netWorthSpark || []).length > 1;
+  const delta = data.netWorthDelta || 0;
   return (
-    <div className="fc-card" style={{
-      padding: 28,
-      display: 'flex', flexDirection: 'column', gap: 12,
-      position: 'relative', overflow: 'hidden',
-      background: 'linear-gradient(135deg, var(--surface) 0%, var(--surface) 60%, var(--accent-tint) 100%)',
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <div style={{
-          fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600,
-          letterSpacing: '0.6px', textTransform: 'uppercase',
-        }}>Net worth · in EUR</div>
-        <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>·</span>
-        <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{data.accounts.length} accounts</span>
-      </div>
-
-      <MoneyDisplay
-        amount={data.netWorthBase}
-        currency="EUR"
-        size="display"
-        display={displayFont}
-        blurred={blurred}
-      />
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        <span style={{
-          display: 'inline-flex', alignItems: 'center', gap: 4,
-          padding: '4px 8px', borderRadius: 6,
-          background: positive ? 'var(--positive-soft)' : 'var(--negative-soft)',
-          color: positive ? 'var(--positive)' : 'var(--negative)',
-          fontSize: 13, fontWeight: 600,
-        }}>
-          <Icon name={positive ? 'arrow-up' : 'arrow-down'} size={12} />
-          <span className="tabular">{blurred ? '••••' : formatMoney(Math.abs(data.netWorthDelta), 'EUR', { signed: false })}</span>
-        </span>
-        <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>vs last month</span>
-        <span style={{ flex: 1 }} />
-      </div>
-
-      {/* Spark with axis */}
-      <div style={{ marginTop: 4 }}>
-        <Sparkline values={data.netWorthSpark} width={460} height={56} blurred={blurred} color="var(--accent)" />
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 11, color: 'var(--text-tertiary)' }}>
-          {(() => {
-            const fmt = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-            const now = new Date();
-            const at = days => { const d = new Date(now); d.setDate(d.getDate() - days); return d; };
-            return [90, 60, 30, 0].map(d => <span key={d}>{fmt(at(d))}</span>);
-          })()}
+    <div className="fc-card" data-testid="kpi-networth" style={tileStyle}>
+      <div className="fc-eyebrow">Net worth</div>
+      <MoneyDisplay amount={data.netWorthBase} currency={base} size="h2" blurred={blurred} />
+      {hasHistory ? (
+        <div style={tileMeta}>
+          <span className="tabular" style={{ color: delta >= 0 ? 'var(--positive-ink)' : 'var(--negative-ink)', fontWeight: 'var(--fw-semibold)' }}>
+            {blurred ? '••••' : formatMoney(delta, base, { signed: true })}
+          </span> vs last month
         </div>
-      </div>
+      ) : (
+        <div style={tileMeta}>No history yet</div>
+      )}
     </div>
   );
 }
 
-// ── Forecast peek card ──────────────────────
-function ForecastPeekCard({ data, blurred, onNav }) {
+function ForecastLowTile({ data, blurred, onNav }) {
+  const base = data.profile.baseCurrency || 'EUR';
   const projection = (data.forecast && data.forecast.projection) || [];
-  const events = (data.forecast && data.forecast.events) || [];
-  if (!projection.length) {
-    return (
-      <button className="fc-card" onClick={() => onNav('forecast')} style={{
-        padding: 24, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 8, cursor: 'pointer',
-      }}>
-        <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.6px', textTransform: 'uppercase' }}>30-day forecast</div>
-        <div style={{ fontSize: 18, fontWeight: 600, fontFamily: 'var(--font-display)' }}>Not enough data yet</div>
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Add at least one recurring expense to unlock forecasting.</div>
-        <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--accent)', fontWeight: 600, paddingTop: 8 }}>
-          Open Forecast <Icon name="chevron" size={14} />
-        </div>
-      </button>
-    );
+  const low = projection.length ? projection.reduce((min, p) => p.v < min.v ? p : min, projection[0]) : null;
+  let meta = 'Add a recurring bill or income to project your balance.';
+  let tone = null;
+  if (low) {
+    const lowDate = new Date(data.today);
+    lowDate.setDate(lowDate.getDate() + low.d);
+    meta = 'On ' + lowDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    tone = low.v < 0 ? 'var(--negative)' : low.v < 1500 ? 'var(--warning)' : 'var(--positive)';
   }
-  // lowest projected balance
-  const low = projection.reduce((min, p) => p.v < min.v ? p : min, projection[0]);
-  const lowDate = new Date(data.today);
-  lowDate.setDate(lowDate.getDate() + low.d);
-  const status = low.v < 0 ? 'off-track' : low.v < 1500 ? 'slipping' : 'on-track';
-  const statusColor = status === 'off-track' ? 'var(--negative)' : status === 'slipping' ? 'var(--warning)' : 'var(--positive)';
-
   return (
-    <button
-      className="fc-card"
-      onClick={() => onNav('forecast')}
-      style={{
-        padding: 24, textAlign: 'left',
-        display: 'flex', flexDirection: 'column', gap: 12,
-        cursor: 'pointer', position: 'relative', overflow: 'hidden',
-        transition: 'transform 150ms var(--ease), box-shadow 150ms var(--ease)',
-      }}
+    <button className="fc-card" data-testid="kpi-forecast" onClick={() => onNav('forecast')}
+      style={Object.assign({}, tileStyle, { cursor: 'pointer', transition: 'box-shadow var(--t-fast) var(--ease)' })}
       onMouseEnter={e => { e.currentTarget.style.boxShadow = 'var(--shadow-raised)'; }}
       onMouseLeave={e => { e.currentTarget.style.boxShadow = 'var(--shadow-card)'; }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ width: 6, height: 6, borderRadius: 3, background: statusColor }} />
-        <div style={{
-          fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600,
-          letterSpacing: '0.6px', textTransform: 'uppercase',
-        }}>30-day forecast · lowest point</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-2)' }}>
+        {tone && <span className="fc-dot" style={{ background: tone }} />}
+        <span className="fc-eyebrow">Lowest point · 30-day forecast</span>
       </div>
-
-      <div>
-        <MoneyDisplay amount={low.v} currency="EUR" size="h1" blurred={blurred} />
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-          On <strong style={{ color: 'var(--text-primary)' }}>{lowDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</strong>
-        </div>
-      </div>
-
-      {/* Mini forecast curve */}
-      <div style={{ marginTop: 'auto', position: 'relative' }}>
-        <MiniForecast data={data} blurred={blurred} statusColor={statusColor} />
-      </div>
-
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        paddingTop: 8, borderTop: '1px solid var(--border)',
-      }}>
-        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{events.length} events queued</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--accent)', fontWeight: 600 }}>
-          Open Forecast <Icon name="chevron" size={14} />
-        </span>
+      {low
+        ? <MoneyDisplay amount={low.v} currency={base} size="h2" blurred={blurred} />
+        : <div style={{ fontSize: 'var(--fs-h2)', lineHeight: 'var(--lh-h2)', fontWeight: 'var(--fw-semibold)' }}>No forecast yet</div>}
+      <div style={{ ...tileMeta, display: 'flex', alignItems: 'center', gap: 'var(--sp-1)' }}>
+        <span style={{ flex: 1, minWidth: 0 }}>{meta}</span>
+        <Icon name="chevron" size={14} color="var(--text-tertiary)" />
       </div>
     </button>
   );
 }
 
-function MiniForecast({ data, blurred, statusColor }) {
-  const w = 360, h = 64;
-  const hist = (data.forecast && data.forecast.history) || [];
-  const proj = (data.forecast && data.forecast.projection) || [];
-  if (!hist.length && !proj.length) return <div style={{ height: h }} />;
-  const all = [...hist.slice(-20), ...proj.slice(0, 30)];
-  const split = 20;
-  const min = Math.min(...all.map(p => p.v));
-  const max = Math.max(...all.map(p => p.v));
-  const range = max - min || 1;
-  const xStep = w / (all.length - 1);
-  const ys = all.map(p => h - ((p.v - min) / range) * (h - 8) - 4);
-  const pastPath = ys.slice(0, split).map((y, i) => `${i === 0 ? 'M' : 'L'}${(i * xStep).toFixed(1)} ${y.toFixed(1)}`).join(' ');
-  const futPath = ys.slice(split - 1).map((y, i) => `${i === 0 ? 'M' : 'L'}${((split - 1 + i) * xStep).toFixed(1)} ${y.toFixed(1)}`).join(' ');
+// Account type as a 6px key, the same colours as the ledger's account column.
+const ACCOUNT_TYPE_DOT = { checking: 'var(--info)', savings: 'var(--positive)', brokerage: 'var(--warning)' };
+const typeLabel = (t) => t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 
-  return (
-    <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ filter: blurred ? 'blur(4px)' : undefined, display: 'block' }}>
-      <line x1={(split - 1) * xStep} x2={(split - 1) * xStep} y1="0" y2={h} stroke="var(--border)" strokeWidth="1" strokeDasharray="2 3" />
-      <path d={pastPath} fill="none" stroke="var(--accent)" strokeWidth="1.75" strokeLinecap="round" />
-      <path d={futPath}  fill="none" stroke={statusColor} strokeOpacity="0.85" strokeWidth="1.75" strokeLinecap="round" strokeDasharray="3 3" />
-      <circle cx={(split - 1) * xStep} cy={ys[split - 1]} r="2.5" fill="var(--surface)" stroke="var(--accent)" strokeWidth="1.5" />
-    </svg>
-  );
-}
+// Rows in a short list (at most five) are separated by spacing, not rules.
+const rowStyle = { padding: 'var(--sp-2) var(--sp-3)', display: 'flex', alignItems: 'center', gap: 'var(--sp-3)', minWidth: 0 };
+const rowIcon = {
+  width: 32, height: 32, borderRadius: 'var(--r-sm)', background: 'var(--surface-sunken)',
+  display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-label)', flex: 'none',
+};
+const rowTitle = { fontSize: 'var(--fs-small)', fontWeight: 'var(--fw-medium)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
+const rowMeta = { fontSize: 'var(--fs-caption)', color: 'var(--text-tertiary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
 
 // ── Account card ────────────────────────────
 function AccountCard({ account, blurred, onNav }) {
   const typeIcons = { checking: 'wallet', savings: 'coins', brokerage: 'chart' };
   return (
     <div className="fc-card" style={{
-      padding: 16, display: 'flex', flexDirection: 'column', gap: 10,
-      transition: 'border-color 150ms var(--ease), transform 150ms var(--ease)',
+      padding: 'var(--sp-4)', display: 'flex', flexDirection: 'column', gap: 'var(--sp-3)',
+      transition: 'border-color var(--t-fast) var(--ease)',
       cursor: 'pointer', minWidth: 0,
     }}
       onClick={() => { if (onNav) onNav('accounts'); else location.href = 'accounts.html'; }}
       onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--border-strong)'; }}
       onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-2)' }}>
         <div style={{
-          width: 26, height: 26, borderRadius: 7,
+          width: 28, height: 28, borderRadius: 'var(--r-sm)',
           background: 'var(--surface-sunken)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          color: 'var(--text-secondary)',
+          color: 'var(--text-secondary)', flex: 'none',
         }}>
           <Icon name={typeIcons[account.type] || 'wallet'} size={14} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {account.name}
-          </div>
-          <div style={{ fontSize: 10, color: 'var(--text-tertiary)', letterSpacing: '0.4px', textTransform: 'uppercase', fontWeight: 600 }}>
-            {account.type}
-          </div>
+          <div style={{ ...rowTitle, fontWeight: 'var(--fw-semibold)' }}>{account.name}</div>
+          {account.type && (
+            <div style={{ ...rowMeta, display: 'flex', alignItems: 'center', gap: 'var(--sp-1)' }}>
+              <span className="fc-dot" style={{ background: ACCOUNT_TYPE_DOT[account.type] || 'var(--text-tertiary)' }} />
+              {typeLabel(account.type)}
+            </div>
+          )}
         </div>
       </div>
       <MoneyDisplay amount={account.balance} currency={account.currency} size="h2" blurred={blurred} />
@@ -302,61 +243,67 @@ function AccountCard({ account, blurred, onNav }) {
   );
 }
 
-// ── Goal mini card ──────────────────────────
-function GoalMiniCard({ goal, blurred }) {
-  const progress = goal.current / goal.target;
-  const deadline = window.FC.localDate(goal.deadline);
+// ── Goal row (handoff: name, progress bar, status pill) ──
+function GoalRow({ goal, blurred }) {
+  const progress = goal.target ? Math.min(1, (goal.current || 0) / goal.target) : 0;
+  const barColor = goal.status === 'off-track' ? 'var(--negative)' : goal.status === 'slipping' ? 'var(--warning)' : 'var(--positive)';
   return (
-    <div className="fc-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-        <ProgressRing value={progress} size={48} stroke={5} status={goal.status} showPercent={false} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-            <span style={{ fontSize: 14 }}>{goal.icon}</span>
-            <span style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {goal.title}
-            </span>
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
-            by {deadline.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-          </div>
+    <div style={rowStyle}>
+      <div style={rowIcon}>{goal.icon}</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={rowTitle}>{goal.title || goal.name || 'Goal'}</div>
+        <div className="tabular" style={rowMeta}>
+          {blurred ? '••••' : formatMoney(goal.current || 0, 'EUR', { decimals: 0 })} of {blurred ? '••••' : formatMoney(goal.target || 0, 'EUR', { decimals: 0 })}
         </div>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-        <div>
-          <MoneyDisplay amount={goal.current} currency="EUR" size="body" blurred={blurred} />
-          <span className="tabular" style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
-            {' / '}{formatMoney(goal.target, 'EUR')}
-          </span>
-        </div>
+      <div title={Math.round(progress * 100) + '%'} style={{ width: 72, height: 6, borderRadius: 'var(--r-pill)', background: 'var(--surface-sunken)', flex: 'none' }}>
+        <div style={{ width: (progress * 100) + '%', height: '100%', borderRadius: 'inherit', background: barColor }} />
+      </div>
+      <div style={{ flex: 'none', whiteSpace: 'nowrap' }}>
         <StatusPill status={goal.status} />
       </div>
     </div>
   );
 }
 
+// ── Budget strip (handoff: up to three under the goals) ──
+function BudgetStrip({ budget, blurred, onNav }) {
+  const cap = budget.amount != null ? budget.amount : (budget.budget || 0);
+  const spent = budget.spent || 0;
+  const share = cap ? Math.min(1, spent / cap) : 0;
+  const over = cap && spent > cap;
+  return (
+    <div onClick={() => onNav && onNav('budgets')} style={{ ...rowStyle, cursor: onNav ? 'pointer' : 'default' }}>
+      <div style={rowIcon}>{budget.icon || '◯'}</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--sp-2)', fontSize: 'var(--fs-small)' }}>
+          <span style={rowTitle}>{budget.cat || budget.name}</span>
+          <span className="tabular" style={{ color: over ? 'var(--negative-ink)' : 'var(--text-secondary)', flex: 'none' }}>
+            {blurred ? '•••' : formatMoney(spent, 'EUR', { decimals: 0 })} / {blurred ? '•••' : formatMoney(cap, 'EUR', { decimals: 0 })}
+          </span>
+        </div>
+        <div style={{ height: 6, borderRadius: 'var(--r-pill)', background: 'var(--surface-sunken)', marginTop: 'var(--sp-2)' }}>
+          <div style={{ width: (share * 100) + '%', height: '100%', borderRadius: 'inherit', background: over ? 'var(--negative)' : 'var(--accent)' }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Bill row ────────────────────────────────
-function BillRow({ bill, blurred, last }) {
+function BillRow({ bill, blurred }) {
   const date = window.FC.localDate(bill.nextDate || bill.date);
   const today = window.FC.localDate(window.FC.todayIso());
   const days = Math.round((date - today) / 86400000);
   const signed = bill.direction === 'in' ? Math.abs(bill.amount) : -Math.abs(bill.amount);
+  const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days';
   return (
-    <div style={{
-      padding: '10px 12px',
-      display: 'flex', alignItems: 'center', gap: 12,
-      borderBottom: last ? 'none' : '1px solid var(--border)',
-    }}>
-      <div style={{
-        width: 30, height: 30, borderRadius: 8, background: 'var(--surface-sunken)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14,
-      }}>{bill.icon}</div>
+    <div style={rowStyle}>
+      <div style={rowIcon}>{bill.icon}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {bill.name}
-        </div>
-        <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
-          in {days}d · {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+        <div style={rowTitle}>{bill.name}</div>
+        <div style={rowMeta}>
+          {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {when}
         </div>
       </div>
       <MoneyDisplay amount={signed} currency={bill.currency} size="small" colorize signed blurred={blurred} />
@@ -365,41 +312,36 @@ function BillRow({ bill, blurred, last }) {
 }
 
 // ── Compact transaction row ─────────────────
-function TxRowCompact({ tx, blurred, last }) {
+// Seed rows carry names (category, account); rows from the modals and the
+// importer may carry only ids, so resolve those against the live tables.
+function TxRowCompact({ tx, data, blurred }) {
   const isTransfer = tx.transfer;
+  const cat = tx.categoryId ? (data.categories || []).find(c => c.id === tx.categoryId) : null;
+  const acc = (data.accounts || []).find(a => (tx.accountId && a.id === tx.accountId) || (!tx.accountId && a.name === tx.account));
+  const category = tx.category || (cat && cat.name);
+  const account = tx.account || (acc && acc.name);
   return (
-    <div style={{
-      padding: '10px 14px',
-      display: 'grid', gridTemplateColumns: '32px 1fr auto auto', alignItems: 'center', gap: 12,
-      borderBottom: last ? 'none' : '1px solid var(--border)',
-      opacity: tx.pending ? 0.7 : 1,
-    }}>
-      <div style={{
-        width: 30, height: 30, borderRadius: 8, background: 'var(--surface-sunken)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14,
-      }}>{tx.cat_icon}</div>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {tx.merchant}
-          </span>
+    <div data-testid="home-tx-row" style={{ ...rowStyle, opacity: tx.pending ? 0.7 : 1 }}>
+      <div style={rowIcon}>{tx.cat_icon || (cat && cat.icon)}</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-2)', minWidth: 0 }}>
+          <span style={rowTitle}>{tx.merchant || tx.description}</span>
           {tx.pending && <StatusPill status="pending" label="Pending" />}
         </div>
-        <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
-          {tx.category} · {tx.account}
+        <div style={{ ...rowMeta, display: 'flex', alignItems: 'center', gap: 'var(--sp-1)' }}>
+          {acc && <span className="fc-dot" style={{ background: ACCOUNT_TYPE_DOT[acc.type] || 'var(--text-tertiary)' }} />}
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {[category, account].filter(Boolean).join(' · ')}
+          </span>
         </div>
       </div>
-      <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
-        {window.FC.localDate(tx.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-      </span>
-      <MoneyDisplay
-        amount={tx.amount}
-        currency={tx.currency}
-        size="small"
-        colorize={!isTransfer}
-        signed
-        blurred={blurred}
-      />
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flex: 'none' }}>
+        <MoneyDisplay amount={tx.amount} currency={tx.currency} size="small" colorize={!isTransfer} signed blurred={blurred} />
+        <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-tertiary)' }}>
+          {window.FC.localDate(tx.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+        </span>
+      </div>
     </div>
   );
 }
+

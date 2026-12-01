@@ -9,8 +9,17 @@ var {
   ProgressRing,
   Icon,
   Avatar,
-  formatMoney
+  formatMoney,
+  EmptyState,
+  Segmented
 } = window.FC;
+
+// Account type -> the colour of the 6px dot beside an account name.
+var MOBILE_ACCOUNT_DOT = {
+  checking: 'var(--info)',
+  savings: 'var(--positive)',
+  brokerage: 'var(--warning)'
+};
 
 // ──────────────────────────────────────────────────────────
 // Phone frame (custom — not iOS-branded; lets us style chrome)
@@ -40,7 +49,7 @@ window.FC.PhoneFrame = function PhoneFrame({
       height: '100%',
       borderRadius: 36,
       overflow: 'hidden',
-      background: 'var(--bg)',
+      background: 'var(--frame-bg, var(--bg))',
       position: 'relative',
       display: 'flex',
       flexDirection: 'column'
@@ -77,7 +86,7 @@ window.FC.PhoneFrame = function PhoneFrame({
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "repeat",
-    size: 13
+    size: 12
   }), /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 11
@@ -182,13 +191,12 @@ function MobileTabs({
       }
     }, /*#__PURE__*/React.createElement(Icon, {
       name: t.icon,
-      size: 22,
+      size: 20,
       strokeWidth: isActive ? 2 : 1.75
     }), /*#__PURE__*/React.createElement("span", {
       style: {
-        fontSize: 10,
-        fontWeight: 600,
-        letterSpacing: '0.1px'
+        fontSize: 'var(--fs-micro)',
+        fontWeight: 600
       }
     }, t.label));
   }));
@@ -205,12 +213,20 @@ window.FC.MobileHome = function MobileHome({
   onTogglePrivacy,
   chrome = true
 }) {
+  const currency = data.profile && data.profile.baseCurrency || 'EUR';
+  // Finch keeps no net-worth snapshots yet, so there is usually no history to
+  // compare against. Without one the change line is left out, not faked as +0.
+  const spark = data.netWorthSpark || [];
+  const delta = data.netWorthDelta;
+  const hasHistory = spark.length > 1 && typeof delta === 'number' && isFinite(delta);
+  const direction = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
+  const bills = window.FC.upcomingBills(data.bills, 4, 30);
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: {
-      padding: '8px 20px 16px',
+      padding: 'var(--sp-2) var(--sp-5) var(--sp-4)',
       display: 'flex',
       alignItems: 'center',
-      gap: 12
+      gap: 'var(--sp-3)'
     }
   }, /*#__PURE__*/React.createElement(Avatar, {
     initials: data.profile.initials,
@@ -220,20 +236,14 @@ window.FC.MobileHome = function MobileHome({
       flex: 1
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.4px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, new Date().toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric'
   })), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 16,
+      fontSize: 'var(--fs-h3)',
       fontWeight: 600,
       letterSpacing: '-0.01em'
     }
@@ -254,7 +264,7 @@ window.FC.MobileHome = function MobileHome({
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: blurred ? 'eye-off' : 'eye',
-    size: 18
+    size: 20
   })), /*#__PURE__*/React.createElement("button", {
     type: "button",
     "aria-label": "Notifications",
@@ -268,7 +278,7 @@ window.FC.MobileHome = function MobileHome({
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "bell",
-    size: 18
+    size: 20
   }), /*#__PURE__*/React.createElement("span", {
     style: {
       position: 'absolute',
@@ -281,10 +291,10 @@ window.FC.MobileHome = function MobileHome({
     }
   })))), /*#__PURE__*/React.createElement("div", {
     style: {
-      padding: '0 20px 96px',
+      padding: '0 var(--sp-5) 96px',
       display: 'flex',
       flexDirection: 'column',
-      gap: 20
+      gap: 'var(--sp-6)'
     }
   }, /*#__PURE__*/React.createElement(window.FC.SavingsPlanCard, {
     data: data,
@@ -294,65 +304,49 @@ window.FC.MobileHome = function MobileHome({
   }), /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
     style: {
-      padding: 20,
-      borderRadius: 16,
-      background: 'linear-gradient(135deg, var(--surface) 0%, var(--surface) 60%, var(--accent-tint) 100%)'
+      padding: 'var(--sp-5)'
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow"
+  }, "Net worth \xB7 ", currency), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
-  }, "Net worth \xB7 EUR"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: 6,
-      marginBottom: 6
+      marginTop: 'var(--sp-1)',
+      marginBottom: 'var(--sp-1)'
     }
   }, /*#__PURE__*/React.createElement(MoneyDisplay, {
     amount: data.netWorthBase,
-    currency: "EUR",
+    currency: currency,
     size: "display",
     display: displayFont,
     blurred: blurred
-  })), /*#__PURE__*/React.createElement("div", {
+  })), hasHistory && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    "data-testid": "nw-delta",
+    "data-direction": direction,
     style: {
       display: 'flex',
       alignItems: 'center',
-      gap: 8,
-      marginBottom: 12
+      gap: 'var(--sp-1)',
+      marginBottom: 'var(--sp-3)',
+      fontSize: 'var(--fs-caption)',
+      fontWeight: 600,
+      color: direction === 'up' ? 'var(--positive-ink)' : direction === 'down' ? 'var(--negative-ink)' : 'var(--text-secondary)'
     }
-  }, /*#__PURE__*/React.createElement("span", {
+  }, direction !== 'flat' && /*#__PURE__*/React.createElement(Icon, {
+    name: direction === 'up' ? 'arrow-up' : 'arrow-down',
+    size: 12
+  }), /*#__PURE__*/React.createElement("span", null, blurred ? '••••' : formatMoney(Math.abs(delta), currency)), /*#__PURE__*/React.createElement("span", {
     style: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 3,
-      padding: '2px 7px',
-      borderRadius: 5,
-      background: 'var(--positive-soft)',
-      color: 'var(--positive)',
-      fontSize: 12,
-      fontWeight: 600
-    }
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "arrow-up",
-    size: 11
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "tabular"
-  }, blurred ? '••••' : formatMoney(data.netWorthDelta, 'EUR'))), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 12,
-      color: 'var(--text-secondary)'
+      marginLeft: 'var(--sp-1)',
+      color: 'var(--text-secondary)',
+      fontWeight: 'var(--fw-regular)'
     }
   }, "vs last month")), /*#__PURE__*/React.createElement(Sparkline, {
-    values: data.netWorthSpark,
+    values: spark,
     width: 320,
     height: 42,
     blurred: blurred,
     color: "var(--accent)"
-  })), (() => {
+  }))), (() => {
     const proj30 = (data.forecast && data.forecast.projection || []).slice(0, 30);
     const low = proj30.length ? proj30.reduce((m, p) => p.v < m.v ? p : m, proj30[0]) : null;
     const lowDate = low ? new Date((data.today || new Date()).getTime() + low.d * 86400000) : null;
@@ -362,47 +356,42 @@ window.FC.MobileHome = function MobileHome({
       onClick: () => onNav('forecast'),
       className: "fc-card",
       style: {
-        padding: 16,
-        borderRadius: 16,
+        padding: 'var(--sp-4)',
         textAlign: 'left',
         display: 'flex',
         alignItems: 'center',
-        gap: 14
+        gap: 'var(--sp-3)'
       }
     }, /*#__PURE__*/React.createElement("div", {
       style: {
-        width: 44,
-        height: 44,
-        borderRadius: 12,
-        background: 'var(--accent-tint)',
-        color: 'var(--accent)',
+        width: 40,
+        height: 40,
+        borderRadius: 'var(--r-btn)',
+        background: 'var(--surface-sunken)',
+        color: 'var(--text-secondary)',
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'center'
+        justifyContent: 'center',
+        flex: 'none'
       }
     }, /*#__PURE__*/React.createElement(Icon, {
       name: "trend",
-      size: 22
+      size: 20
     })), /*#__PURE__*/React.createElement("div", {
       style: {
         flex: 1
       }
     }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 11,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.4px',
-        textTransform: 'uppercase'
-      }
-    }, "30-day low"), low ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(MoneyDisplay, {
+      className: "fc-eyebrow"
+    }, "Lowest balance, next 30 days"), low ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(MoneyDisplay, {
       amount: low.v,
-      currency: "EUR",
+      currency: currency,
       size: "h2",
+      colorize: low.v < 0,
       blurred: blurred
     }), /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 11,
+        fontSize: 'var(--fs-caption)',
         color: 'var(--text-secondary)',
         marginTop: 2
       }
@@ -411,9 +400,9 @@ window.FC.MobileHome = function MobileHome({
       day: 'numeric'
     }))) : /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 13,
+        fontSize: 'var(--fs-small)',
         color: 'var(--text-secondary)',
-        marginTop: 4
+        marginTop: 'var(--sp-1)'
       }
     }, "Open Forecast to see projections.")), /*#__PURE__*/React.createElement(Icon, {
       name: "chevron",
@@ -422,62 +411,58 @@ window.FC.MobileHome = function MobileHome({
     }));
   })(), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SectionHeader, {
     title: "Accounts",
-    actionLabel: "All \u2192"
-  }), /*#__PURE__*/React.createElement("div", {
+    action: {
+      label: 'All accounts',
+      onClick: () => onNav('accounts')
+    }
+  }), data.accounts.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    className: "fc-card"
+  }, /*#__PURE__*/React.createElement(EmptyState, {
+    icon: "wallet",
+    title: "No accounts yet",
+    detail: "Add the account your salary lands in and your balance shows up here.",
+    action: {
+      label: 'Add an account',
+      onClick: () => onNav('accounts')
+    },
+    style: {
+      padding: 'var(--sp-5) var(--sp-4)'
+    }
+  })) : /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
-      gap: 10,
+      gap: 'var(--sp-3)',
       overflowX: 'auto',
-      padding: '0 0 4px',
-      margin: '0 -20px',
-      paddingLeft: 20,
-      paddingRight: 20
+      padding: '0 0 var(--sp-1)',
+      margin: '0 calc(-1 * var(--sp-5))',
+      paddingLeft: 'var(--sp-5)',
+      paddingRight: 'var(--sp-5)'
     },
     className: "fc-scroll"
-  }, data.accounts.length === 0 && /*#__PURE__*/React.createElement("div", {
-    className: "fc-card",
-    style: {
-      padding: 14,
-      borderRadius: 16,
-      flex: 1,
-      textAlign: 'center',
-      fontSize: 12,
-      color: 'var(--text-tertiary)'
-    }
-  }, "No accounts yet."), data.accounts.map(acc => /*#__PURE__*/React.createElement("div", {
+  }, data.accounts.map(acc => /*#__PURE__*/React.createElement("div", {
     key: acc.id,
     className: "fc-card",
     style: {
-      padding: 14,
-      borderRadius: 16,
+      padding: 'var(--sp-3)',
       minWidth: 180,
       flex: 'none',
       display: 'flex',
       flexDirection: 'column',
-      gap: 8
+      gap: 'var(--sp-2)'
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       alignItems: 'center',
-      gap: 8
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      width: 22,
-      height: 22,
-      borderRadius: 6,
-      background: 'var(--surface-sunken)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center'
+      gap: 'var(--sp-2)',
+      color: 'var(--text-secondary)'
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: acc.type === 'savings' ? 'coins' : acc.type === 'brokerage' ? 'chart' : 'wallet',
-    size: 12
-  })), /*#__PURE__*/React.createElement("span", {
+    size: 14
+  }), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 11,
+      fontSize: 'var(--fs-caption)',
       fontWeight: 600,
       whiteSpace: 'nowrap',
       overflow: 'hidden',
@@ -489,38 +474,44 @@ window.FC.MobileHome = function MobileHome({
     size: "body",
     blurred: blurred,
     weight: 600
-  }), /*#__PURE__*/React.createElement(Sparkline, {
+  }), acc.spark && acc.spark.length > 1 && /*#__PURE__*/React.createElement(Sparkline, {
     values: acc.spark,
     width: 150,
     height: 20,
     blurred: blurred
   }))))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SectionHeader, {
     title: "Goals",
-    actionLabel: "All \u2192"
+    action: data.goals.length ? {
+      label: 'All goals',
+      onClick: () => onNav('goals')
+    } : null
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       flexDirection: 'column',
-      gap: 8
+      gap: 'var(--sp-2)'
     }
   }, data.goals.length === 0 && /*#__PURE__*/React.createElement("div", {
-    className: "fc-card",
+    className: "fc-card"
+  }, /*#__PURE__*/React.createElement(EmptyState, {
+    icon: "target",
+    title: "No goals yet",
+    detail: "Name something you are saving for and Finch tracks the pace.",
+    action: {
+      label: 'Set a goal',
+      onClick: () => onNav('goals')
+    },
     style: {
-      padding: 14,
-      borderRadius: 16,
-      textAlign: 'center',
-      fontSize: 12,
-      color: 'var(--text-tertiary)'
+      padding: 'var(--sp-5) var(--sp-4)'
     }
-  }, "No goals yet."), data.goals.slice(0, 3).map(g => /*#__PURE__*/React.createElement("div", {
+  })), data.goals.slice(0, 3).map(g => /*#__PURE__*/React.createElement("div", {
     key: g.id,
     className: "fc-card",
     style: {
-      padding: 14,
-      borderRadius: 16,
+      padding: 'var(--sp-3)',
       display: 'flex',
       alignItems: 'center',
-      gap: 12
+      gap: 'var(--sp-3)'
     }
   }, /*#__PURE__*/React.createElement(ProgressRing, {
     value: g.current / g.target,
@@ -545,53 +536,59 @@ window.FC.MobileHome = function MobileHome({
     }
   }, g.icon), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 13,
+      fontSize: 'var(--fs-small)',
       fontWeight: 600
     }
   }, g.title)), /*#__PURE__*/React.createElement("div", {
-    className: "tabular",
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)'
+      fontSize: 'var(--fs-caption)',
+      color: 'var(--text-secondary)'
     }
   }, blurred ? '••••' : formatMoney(g.current, 'EUR'), " / ", blurred ? '••••' : formatMoney(g.target, 'EUR'))), /*#__PURE__*/React.createElement(StatusPill, {
     status: g.status
   }))))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SectionHeader, {
-    title: "Upcoming",
-    subtitle: "Next 5 days",
-    actionLabel: "All \u2192"
+    title: "Bills due",
+    subtitle: "Next 30 days",
+    action: {
+      label: 'All bills',
+      onClick: () => onNav('recurring')
+    }
   }), /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
     style: {
-      padding: 4,
-      borderRadius: 16
+      padding: 'var(--sp-1)'
     }
-  }, data.bills.length === 0 && /*#__PURE__*/React.createElement("div", {
+  }, bills.length === 0 && /*#__PURE__*/React.createElement(EmptyState, {
+    icon: "calendar",
+    title: data.bills.length ? 'Nothing due in the next 30 days' : 'No recurring bills yet',
+    detail: data.bills.length ? null : 'Add rent, subscriptions and salary so the forecast can see them coming.',
+    action: data.bills.length ? null : {
+      label: 'Add a bill',
+      onClick: () => onNav('recurring')
+    },
     style: {
-      padding: '16px 12px',
-      textAlign: 'center',
-      fontSize: 12,
-      color: 'var(--text-tertiary)'
+      padding: 'var(--sp-5) var(--sp-4)'
     }
-  }, "No recurring bills yet."), window.FC.upcomingBills(data.bills, 4, 30).map((b, i) => /*#__PURE__*/React.createElement("div", {
+  }), bills.map((b, i) => /*#__PURE__*/React.createElement("div", {
     key: b.id,
     style: {
-      padding: '10px 12px',
+      padding: 'var(--sp-3)',
       display: 'flex',
       alignItems: 'center',
-      gap: 12,
-      borderBottom: i < 3 ? '1px solid var(--border)' : 'none'
+      gap: 'var(--sp-3)',
+      borderBottom: i < bills.length - 1 ? '1px solid var(--border)' : 'none'
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       width: 32,
       height: 32,
-      borderRadius: 10,
+      borderRadius: 'var(--r-btn)',
       background: 'var(--surface-sunken)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      fontSize: 14
+      fontSize: 14,
+      flex: 'none'
     }
   }, b.icon), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -600,7 +597,7 @@ window.FC.MobileHome = function MobileHome({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 13,
+      fontSize: 'var(--fs-small)',
       fontWeight: 500,
       whiteSpace: 'nowrap',
       overflow: 'hidden',
@@ -608,8 +605,8 @@ window.FC.MobileHome = function MobileHome({
     }
   }, b.name), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)'
+      fontSize: 'var(--fs-caption)',
+      color: 'var(--text-secondary)'
     }
   }, window.FC.localDate(b.nextDate).toLocaleDateString('en-US', {
     weekday: 'short',
@@ -635,58 +632,65 @@ window.FC.MobileHome = function MobileHome({
       display: 'flex',
       alignItems: 'center',
       gap: 8,
-      boxShadow: '0 8px 24px rgba(13, 148, 136, 0.35), 0 2px 8px rgba(13, 148, 136, 0.2)',
+      boxShadow: 'var(--shadow-fab)',
       fontSize: 14,
       fontWeight: 600,
       zIndex: 4
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "plus",
-    size: 18,
+    size: 20,
     strokeWidth: 2.25
   }), "Add"), /*#__PURE__*/React.createElement(MobileTabs, {
     active: "home",
     onNav: onNav
   })));
 };
+
+// `action` is { label, onClick }: a real link to the full list, not a label.
 function SectionHeader({
   title,
   subtitle,
-  actionLabel
+  action
 }) {
   return /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
-      alignItems: 'baseline',
+      alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 10,
-      padding: '0 2px'
+      marginBottom: 'var(--sp-2)',
+      padding: '0 2px',
+      minHeight: 28
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       alignItems: 'baseline',
-      gap: 8
+      gap: 'var(--sp-2)'
     }
   }, /*#__PURE__*/React.createElement("h3", {
     style: {
       margin: 0,
-      fontSize: 15,
+      fontSize: 'var(--fs-h3)',
       fontWeight: 600,
       letterSpacing: '-0.01em'
     }
   }, title), subtitle && /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)'
+      fontSize: 'var(--fs-caption)',
+      color: 'var(--text-secondary)'
     }
-  }, subtitle)), actionLabel && /*#__PURE__*/React.createElement("span", {
+  }, subtitle)), action && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "fc-btn fc-btn-ghost",
+    onClick: action.onClick,
     style: {
-      fontSize: 12,
-      color: 'var(--accent)',
-      fontWeight: 600
+      height: 28,
+      padding: '0 var(--sp-2)',
+      fontSize: 'var(--fs-small)',
+      color: 'var(--accent-ink)'
     }
-  }, actionLabel));
+  }, action.label));
 }
 
 // ──────────────────────────────────────────────────────────
@@ -700,14 +704,31 @@ window.FC.MobileForecast = function MobileForecast({
 }) {
   const HORIZONS = [30, 60, 90, 365];
   const [horizon, setHorizon] = React.useState(30);
-  const projection = (data.forecast && data.forecast.projection || []).slice(0, horizon);
+  const currency = data.profile && data.profile.baseCurrency || 'EUR';
+  // The shell builds a 30-day forecast; a longer horizon asks the engine for
+  // its own, so 60d/90d/1y show the occurrences that land beyond day 30.
+  const live = React.useMemo(() => {
+    const base = data.forecast || {
+      history: [],
+      projection: [],
+      events: []
+    };
+    if (horizon === 30 || !window.FCStore || typeof window.FCStore.buildForecast !== 'function') return base;
+    return window.FCStore.buildForecast({
+      days: horizon,
+      baseCurrency: currency
+    });
+  }, [horizon, currency, data]);
+  const projection = (live.projection || []).slice(0, horizon + 1);
+  const events = live.events || [];
   const lowest = projection.length ? projection.reduce((m, p) => p.v < m.v ? p : m, projection[0]) : null;
+  const windowLabel = horizon === 365 ? 'next 12 months' : 'next ' + horizon + ' days';
   return /*#__PURE__*/React.createElement(React.Fragment, null, chrome && /*#__PURE__*/React.createElement("div", {
     style: {
-      padding: '8px 20px 16px',
+      padding: 'var(--sp-2) var(--sp-5) var(--sp-4)',
       display: 'flex',
       alignItems: 'center',
-      gap: 12
+      gap: 'var(--sp-3)'
     }
   }, /*#__PURE__*/React.createElement("button", {
     type: "button",
@@ -721,132 +742,89 @@ window.FC.MobileForecast = function MobileForecast({
       borderRadius: 18
     }
   }, /*#__PURE__*/React.createElement(Icon, {
-    name: "chevron",
-    size: 18,
-    style: {
-      transform: 'rotate(180deg)'
-    }
+    name: "chevron-left",
+    size: 20
   })), /*#__PURE__*/React.createElement("h1", {
     style: {
       margin: 0,
-      fontSize: 22,
+      fontSize: 'var(--fs-h1)',
       fontWeight: 600,
       letterSpacing: '-0.02em',
       flex: 1
     }
-  }, "Forecast"), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    "aria-label": "Filter forecast",
-    className: "fc-btn fc-btn-ghost",
+  }, "Forecast")), /*#__PURE__*/React.createElement("div", {
     style: {
-      width: 36,
-      height: 36,
-      padding: 0,
-      borderRadius: 18
-    }
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "filter",
-    size: 18
-  }))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      padding: '16px 20px 100px',
+      padding: 'var(--sp-4) var(--sp-5) 100px',
       display: 'flex',
       flexDirection: 'column',
-      gap: 16
+      gap: 'var(--sp-4)'
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement(Segmented, {
+    label: "Forecast horizon",
+    value: horizon,
+    onChange: setHorizon,
+    options: HORIZONS.map(h => ({
+      value: h,
+      label: h === 365 ? '1y' : h + 'd'
+    })),
     style: {
-      display: 'flex',
-      gap: 4,
-      padding: 4,
-      background: 'var(--surface-sunken)',
-      borderRadius: 10
+      alignSelf: 'flex-start'
     }
-  }, HORIZONS.map(h => {
-    const isActive = h === horizon;
-    return /*#__PURE__*/React.createElement("button", {
-      key: h,
-      type: "button",
-      "aria-pressed": isActive,
-      onClick: () => setHorizon(h),
-      style: {
-        flex: 1,
-        height: 30,
-        borderRadius: 8,
-        fontSize: 12,
-        fontWeight: 600,
-        background: isActive ? 'var(--surface)' : 'transparent',
-        color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-        boxShadow: isActive ? 'var(--shadow-card)' : 'none'
-      }
-    }, h === 365 ? '1y' : h + 'd');
-  })), lowest ? /*#__PURE__*/React.createElement("div", {
+  }), lowest ? /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
     style: {
-      padding: 16,
-      borderRadius: 16
+      padding: 'var(--sp-4)'
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
-  }, "Lowest projected \xB7 ", new Date(data.today.getTime() + lowest.d * 86400000).toLocaleDateString('en-US', {
+    className: "fc-eyebrow"
+  }, "Lowest balance \xB7 ", new Date(data.today.getTime() + lowest.d * 86400000).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric'
   })), /*#__PURE__*/React.createElement("div", {
     style: {
-      marginTop: 4
+      marginTop: 'var(--sp-1)'
     }
   }, /*#__PURE__*/React.createElement(MoneyDisplay, {
     amount: lowest.v,
-    currency: "EUR",
+    currency: currency,
     size: "h1",
     blurred: blurred,
     colorize: lowest.v < 0
   })), /*#__PURE__*/React.createElement(MobileForecastChart, {
     projection: projection,
-    history: data.forecast.history,
+    history: live.history || [],
     blurred: blurred,
     today: data.today
   })) : /*#__PURE__*/React.createElement("div", {
-    className: "fc-card",
-    style: {
-      padding: 24,
-      borderRadius: 16,
-      textAlign: 'center'
+    className: "fc-card"
+  }, /*#__PURE__*/React.createElement(EmptyState, {
+    icon: "trend",
+    title: "No forecast yet",
+    detail: "Add an account and Finch projects its balance day by day.",
+    action: {
+      label: 'Add an account',
+      onClick: () => onNav('accounts')
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: 'var(--text-secondary)'
-    }
-  }, "Forecast comes online once you have accounts and recurring rules.")), /*#__PURE__*/React.createElement("button", {
+  })), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "fc-card",
     "aria-label": "Simulate a purchase",
     onClick: () => onNav('simulator'),
     style: {
-      padding: 14,
-      borderRadius: 16,
+      padding: 'var(--sp-3)',
       textAlign: 'left',
-      background: 'var(--accent-tint)',
-      borderColor: 'var(--accent)',
       display: 'flex',
       alignItems: 'center',
-      gap: 12,
+      gap: 'var(--sp-3)',
       cursor: 'pointer'
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       width: 36,
       height: 36,
-      borderRadius: 10,
-      background: 'var(--accent)',
-      color: 'var(--accent-fg)',
+      borderRadius: 'var(--r-btn)',
+      background: 'var(--surface-sunken)',
+      color: 'var(--text-secondary)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
@@ -854,38 +832,47 @@ window.FC.MobileForecast = function MobileForecast({
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "sparkles",
-    size: 18
+    size: 20
   })), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 13,
-      fontWeight: 600,
-      color: 'var(--accent)'
+      fontSize: 'var(--fs-small)',
+      fontWeight: 600
     }
   }, "Simulate a purchase"), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 'var(--fs-caption)',
       color: 'var(--text-secondary)',
       marginTop: 1
     }
   }, "See how it changes your forecast")), /*#__PURE__*/React.createElement(Icon, {
     name: "chevron",
     size: 16,
-    color: "var(--accent)"
-  })), /*#__PURE__*/React.createElement(SectionHeader, {
+    color: "var(--text-tertiary)"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SectionHeader, {
     title: "Upcoming events",
-    subtitle: "next 30 days"
+    subtitle: windowLabel
   }), /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
     style: {
       padding: 0,
-      borderRadius: 16,
       overflow: 'hidden'
     }
-  }, (data.forecast && data.forecast.events || []).slice(0, 6).map((ev, i, arr) => {
+  }, events.length === 0 && /*#__PURE__*/React.createElement(EmptyState, {
+    icon: "calendar",
+    title: 'Nothing scheduled in the ' + windowLabel,
+    detail: "Recurring bills and income appear here before they land.",
+    action: {
+      label: 'Add a recurring bill',
+      onClick: () => onNav('recurring')
+    },
+    style: {
+      padding: 'var(--sp-5) var(--sp-4)'
+    }
+  }), events.slice(0, 6).map((ev, i, arr) => {
     const dt = window.FC.localDate(ev.date);
     const today0 = new Date(data.today);
     today0.setHours(0, 0, 0, 0);
@@ -894,18 +881,16 @@ window.FC.MobileForecast = function MobileForecast({
     return /*#__PURE__*/React.createElement("div", {
       key: i,
       style: {
-        padding: '12px 14px',
+        padding: 'var(--sp-3) var(--sp-4)',
         display: 'flex',
         alignItems: 'center',
-        gap: 12,
+        gap: 'var(--sp-3)',
         borderBottom: i === arr.length - 1 ? 'none' : '1px solid var(--border)'
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "fc-dot",
       style: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        background: positive ? 'var(--positive)' : 'var(--accent)'
+        background: positive ? 'var(--positive)' : 'var(--negative)'
       }
     }), /*#__PURE__*/React.createElement("div", {
       style: {
@@ -913,13 +898,13 @@ window.FC.MobileForecast = function MobileForecast({
       }
     }, /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 13,
+        fontSize: 'var(--fs-small)',
         fontWeight: 500
       }
     }, ev.n), /*#__PURE__*/React.createElement("div", {
       style: {
-        fontSize: 11,
-        color: 'var(--text-tertiary)'
+        fontSize: 'var(--fs-caption)',
+        color: 'var(--text-secondary)'
       }
     }, dt.toLocaleDateString('en-US', {
       weekday: 'short',
@@ -927,13 +912,13 @@ window.FC.MobileForecast = function MobileForecast({
       day: 'numeric'
     }), " \xB7 in ", daysOut, "d")), /*#__PURE__*/React.createElement(MoneyDisplay, {
       amount: ev.a,
-      currency: "EUR",
+      currency: currency,
       size: "small",
       colorize: true,
       signed: true,
       blurred: blurred
     }));
-  }))), chrome && /*#__PURE__*/React.createElement(MobileTabs, {
+  })))), chrome && /*#__PURE__*/React.createElement(MobileTabs, {
     active: "forecast",
     onNav: onNav
   }));
@@ -988,7 +973,7 @@ function MobileForecastChart({
     fontSize: "9",
     fontWeight: "600",
     fill: "var(--text-tertiary)",
-    textAnchor: "middle"
+    textAnchor: projStart === 0 ? 'start' : 'middle'
   }, "TODAY"), histArea && /*#__PURE__*/React.createElement("path", {
     d: histArea,
     fill: "var(--accent-tint)"
@@ -1076,7 +1061,7 @@ window.FC.MobileTransactions = function MobileTransactions({
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "search",
-    size: 18
+    size: 20
   })), /*#__PURE__*/React.createElement("button", {
     type: "button",
     "aria-label": "Filter transactions",
@@ -1089,12 +1074,12 @@ window.FC.MobileTransactions = function MobileTransactions({
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "filter",
-    size: 18
+    size: 20
   }))), /*#__PURE__*/React.createElement("div", {
     style: {
-      padding: '12px 20px 12px',
+      padding: 'var(--sp-3) var(--sp-5)',
       display: 'flex',
-      gap: 8,
+      gap: 'var(--sp-2)',
       overflowX: 'auto'
     },
     className: "fc-scroll"
@@ -1112,12 +1097,12 @@ window.FC.MobileTransactions = function MobileTransactions({
       "aria-pressed": isActive,
       onClick: () => setActiveAccount(c.key),
       style: {
-        padding: '6px 12px',
-        borderRadius: 999,
-        fontSize: 12,
+        padding: '6px var(--sp-3)',
+        borderRadius: 'var(--r-pill)',
+        fontSize: 'var(--fs-caption)',
         fontWeight: 600,
         background: isActive ? 'var(--accent-tint)' : 'var(--surface)',
-        color: isActive ? 'var(--accent)' : 'var(--text-secondary)',
+        color: isActive ? 'var(--accent-ink)' : 'var(--text-secondary)',
         border: '1px solid var(--border)',
         whiteSpace: 'nowrap',
         cursor: 'pointer'
@@ -1130,28 +1115,31 @@ window.FC.MobileTransactions = function MobileTransactions({
   }, dates.length === 0 && /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
     style: {
-      margin: '8px 20px',
-      padding: 24,
-      borderRadius: 16,
-      textAlign: 'center'
+      margin: 'var(--sp-2) var(--sp-5)'
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: 'var(--text-secondary)'
+  }, data.transactions.length === 0 ? /*#__PURE__*/React.createElement(EmptyState, {
+    icon: "inbox",
+    title: "No transactions yet",
+    detail: "Log what you spend and it shows up here, newest first.",
+    action: {
+      label: 'Add a transaction',
+      onClick: () => onNav('add')
     }
-  }, "No transactions yet. Tap + to add one.")), dates.map(date => {
+  }) : /*#__PURE__*/React.createElement(EmptyState, {
+    icon: "inbox",
+    title: "Nothing on this account yet",
+    action: {
+      label: 'Show all accounts',
+      onClick: () => setActiveAccount('all')
+    }
+  })), dates.map(date => {
     const dt = window.FC.localDate(date);
     return /*#__PURE__*/React.createElement("div", {
       key: date
     }, /*#__PURE__*/React.createElement("div", {
+      className: "fc-eyebrow",
       style: {
-        padding: '10px 20px',
-        fontSize: 11,
-        color: 'var(--text-tertiary)',
-        fontWeight: 700,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
+        padding: 'var(--sp-3) var(--sp-5) var(--sp-2)',
         background: 'var(--bg)',
         position: 'sticky',
         top: 0,
@@ -1161,81 +1149,86 @@ window.FC.MobileTransactions = function MobileTransactions({
       weekday: 'long',
       month: 'long',
       day: 'numeric'
-    })), groups[date].map((tx, i, arr) => /*#__PURE__*/React.createElement("div", {
-      key: tx.id,
-      style: {
-        padding: '10px 20px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        borderBottom: i === arr.length - 1 ? 'none' : '1px solid var(--border)',
-        opacity: tx.pending ? 0.85 : 1
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        width: 36,
-        height: 36,
-        borderRadius: 12,
-        background: 'var(--surface-sunken)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: 16,
-        flex: 'none'
-      }
-    }, tx.cat_icon), /*#__PURE__*/React.createElement("div", {
-      style: {
-        flex: 1,
-        minWidth: 0
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 5
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 14,
-        fontWeight: 500,
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis'
-      }
-    }, tx.merchant), tx.pending && /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 9,
-        fontWeight: 700,
-        color: 'var(--text-tertiary)',
-        background: 'var(--surface-sunken)',
-        padding: '1px 5px',
-        borderRadius: 4,
-        textTransform: 'uppercase',
-        letterSpacing: '0.4px'
-      }
-    }, "Pending")), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 11,
-        color: 'var(--text-tertiary)'
-      }
-    }, tx.category, tx.tags?.length ? ` · #${tx.tags[0]}` : '')), /*#__PURE__*/React.createElement("div", {
-      style: {
-        textAlign: 'right'
-      }
-    }, /*#__PURE__*/React.createElement(MoneyDisplay, {
-      amount: tx.amount,
-      currency: tx.currency,
-      size: "small",
-      colorize: !tx.transfer,
-      signed: true,
-      blurred: blurred
-    }), tx.currencyConverted && /*#__PURE__*/React.createElement("div", {
-      className: "tabular",
-      style: {
-        fontSize: 10,
-        color: 'var(--text-tertiary)'
-      }
-    }, "\u2248 ", blurred ? '••••' : formatMoney(tx.currencyConverted, 'EUR'))))));
+    })), groups[date].map((tx, i, arr) => {
+      // Account and category are secondary text; the dot carries the account type.
+      const acc = accountById[tx.accountId] || (data.accounts || []).find(a => a.name === tx.account);
+      const accountName = acc && acc.name || tx.account;
+      const category = tx.category || ((data.categories || []).find(c => c.id === tx.categoryId) || {}).name;
+      const meta = [accountName, category, tx.pending ? 'Pending' : null, tx.tags?.length ? '#' + tx.tags[0] : null].filter(Boolean);
+      return /*#__PURE__*/React.createElement("div", {
+        key: tx.id,
+        style: {
+          padding: 'var(--sp-3) var(--sp-5)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 'var(--sp-3)',
+          borderBottom: i === arr.length - 1 ? 'none' : '1px solid var(--border)',
+          opacity: tx.pending ? 0.85 : 1
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          width: 36,
+          height: 36,
+          borderRadius: 'var(--r-btn)',
+          background: 'var(--surface-sunken)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: 16,
+          flex: 'none'
+        }
+      }, tx.cat_icon), /*#__PURE__*/React.createElement("div", {
+        style: {
+          flex: 1,
+          minWidth: 0
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: 'var(--fs-label)',
+          fontWeight: 500,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis'
+        }
+      }, tx.merchant), /*#__PURE__*/React.createElement("div", {
+        "data-testid": "tx-meta",
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          minWidth: 0,
+          fontSize: 'var(--fs-caption)',
+          color: 'var(--text-secondary)'
+        }
+      }, accountName && /*#__PURE__*/React.createElement("span", {
+        className: "fc-dot",
+        style: {
+          background: acc && MOBILE_ACCOUNT_DOT[acc.type] || 'var(--text-tertiary)'
+        }
+      }), /*#__PURE__*/React.createElement("span", {
+        style: {
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis'
+        }
+      }, meta.join(' · ')))), /*#__PURE__*/React.createElement("div", {
+        style: {
+          textAlign: 'right'
+        }
+      }, /*#__PURE__*/React.createElement(MoneyDisplay, {
+        amount: tx.amount,
+        currency: tx.currency,
+        size: "small",
+        colorize: !tx.transfer,
+        signed: true,
+        blurred: blurred
+      }), tx.currencyConverted && /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: 'var(--fs-micro)',
+          color: 'var(--text-tertiary)'
+        }
+      }, "\u2248 ", blurred ? '••••' : formatMoney(tx.currencyConverted, 'EUR'))));
+    }));
   }))), chrome && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
     type: "button",
     "aria-label": "Add transaction",
@@ -1251,14 +1244,14 @@ window.FC.MobileTransactions = function MobileTransactions({
       display: 'flex',
       alignItems: 'center',
       gap: 8,
-      boxShadow: '0 8px 24px rgba(13, 148, 136, 0.35), 0 2px 8px rgba(13, 148, 136, 0.2)',
+      boxShadow: 'var(--shadow-fab)',
       fontSize: 14,
       fontWeight: 600,
       zIndex: 4
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "plus",
-    size: 18,
+    size: 20,
     strokeWidth: 2.25
   }), "Add transaction"), /*#__PURE__*/React.createElement(MobileTabs, {
     active: "transactions",
@@ -1324,18 +1317,23 @@ function MobileAddForm({
   const [categoryId, setCategoryId] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [err, setErr] = React.useState('');
+  // A double tap fires two clicks before the page navigates away; the ref
+  // stops the second one synchronously, the state shows the busy button.
+  const savingRef = React.useRef(false);
+  const [saving, setSaving] = React.useState(false);
   const inputStyle = {
     width: '100%',
-    height: 38,
-    padding: '0 12px',
+    height: 40,
+    padding: '0 var(--sp-3)',
     border: '1px solid var(--border)',
-    borderRadius: 8,
+    borderRadius: 'var(--r-input)',
     background: 'var(--surface)',
     color: 'var(--text-primary)',
-    fontSize: 14,
+    fontSize: 'var(--fs-label)',
     outline: 'none'
   };
   function save() {
+    if (savingRef.current) return;
     setErr('');
     const numeric = parseFloat(amount);
     if (!numeric || isNaN(numeric)) {
@@ -1346,6 +1344,8 @@ function MobileAddForm({
       setErr('Add an account first.');
       return;
     }
+    savingRef.current = true;
+    setSaving(true);
     const acc = accounts.find(a => a.id === accountId);
     const isBase = currency === baseCurrency;
     const fxRate = window.FCStore.getFxRate(currency, baseCurrency);
@@ -1377,12 +1377,12 @@ function MobileAddForm({
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 18
+      marginBottom: 'var(--sp-4)'
     }
   }, /*#__PURE__*/React.createElement("h2", {
     style: {
       margin: 0,
-      fontSize: 18,
+      fontSize: 'var(--fs-h2)',
       fontWeight: 600,
       letterSpacing: '-0.01em'
     }
@@ -1390,37 +1390,32 @@ function MobileAddForm({
     className: "fc-btn fc-btn-ghost",
     onClick: () => onNav('home'),
     style: {
-      fontSize: 14
+      fontSize: 'var(--fs-label)'
     }
   }, "Cancel")), /*#__PURE__*/React.createElement("div", {
     style: {
-      padding: 20,
-      borderRadius: 16,
+      padding: 'var(--sp-5)',
+      borderRadius: 'var(--r-card)',
       background: 'var(--surface-sunken)',
       display: 'flex',
       alignItems: 'center',
-      gap: 12,
-      marginBottom: 14
+      gap: 'var(--sp-3)',
+      marginBottom: 'var(--sp-3)'
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.4px',
-      textTransform: 'uppercase'
-    }
+  }, /*#__PURE__*/React.createElement("label", {
+    htmlFor: "m-add-amount",
+    className: "fc-eyebrow"
   }, "Amount"), /*#__PURE__*/React.createElement("input", {
+    id: "m-add-amount",
     type: "number",
     inputMode: "decimal",
     placeholder: "0.00",
     value: amount,
     onChange: e => setAmount(e.target.value),
-    className: "tabular",
     style: {
       fontSize: 36,
       fontWeight: 600,
@@ -1433,67 +1428,60 @@ function MobileAddForm({
       color: 'var(--text-primary)'
     }
   })), /*#__PURE__*/React.createElement("select", {
+    "aria-label": "Currency",
     value: currency,
     onChange: e => setCurrency(e.target.value),
     style: {
       height: 36,
-      padding: '0 12px',
-      borderRadius: 8,
+      padding: '0 var(--sp-3)',
+      borderRadius: 'var(--r-input)',
       background: 'var(--surface)',
       border: '1px solid var(--border)',
-      fontWeight: 700,
-      fontSize: 13,
+      fontWeight: 600,
+      fontSize: 'var(--fs-small)',
       color: 'var(--text-primary)'
     }
   }, activeCurrencies.map(c => /*#__PURE__*/React.createElement("option", {
     key: c,
     value: c
-  }, c)))), /*#__PURE__*/React.createElement("div", {
-    role: "group",
-    "aria-label": "Direction",
+  }, c)))), /*#__PURE__*/React.createElement(Segmented, {
+    label: "Direction",
+    value: sign,
+    onChange: setSign,
+    options: [{
+      value: '-',
+      label: 'Expense'
+    }, {
+      value: '+',
+      label: 'Income'
+    }],
     style: {
-      display: 'flex',
-      gap: 8,
-      marginBottom: 14
+      marginBottom: 'var(--sp-4)',
+      alignSelf: 'flex-start'
     }
-  }, [['-', 'Expense'], ['+', 'Income']].map(([v, label]) => /*#__PURE__*/React.createElement("button", {
-    key: v,
-    type: "button",
-    "aria-pressed": sign === v,
-    className: 'fc-btn ' + (sign === v ? 'fc-btn-primary' : 'fc-btn-ghost'),
-    onClick: () => setSign(v),
-    style: {
-      flex: 1,
-      height: 36
-    }
-  }, label))), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       flexDirection: 'column',
-      gap: 10
+      gap: 'var(--sp-2)'
     }
   }, /*#__PURE__*/React.createElement("label", {
-    style: {
-      fontSize: 11,
-      fontWeight: 600,
-      letterSpacing: '0.4px',
-      textTransform: 'uppercase',
-      color: 'var(--text-tertiary)'
-    }
+    htmlFor: "m-add-date",
+    className: "fc-eyebrow"
   }, "Date"), /*#__PURE__*/React.createElement("input", {
+    id: "m-add-date",
     type: "date",
     value: date,
     onChange: e => setDate(e.target.value),
     style: inputStyle
   }), /*#__PURE__*/React.createElement("label", {
+    htmlFor: "m-add-account",
+    className: "fc-eyebrow",
     style: {
-      fontSize: 11,
-      fontWeight: 600,
-      letterSpacing: '0.4px',
-      textTransform: 'uppercase',
-      color: 'var(--text-tertiary)'
+      marginTop: 'var(--sp-1)'
     }
   }, "Account"), /*#__PURE__*/React.createElement("select", {
+    id: "m-add-account",
     value: accountId,
     onChange: e => setAccountId(e.target.value),
     style: inputStyle
@@ -1503,14 +1491,13 @@ function MobileAddForm({
     key: a.id,
     value: a.id
   }, a.name))), /*#__PURE__*/React.createElement("label", {
+    htmlFor: "m-add-category",
+    className: "fc-eyebrow",
     style: {
-      fontSize: 11,
-      fontWeight: 600,
-      letterSpacing: '0.4px',
-      textTransform: 'uppercase',
-      color: 'var(--text-tertiary)'
+      marginTop: 'var(--sp-1)'
     }
   }, "Category"), /*#__PURE__*/React.createElement("select", {
+    id: "m-add-category",
     value: categoryId,
     onChange: e => setCategoryId(e.target.value),
     style: inputStyle
@@ -1520,33 +1507,35 @@ function MobileAddForm({
     key: c.id,
     value: c.id
   }, (c.icon || '•') + '  ' + c.name))), /*#__PURE__*/React.createElement("label", {
+    htmlFor: "m-add-description",
+    className: "fc-eyebrow",
     style: {
-      fontSize: 11,
-      fontWeight: 600,
-      letterSpacing: '0.4px',
-      textTransform: 'uppercase',
-      color: 'var(--text-tertiary)'
+      marginTop: 'var(--sp-1)'
     }
   }, "Description"), /*#__PURE__*/React.createElement("input", {
+    id: "m-add-description",
     type: "text",
     placeholder: "e.g. Lunch with team",
     value: description,
     onChange: e => setDescription(e.target.value),
     style: inputStyle
   })), err && /*#__PURE__*/React.createElement("div", {
+    role: "alert",
     style: {
-      color: 'var(--negative)',
-      fontSize: 13,
-      marginTop: 10
+      color: 'var(--negative-ink)',
+      fontSize: 'var(--fs-small)',
+      marginTop: 'var(--sp-3)'
     }
   }, err), /*#__PURE__*/React.createElement("button", {
     className: "fc-btn fc-btn-primary",
     onClick: save,
+    disabled: saving,
+    "aria-busy": saving ? 'true' : undefined,
     style: {
       width: '100%',
       height: 52,
-      marginTop: 14,
-      fontSize: 15,
+      marginTop: 'var(--sp-4)',
+      fontSize: 'var(--fs-body)',
       fontWeight: 600
     }
   }, "Save transaction"));
@@ -1607,34 +1596,31 @@ window.FC.MobileGoals = function MobileGoals({
   const totalTarget = data.goals.reduce((s, g) => s + g.target, 0);
   return /*#__PURE__*/React.createElement("div", {
     style: {
-      padding: '8px 16px 96px'
+      padding: 'var(--sp-2) var(--sp-4) 96px'
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, data.goals.length > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
-      marginBottom: 16
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
+      marginBottom: 'var(--sp-4)',
+      fontSize: 'var(--fs-small)',
       color: 'var(--text-secondary)'
     }
-  }, data.goals.length, " active \xB7 ", blurred ? '••••' : formatMoney(totalCommitted, 'EUR'), " of ", blurred ? '••••' : formatMoney(totalTarget, 'EUR'), " committed")), data.goals.length === 0 && /*#__PURE__*/React.createElement("div", {
-    className: "fc-card",
-    style: {
-      padding: 24,
-      borderRadius: 16,
-      textAlign: 'center'
+  }, data.goals.length, " active \xB7 ", blurred ? '••••' : formatMoney(totalCommitted, 'EUR'), " of ", blurred ? '••••' : formatMoney(totalTarget, 'EUR'), " committed"), data.goals.length === 0 && /*#__PURE__*/React.createElement("div", {
+    className: "fc-card"
+  }, /*#__PURE__*/React.createElement(EmptyState, {
+    icon: "target",
+    title: "No goals yet",
+    detail: "Name something you are saving for, a target and a date, and Finch tracks the pace.",
+    action: {
+      label: 'Create a goal',
+      onClick: () => {
+        location.href = '../desktop/goals.html';
+      }
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: 'var(--text-secondary)'
-    }
-  }, "No goals yet. Create one from the desktop Goals page.")), /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       flexDirection: 'column',
-      gap: 10
+      gap: 'var(--sp-3)'
     }
   }, data.goals.map(g => {
     const progress = g.current / g.target;
@@ -1655,12 +1641,11 @@ window.FC.MobileGoals = function MobileGoals({
         location.reload();
       },
       style: {
-        padding: 14,
-        borderRadius: 16,
+        padding: 'var(--sp-4)',
         textAlign: 'left',
         display: 'flex',
         alignItems: 'center',
-        gap: 14,
+        gap: 'var(--sp-3)',
         cursor: 'pointer',
         width: '100%'
       }
@@ -1687,19 +1672,18 @@ window.FC.MobileGoals = function MobileGoals({
       }
     }, g.icon), /*#__PURE__*/React.createElement("span", {
       style: {
-        fontSize: 14,
+        fontSize: 'var(--fs-label)',
         fontWeight: 600
       }
     }, g.title)), /*#__PURE__*/React.createElement("div", {
-      className: "tabular",
       style: {
-        fontSize: 11,
-        color: 'var(--text-tertiary)',
+        fontSize: 'var(--fs-caption)',
+        color: 'var(--text-secondary)',
         marginTop: 2
       }
     }, blurred ? '••••' : formatMoney(g.current, ccy), " / ", blurred ? '••••' : formatMoney(g.target, ccy)), /*#__PURE__*/React.createElement("div", {
       style: {
-        marginTop: 6
+        marginTop: 'var(--sp-2)'
       }
     }, /*#__PURE__*/React.createElement(StatusPill, {
       status: g.status
@@ -1781,17 +1765,16 @@ window.FC.MobileMore = function MobileMore({
   }];
   return /*#__PURE__*/React.createElement("div", {
     style: {
-      padding: '8px 16px 96px'
+      padding: 'var(--sp-2) var(--sp-4) 96px'
     }
   }, /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
     style: {
-      padding: 14,
-      borderRadius: 16,
+      padding: 'var(--sp-4)',
       display: 'flex',
       alignItems: 'center',
-      gap: 12,
-      marginBottom: 16
+      gap: 'var(--sp-3)',
+      marginBottom: 'var(--sp-4)'
     }
   }, /*#__PURE__*/React.createElement(Avatar, {
     initials: data.profile.initials,
@@ -1803,19 +1786,18 @@ window.FC.MobileMore = function MobileMore({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 15,
+      fontSize: 'var(--fs-body)',
       fontWeight: 600
     }
   }, data.profile.name), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)'
+      fontSize: 'var(--fs-caption)',
+      color: 'var(--text-secondary)'
     }
   }, "Base currency \xB7 ", data.profile.baseCurrency))), /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
     style: {
-      padding: 4,
-      borderRadius: 16,
+      padding: 'var(--sp-1)',
       overflow: 'hidden'
     }
   }, items.map((it, i) => /*#__PURE__*/React.createElement("button", {
@@ -1825,10 +1807,10 @@ window.FC.MobileMore = function MobileMore({
     onClick: () => onNav(it.id),
     style: {
       width: '100%',
-      padding: '12px 12px',
+      padding: 'var(--sp-3)',
       display: 'flex',
       alignItems: 'center',
-      gap: 12,
+      gap: 'var(--sp-3)',
       borderBottom: i < items.length - 1 ? '1px solid var(--border)' : 'none',
       background: 'transparent',
       textAlign: 'left',
@@ -1836,9 +1818,9 @@ window.FC.MobileMore = function MobileMore({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      width: 38,
-      height: 38,
-      borderRadius: 10,
+      width: 36,
+      height: 36,
+      borderRadius: 'var(--r-btn)',
       background: 'var(--surface-sunken)',
       display: 'flex',
       alignItems: 'center',
@@ -1848,7 +1830,7 @@ window.FC.MobileMore = function MobileMore({
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: it.icon,
-    size: 18
+    size: 20
   })), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1,
@@ -1856,13 +1838,13 @@ window.FC.MobileMore = function MobileMore({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 14,
+      fontSize: 'var(--fs-label)',
       fontWeight: 600
     }
   }, it.label), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)'
+      fontSize: 'var(--fs-caption)',
+      color: 'var(--text-secondary)'
     }
   }, it.desc)), /*#__PURE__*/React.createElement(Icon, {
     name: "chevron",
@@ -1870,19 +1852,17 @@ window.FC.MobileMore = function MobileMore({
     color: "var(--text-tertiary)"
   })))), /*#__PURE__*/React.createElement("button", {
     type: "button",
+    className: "fc-btn fc-btn-secondary",
     onClick: () => {
       window.FCAuth && window.FCAuth.logout();
       location.replace('../login.html');
     },
     style: {
       width: '100%',
-      marginTop: 16,
-      padding: '12px',
-      borderRadius: 12,
-      background: 'var(--surface)',
-      border: '1px solid var(--border)',
-      color: 'var(--negative)',
-      fontSize: 14,
+      marginTop: 'var(--sp-4)',
+      height: 44,
+      color: 'var(--negative-ink)',
+      fontSize: 'var(--fs-label)',
       fontWeight: 600
     }
   }, "Log out"));
@@ -1902,9 +1882,9 @@ window.FC.MobileAdd = function MobileAdd({
       minHeight: '100dvh',
       display: 'flex',
       flexDirection: 'column',
-      background: 'var(--bg)',
-      padding: '16px',
-      paddingTop: 'calc(16px + env(safe-area-inset-top))'
+      background: 'var(--frame-bg, var(--bg))',
+      padding: 'var(--sp-4)',
+      paddingTop: 'calc(var(--sp-4) + env(safe-area-inset-top))'
     }
   }, /*#__PURE__*/React.createElement(MobileAddForm, {
     onNav: onNav,

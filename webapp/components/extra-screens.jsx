@@ -1,7 +1,7 @@
 // Additional screens: Profile picker, Onboarding, Cards, Import, Simulator,
 // plus ETF benchmark compare. All exported to window.FC.
 
-var { MoneyDisplay, Sparkline, StatusPill, Icon, Avatar, formatMoney, ScreenNudge } = window.FC;
+var { MoneyDisplay, Sparkline, StatusPill, Icon, Avatar, formatMoney, ScreenNudge, EmptyState } = window.FC;
 
 // ────────────────────────────────────────────────────────────
 // Profile picker — Netflix-style, full bleed.
@@ -13,10 +13,10 @@ window.FC.ProfilePickerScreen = function ProfilePickerScreen({ data, onNav }) {
       margin: '-28px -32px -60px',
       padding: '80px 32px',
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 40,
-      background: 'radial-gradient(ellipse at top, var(--accent-tint), transparent 60%), var(--bg)',
+      background: 'var(--bg)',
     }}>
       <div style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: 11, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--text-tertiary)', fontWeight: 600 }}>Finch</div>
+        <div className="fc-eyebrow">Finch</div>
         <h1 style={{ margin: '8px 0 6px', fontSize: 36, fontFamily: 'var(--font-display)', fontWeight: 600, letterSpacing: '-0.025em' }}>Who's tracking?</h1>
         <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>Pick a profile. Each one has fully isolated accounts and data.</p>
       </div>
@@ -46,7 +46,7 @@ window.FC.ProfilePickerScreen = function ProfilePickerScreen({ data, onNav }) {
                   width: 22, height: 22, borderRadius: 11,
                   background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
-                  <Icon name="lock" size={11} color="#fff" />
+                  <Icon name="lock" size={12} color="#fff" />
                 </span>
               )}
             </div>
@@ -72,7 +72,7 @@ window.FC.ProfilePickerScreen = function ProfilePickerScreen({ data, onNav }) {
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             color: 'var(--text-secondary)',
           }}>
-            <Icon name="plus" size={42} />
+            <Icon name="plus" size={24} />
           </div>
           <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text-secondary)' }}>Add profile</div>
         </button>
@@ -121,7 +121,7 @@ window.FC.OnboardingScreen = function OnboardingScreen({ onNav }) {
             }} />
           ))}
         </div>
-        <div style={{ fontSize: 11, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--accent)', fontWeight: 700 }}>Step 2 of 4</div>
+        <div className="fc-eyebrow">Step 2 of 4</div>
         <h1 style={{ margin: '6px 0 8px', fontSize: 32, fontFamily: 'var(--font-display)', fontWeight: 600, letterSpacing: '-0.025em' }}>Set your currencies</h1>
         <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
           Pick a <b>base currency</b> for totals and net worth, plus the small set of <b>active currencies</b> you actually use.
@@ -130,7 +130,7 @@ window.FC.OnboardingScreen = function OnboardingScreen({ onNav }) {
       </div>
 
       <div className="fc-card" style={{ padding: 20 }}>
-        <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 12 }}>Base currency</div>
+        <div className="fc-eyebrow" style={{ marginBottom: 12 }}>Base currency</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8 }}>
           {['EUR', 'USD', 'GBP', 'CHF'].map(c => (
             <button key={c} onClick={() => setBase(c)}
@@ -142,7 +142,7 @@ window.FC.OnboardingScreen = function OnboardingScreen({ onNav }) {
                 textAlign: 'left', cursor: 'pointer',
                 display: 'flex', flexDirection: 'column', gap: 2,
               }}>
-              <span style={{ fontSize: 18, fontWeight: 600, fontFamily: 'var(--font-mono)' }}>{c}</span>
+              <span style={{ fontSize: 18, fontWeight: 600 }}>{c}</span>
               <span style={{ fontSize: 11, opacity: 0.7 }}>{allCurrencies.find(x => x.code === c).name}</span>
             </button>
           ))}
@@ -151,7 +151,7 @@ window.FC.OnboardingScreen = function OnboardingScreen({ onNav }) {
 
       <div className="fc-card" style={{ padding: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-          <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>Active currencies</div>
+          <div className="fc-eyebrow">Active currencies</div>
           <span className="tabular" style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{active.size} selected</span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
@@ -168,9 +168,9 @@ window.FC.OnboardingScreen = function OnboardingScreen({ onNav }) {
                 <input type="checkbox" checked={isActive} disabled={isBase}
                   onChange={() => toggle(c.code)}
                   style={{ accentColor: 'var(--accent)', width: 14, height: 14 }} />
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, fontWeight: 600, width: 38 }}>{c.code}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, width: 38 }}>{c.code}</span>
                 <span style={{ fontSize: 13, flex: 1 }}>{c.name}</span>
-                {isBase && <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.4px', color: 'var(--accent)' }}>BASE</span>}
+                {isBase && <span className="fc-eyebrow">Base</span>}
                 <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{c.region}</span>
               </label>
             );
@@ -178,7 +178,7 @@ window.FC.OnboardingScreen = function OnboardingScreen({ onNav }) {
         </div>
         <div style={{ marginTop: 14, padding: 12, background: 'var(--surface-sunken)', borderRadius: 8, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
           <Icon name="info" size={12} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 6 }} />
-          FX rates from <span style={{ fontFamily: 'var(--font-mono)' }}>frankfurter.app</span> (ECB-based, free). Every cross-currency transaction snapshots the rate at its date so historical net worth stays stable.
+          FX rates come from a starter table stored on this device; nothing is fetched. Every cross-currency transaction snapshots the rate at its date so historical net worth stays stable.
         </div>
       </div>
 
@@ -220,12 +220,10 @@ window.FC.CardsScreen = function CardsScreen({ blurred, data }) {
             <Icon name="plus" size={14} /> Add card
           </button>
         </div>
-        <div className="fc-card" style={{ padding: 48, textAlign: 'center' }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>💳</div>
-          <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 6, fontFamily: 'var(--font-display)' }}>Add a card</div>
-          <div style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
-            {accounts.length ? 'Link a debit or credit card to one of your accounts.' : 'Add an account first, then attach cards to it.'}
-          </div>
+        <div className="fc-card">
+          <EmptyState icon="credit-card" title="Add a card"
+            detail={accounts.length ? 'Link a debit or credit card to one of your accounts.' : 'Add an account first, then attach cards to it.'}
+            action={{ label: 'Add card', onClick: () => window.dispatchEvent(new CustomEvent('fc:edit-card')) }} />
         </div>
       </div>
     );
@@ -259,7 +257,7 @@ window.FC.CardsScreen = function CardsScreen({ blurred, data }) {
       {credit.length > 0 && (
         <div className="fc-card" style={{ padding: 24, display: 'flex', gap: 32, alignItems: 'flex-start' }}>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>Pending credit liability</div>
+            <div className="fc-eyebrow">Pending credit liability</div>
             <MoneyDisplay amount={-totalLiab} currency={baseCurrency} size="display" colorize blurred={blurred} />
             <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 6 }}>
               {settlementAccount()
@@ -268,12 +266,12 @@ window.FC.CardsScreen = function CardsScreen({ blurred, data }) {
             </div>
           </div>
           <div style={{ width: 360 }}>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 10 }}>Upcoming settlements</div>
+            <div className="fc-eyebrow" style={{ marginBottom: 10 }}>Upcoming settlements</div>
             {credit.map(c => (
               <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderTop: '1px solid var(--border)' }}>
                 <CardChip kind={c.network} small />
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 13, fontWeight: 500 }}>{c.name || 'Card'} {c.last4 ? '•• ' + c.last4 : ''}</div>
+                  <div style={{ fontSize: 13, fontWeight: 500 }}>{c.name || 'Card'} {c.last4 ? <span className="fc-code">{'\u2022\u2022 ' + c.last4}</span> : ''}</div>
                   <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
                     {c.dueDate ? window.FC.localDate(c.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}
                     {c.statementDate ? ' · cycle ends ' + window.FC.localDate(c.statementDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}
@@ -312,7 +310,6 @@ function CardChip({ kind, small }) {
       width: small ? 32 : 44, height: small ? 22 : 28,
       borderRadius: 4, background: colors[kind] || 'var(--surface-sunken)',
       color: '#fff', fontSize: small ? 9 : 11, fontWeight: 700, letterSpacing: '0.04em',
-      fontFamily: 'var(--font-mono)',
     }}>{labels[kind]}</span>
   );
 }
@@ -331,11 +328,6 @@ function CreditCardTile({ card, blurred, baseCurrency }) {
       border: '1px solid var(--border)',
       cursor: 'pointer',
     }}>
-      <div style={{
-        position: 'absolute', inset: 0,
-        background: 'radial-gradient(ellipse at top right, var(--accent-tint), transparent 60%)',
-        opacity: 0.25, pointerEvents: 'none',
-      }} />
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', position: 'relative' }}>
         <div>
           <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: '-0.005em' }}>{card.name}</div>
@@ -344,7 +336,7 @@ function CreditCardTile({ card, blurred, baseCurrency }) {
         <CardChip kind={card.network} />
       </div>
       <div style={{ flex: 1 }} />
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 15, letterSpacing: '0.18em', opacity: 0.85 }}>•••• •••• •••• {card.last4}</div>
+      <div className="fc-code" style={{ fontSize: 15, letterSpacing: '0.18em', opacity: 0.85 }}>{'\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 '}{card.last4}</div>
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <div>
           <div style={{ fontSize: 9, opacity: 0.55, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>Cycle spend</div>
@@ -383,11 +375,11 @@ function DebitCardTile({ card, blurred, baseCurrency }) {
       onClick={() => window.dispatchEvent(new CustomEvent('fc:edit-card', { detail: { id: card.id } }))}>
       <CardChip kind={card.network} />
       <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 14, fontWeight: 600 }}>{card.name} <span style={{ color: 'var(--text-tertiary)', fontWeight: 500, fontFamily: 'var(--font-mono)' }}>•• {card.last4}</span></div>
+        <div style={{ fontSize: 14, fontWeight: 600 }}>{card.name} <span className="fc-code" style={{ color: 'var(--text-tertiary)', fontWeight: 500 }}>{'\u2022\u2022 '}{card.last4}</span></div>
         <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{card.accountName} · settles instantly</div>
       </div>
       <div style={{ textAlign: 'right' }}>
-        <div style={{ fontSize: 10, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase' }}>This month</div>
+        <div className="fc-eyebrow">This month</div>
         <MoneyDisplay amount={-(card.cycleSpend || 0)} currency={currency} size="body" colorize blurred={blurred} />
       </div>
     </div>
@@ -408,7 +400,7 @@ window.FC.ImportScreen = function ImportScreen({ data, blurred }) {
         <div>
           <h1 style={{ margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>Import review</h1>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-            <span style={{ fontFamily: 'var(--font-mono)' }}>{s.file}</span> · {s.bank} · {s.rows} rows
+            <span className="fc-code">{s.file}</span> · {s.bank} · {s.rows} rows
           </div>
         </div>
         <div style={{ flex: 1 }} />
@@ -464,7 +456,7 @@ window.FC.ImportScreen = function ImportScreen({ data, blurred }) {
           }}>
             <input type="checkbox" defaultChecked={r.status !== 'duplicate'} style={{ accentColor: 'var(--accent)' }} />
             <span className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{r.date.slice(5)}</span>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.desc}</span>
+            <span className="fc-code" style={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.desc}</span>
             <span style={{ textAlign: 'right' }}>
               <MoneyDisplay amount={r.amount} currency="EUR" size="body" colorize blurred={blurred} />
             </span>
@@ -527,10 +519,10 @@ window.FC.SimulatorScreen = function SimulatorScreen({ data, blurred, displayFon
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <h1 style={{ margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>Can I afford this?</h1>
-        <div className="fc-card" style={{ padding: 48, textAlign: 'center' }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>💸</div>
-          <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 6, fontFamily: 'var(--font-display)' }}>Add an account first</div>
-          <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 18 }}>The simulator needs at least one account to run hypotheticals against.</div>
+        {/* EmptyState's action is a button; this one navigates, so it stays a link. */}
+        <div className="fc-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingBottom: 'var(--sp-8)' }}>
+          <EmptyState icon="wallet" title="Add an account first"
+            detail="The simulator needs at least one account to run hypotheticals against." style={{ paddingBottom: 'var(--sp-3)' }} />
           <a href="accounts.html" className="fc-btn fc-btn-primary" style={{ textDecoration: 'none' }}>
             <Icon name="plus" size={14} /> Add account
           </a>
@@ -551,11 +543,11 @@ window.FC.SimulatorScreen = function SimulatorScreen({ data, blurred, displayFon
         <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>Simulate a purchase against your forecast and goals.</div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20, alignItems: 'flex-start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, alignItems: 'flex-start' }}>
         {/* Form */}
         <div className="fc-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <label style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>Amount</label>
+            <label className="fc-eyebrow">Amount</label>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 6 }}>
               <span style={{ fontSize: 24, color: 'var(--text-tertiary)' }}>€</span>
               <input type="number" value={amount} onChange={e => setAmount(+e.target.value || 0)}
@@ -624,10 +616,10 @@ window.FC.SimulatorScreen = function SimulatorScreen({ data, blurred, displayFon
                 background: safe ? 'var(--positive)' : 'var(--negative)',
                 color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
-                <Icon name={safe ? 'check' : 'alert'} size={18} />
+                <Icon name={safe ? 'check' : 'alert'} size={20} />
               </div>
               <div>
-                <div style={{ fontSize: 20, fontWeight: 600, color: safe ? 'var(--positive)' : 'var(--negative)', letterSpacing: '-0.01em' }}>
+                <div style={{ fontSize: 20, fontWeight: 600, color: safe ? 'var(--positive-ink)' : 'var(--negative-ink)', letterSpacing: '-0.01em' }}>
                   {safe ? 'You can afford this.' : 'Not without trade-offs.'}
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
@@ -635,13 +627,13 @@ window.FC.SimulatorScreen = function SimulatorScreen({ data, blurred, displayFon
                 </div>
               </div>
             </div>
-            <div style={{ height: 90, background: 'var(--surface)', borderRadius: 8, padding: 12, position: 'relative', overflow: 'hidden' }}>
+            <div style={{ height: 90, background: 'var(--surface)', borderRadius: 'var(--r-card-in-16)', padding: 12, position: 'relative', overflow: 'hidden' }}>
               <ForecastMini blurred={blurred} amount={amount} />
             </div>
           </div>
 
           <div className="fc-card" style={{ padding: 20 }}>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 12 }}>Impact on goals</div>
+            <div className="fc-eyebrow" style={{ marginBottom: 12 }}>Impact on goals</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {goalsImpact.map(g => {
                 const hasContrib = g.contribMonthly > 0;
@@ -660,7 +652,7 @@ window.FC.SimulatorScreen = function SimulatorScreen({ data, blurred, displayFon
                           : <>No monthly contribution set</>}
                       </div>
                     </div>
-                    <span className="tabular" style={{ fontSize: 12, fontWeight: 600, color: 'var(--warning)' }}>
+                    <span className="tabular" style={{ fontSize: 12, fontWeight: 600, color: 'var(--warning-ink)' }}>
                       {hasContrib ? '+' + slip + 'd' : '—'}
                     </span>
                   </div>
@@ -676,12 +668,9 @@ window.FC.SimulatorScreen = function SimulatorScreen({ data, blurred, displayFon
               onClick={() => {
                 const name = prompt('Name this scenario:', `${formatMoney(amount, 'EUR')} on ${date}`);
                 if (!name) return;
-                const key = 'fc.simulator.scenarios';
-                let saved = [];
-                try { saved = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { saved = []; }
-                saved.push({ name, amount, from, date, recurring, savedAt: new Date().toISOString() });
-                localStorage.setItem(key, JSON.stringify(saved));
-                alert(`Saved "${name}". ${saved.length} scenario${saved.length === 1 ? '' : 's'} stored.`);
+                window.FCStore.create('simScenarios', { name, amount, from, date, recurring, savedAt: new Date().toISOString() });
+                const count = window.FCStore.list('simScenarios').length;
+                alert(`Saved "${name}". ${count} scenario${count === 1 ? '' : 's'} stored.`);
               }}
             >Save scenario</button>
             <button

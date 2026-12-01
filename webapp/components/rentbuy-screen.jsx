@@ -4,7 +4,7 @@
 // data once, to prefill (rent, apport, currency), then the controls own the
 // state. The single write path is "turn the down payment into a goal".
 
-var { Icon, formatMoney } = window.FC;
+var { Icon, formatMoney, Segmented } = window.FC;
 
 // Fields shown per preset, in display order. Keeping this as data rather than
 // two hand-written forms means the France branch cannot drift out of sync with
@@ -147,15 +147,13 @@ window.FC.RentBuyScreen = function RentBuyScreen({ data, blurred, displayFont })
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 8 }}>
-        <PresetTab active={preset === 'generic'} onClick={() => switchPreset('generic')} label="Generic" />
-        <PresetTab active={preset === 'france'} onClick={() => switchPreset('france')} label="France (2026)" />
-      </div>
+      <Segmented label="Preset" value={preset} onChange={switchPreset} style={{ alignSelf: 'flex-start' }}
+        options={[{ value: 'generic', label: 'Generic' }, { value: 'france', label: 'France (2026)' }]} />
 
       {/* Wrapping flex rather than a fixed two-column grid: the inputs card keeps
           its natural width until the viewport can no longer hold both columns,
           then the results stack underneath. No media query needed. */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
         {/* ── Inputs ─────────────────────────────────────────── */}
         <div className="fc-card" style={{
           flex: '1 1 300px', maxWidth: 420, minWidth: 0,
@@ -168,7 +166,7 @@ window.FC.RentBuyScreen = function RentBuyScreen({ data, blurred, displayFont })
 
           {preset === 'france' && (
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-              <label style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
+              <label className="fc-eyebrow">
                 Enveloppe d'investissement
               </label>
               <select value={wrapper} onChange={(e) => setWrapper(e.target.value)} className="fc-input" style={{ marginTop: 6, width: '100%' }}>
@@ -186,7 +184,7 @@ window.FC.RentBuyScreen = function RentBuyScreen({ data, blurred, displayFont })
         </div>
 
         {/* ── Results ────────────────────────────────────────── */}
-        <div style={{ flex: '3 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div style={{ flex: '3 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Verdict result={result} money={money} years={inputs.horizonYears}
             blurred={blurred} displayFont={displayFont} />
 
@@ -211,7 +209,7 @@ window.FC.RentBuyScreen = function RentBuyScreen({ data, blurred, displayFont })
               <button className="fc-btn fc-btn-primary" onClick={createGoal}>
                 <Icon name="target" size={14} /> Turn the up-front cash into a goal
               </button>
-              {goalMsg && <span style={{ fontSize: 12, color: 'var(--positive)' }}>{goalMsg}</span>}
+              {goalMsg && <span className="fc-rise" style={{ fontSize: 12, color: 'var(--positive-ink)' }}>{goalMsg}</span>}
             </div>
           </div>
 
@@ -236,17 +234,6 @@ window.FC.RentBuyScreen = function RentBuyScreen({ data, blurred, displayFont })
 };
 
 // ────────────────────────────────────────────────────────────
-
-function PresetTab({ active, onClick, label }) {
-  return (
-    <button onClick={onClick} style={{
-      padding: '7px 14px', borderRadius: 999, cursor: 'pointer', fontSize: 12, fontWeight: 600,
-      border: '1px solid ' + (active ? 'var(--accent)' : 'var(--border)'),
-      background: active ? 'var(--accent-tint)' : 'transparent',
-      color: active ? 'var(--accent)' : 'var(--text-secondary)',
-    }}>{label}</button>
-  );
-}
 
 function SliderRow({ field, value, currency, onChange }) {
   const shown = field.kind === 'pct' ? (value * 100).toFixed(field.step < 0.001 ? 2 : 1) + '%'
@@ -306,7 +293,7 @@ function MarketSources() {
         <Icon name="info" size={14} />
         Where these numbers come from
       </button>
-      <div style={{ fontSize: 11, color: stale ? 'var(--warning)' : 'var(--text-tertiary)', marginTop: 6 }}>
+      <div style={{ fontSize: 11, color: stale ? 'var(--warning-ink)' : 'var(--text-tertiary)', marginTop: 6 }}>
         {stale
           ? 'Last checked ' + age + ' months ago. Re-read them before you trust a verdict.'
           : 'Last checked ' + m.asOf + '.'}
@@ -330,28 +317,32 @@ function MarketSources() {
   );
 }
 
+// The answer is the gap: who wins and by how much. The two net worths it is
+// the difference of sit underneath, smaller.
 function Verdict({ result, money, years, blurred, displayFont }) {
   const wins = result.verdict;
-  const tone = wins === 'even' ? 'var(--text-secondary)' : wins === 'buy' ? 'var(--positive)' : 'var(--accent)';
   const headline = wins === 'even' ? 'Too close to call'
     : wins === 'buy' ? 'Buying comes out ahead' : 'Renting + investing comes out ahead';
   const buyNW = result.buy.length ? result.buy[result.buy.length - 1].netWorth : 0;
   const rentNW = result.rent.length ? result.rent[result.rent.length - 1].netWorth : 0;
 
   return (
-    <div className="fc-card" style={{ padding: 'clamp(16px, 3vw, 24px)', minWidth: 0, filter: blurred ? 'blur(6px)' : undefined }}>
-      <div style={{ fontSize: 11, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--text-tertiary)', fontWeight: 600 }}>
+    <div className="fc-card" data-testid="rentbuy-verdict" style={{ padding: 'clamp(16px, 3vw, 24px)', minWidth: 0, filter: blurred ? 'blur(6px)' : undefined }}>
+      <div className="fc-eyebrow">
         After {years} years
       </div>
-      <div style={{ fontSize: 'clamp(19px, 3.2vw, 24px)', lineHeight: 1.25, fontWeight: 600, color: tone, marginTop: 6, fontFamily: displayFont ? 'var(--font-display)' : undefined }}>
-        {headline}
+      <div style={{ fontSize: 'var(--fs-h3)', lineHeight: 'var(--lh-h3)', fontWeight: 600, marginTop: 8 }}>
+        {headline}{wins === 'even' ? '' : ' by'}
+      </div>
+      <div className="display-font" data-testid="rentbuy-delta" style={{ fontSize: 'clamp(36px, 10vw, var(--fs-hero))', lineHeight: 'var(--lh-hero)', marginTop: 4 }}>
+        {money(Math.abs(result.delta))}
       </div>
       <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
         {wins === 'even'
-          ? 'The gap is ' + money(Math.abs(result.delta)) + ', inside the ' + money(result.band) + ' margin this model can actually resolve.'
-          : 'By ' + money(Math.abs(result.delta)) + '.'}
+          ? 'That gap is inside the ' + money(result.band) + ' margin this model can actually resolve.'
+          : 'The gap between what each path is worth if you cashed out after ' + years + ' years.'}
       </div>
-      <div style={{ display: 'flex', gap: 'clamp(18px, 4vw, 32px)', marginTop: 18, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 'clamp(18px, 4vw, 32px)', marginTop: 16, flexWrap: 'wrap' }}>
         <Big label="Buy" value={money(buyNW)} />
         <Big label="Rent + invest" value={money(rentNW)} />
       </div>
@@ -362,8 +353,8 @@ function Verdict({ result, money, years, blurred, displayFont }) {
 function Big({ label, value }) {
   return (
     <div>
-      <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>{label}</div>
-      <div className="tabular" style={{ fontSize: 'clamp(20px, 3.6vw, 26px)', fontWeight: 600, letterSpacing: '-0.02em', marginTop: 2 }}>{value}</div>
+      <div className="fc-eyebrow">{label}</div>
+      <div data-testid="rentbuy-side" style={{ fontSize: 'var(--fs-h2)', lineHeight: 'var(--lh-h2)', fontWeight: 600, marginTop: 2 }}>{value}</div>
     </div>
   );
 }

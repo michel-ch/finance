@@ -40,6 +40,10 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
   const [isRecurring, setIsRecurring] = R.useState(false);
   const [recurringFreq, setRecurringFreq] = R.useState('monthly');
   const [error, setError] = R.useState('');
+  // One save per open: a double click or Enter+click in the same frame both
+  // reach handleSubmit before React re-renders, so state alone cannot stop it.
+  const savingRef = R.useRef(false);
+  const [saving, setSaving] = R.useState(false);
 
   // Original bank text of the row being edited (set once, at open, from
   // descriptionOriginal/merchant/description — never from the form fields,
@@ -54,7 +58,6 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
   const [categories, setCategories] = R.useState([]);
   const [recentCategoryIds, setRecentCategoryIds] = R.useState([]);
   const [activeCurrencies, setActiveCurrencies] = R.useState(['EUR']);
-  const [showCurrencyPicker, setShowCurrencyPicker] = R.useState(false);
 
   // Listen for the global event.
   R.useEffect(function () {
@@ -99,6 +102,8 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
     setRecentCategoryIds(recent);
     setActiveCurrencies(profile.activeCurrencies || ['EUR']);
     setError('');
+    savingRef.current = false;
+    setSaving(false);
 
     if (id) {
       const tx = FC ? FC.get('transactions', id) : null;
@@ -170,8 +175,28 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
 
   function close() { setOpen(false); }
 
-  function handleSubmit(e) {
+  // Delete from the sheet (handoff footer: Delete left, on edit). A transfer
+  // takes its paired leg with it, the same way saving one as non-transfer does.
+  function removeTransaction() {
+    const FC = window.FCStore;
+    if (!editId || !FC || savingRef.current) return;
+    if (!confirm('Delete this transaction? This cannot be undone.')) return;
+    savingRef.current = true;
+    const row = FC.get('transactions', editId);
+    const pairId = row && row.transferPairId;
+    if (pairId) {
+      FC.list('transactions').forEach(function (t) {
+        if (t.transferPairId === pairId && t.id !== editId) FC.remove('transactions', t.id);
+      });
+    }
+    FC.remove('transactions', editId);
+    setOpen(false);
+    window.dispatchEvent(new CustomEvent('fc:tx-saved', { detail: { message: 'Transaction deleted' } }));
+  }
+
+  function saveTransaction(e) {
     if (e && e.preventDefault) e.preventDefault();
+    if (savingRef.current) return;
 
     const numeric = parseManualAmount(amount);
     if (!isFinite(numeric) || numeric <= 0) { setError('Amount must be a positive number.'); return; }
@@ -182,6 +207,8 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
 
     const FC = window.FCStore;
     if (!FC) { setError('Store unavailable.'); return; }
+    savingRef.current = true;
+    setSaving(true);
     const profile = (window.FCAuth && window.FCAuth.currentProfile()) || {};
     const baseCurrency = profile.baseCurrency || 'EUR';
 
@@ -318,8 +345,23 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
     }
 
     setOpen(false);
-    window.dispatchEvent(new CustomEvent('fc:tx-saved'));
+    window.dispatchEvent(new CustomEvent('fc:tx-saved', { detail: { message: editId ? 'Transaction updated' : 'Transaction added' } }));
   }
+
+  // If the store refuses a write, the one-shot guard is released and the form
+  // says so: without this the Save button stayed dead until the sheet reopened.
+  function releasing(write) {
+    return function (e) {
+      try { write(e); }
+      catch (err) {
+        savingRef.current = false;
+        setSaving(false);
+        setError(window.FC.SAVE_FAILED);
+      }
+    };
+  }
+  const handleSubmit = releasing(saveTransaction);
+  const handleDelete = releasing(removeTransaction);
 
   // Other rows from the same seller, recomputed whenever the editor is open
   // on an existing row (cheap: it's a filter over the ledger, not a store write).
@@ -342,7 +384,7 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
       onClick={close}
       style={{
         position: 'fixed', inset: 0, zIndex: 100,
-        background: 'rgba(0,0,0,0.5)',
+        background: 'var(--scrim)',
         display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
         padding: '6vh 16px',
         overflowY: 'auto',
@@ -354,8 +396,9 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
         aria-modal="true"
         aria-label={editId ? 'Edit transaction' : 'Add transaction'}
         style={{
-          width: '100%', maxWidth: 520,
-          background: 'var(--surface-raised)',
+          width: '100%', maxWidth: 560,
+          background: 'var(--surface-modal)',
+          backdropFilter: 'blur(var(--blur))', WebkitBackdropFilter: 'blur(var(--blur))',
           color: 'var(--text-primary)',
           border: '1px solid var(--border)',
           borderRadius: 'var(--r-modal)',
@@ -384,7 +427,7 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
             style={{ width: 32, height: 32, padding: 0 }}
             aria-label="Close"
           >
-            <Icon name="plus" size={16} color="currentColor" strokeWidth={1.75} />
+            <Icon name="x" size={16} color="currentColor" strokeWidth={1.75} />
           </button>
         </div>
 
@@ -402,20 +445,26 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
                 overflow: 'visible',
                 position: 'relative',
               }}>
-                <button
-                  type="button"
-                  onClick={function () { setSign(function (s) { return s === '-' ? '+' : '-'; }); }}
-                  title={sign === '-' ? 'Expense — click to flip to income' : 'Income — click to flip to expense'}
-                  style={{
-                    padding: '0 14px',
-                    color: sign === '-' ? 'var(--negative)' : 'var(--positive)',
-                    fontSize: 22, fontWeight: 600,
-                    borderRight: '1px solid var(--border)',
-                    background: 'transparent',
-                  }}
-                >
-                  {sign}
-                </button>
+                {/* −/+ segmented (handoff): expense or income, never a mystery toggle. */}
+                <div role="group" aria-label="Expense or income" style={{
+                  display: 'flex', alignSelf: 'center', marginLeft: 8, padding: 2, gap: 2,
+                  background: 'var(--surface-sunken)', borderRadius: 'var(--r-btn)', flex: 'none',
+                }}>
+                  {[['-', 'Expense'], ['+', 'Income']].map(function (opt) {
+                    const on = sign === opt[0];
+                    return (
+                      <button key={opt[0]} type="button" onClick={function () { setSign(opt[0]); }} title={opt[1]}
+                        aria-pressed={on}
+                        style={{
+                          width: 32, height: 32, borderRadius: 'calc(var(--r-btn) - 2px)',
+                          fontSize: 18, fontWeight: 600, lineHeight: '32px',
+                          background: on ? 'var(--surface)' : 'transparent',
+                          color: on ? (opt[0] === '-' ? 'var(--text-primary)' : 'var(--positive-ink)') : 'var(--text-tertiary)',
+                          boxShadow: on ? 'var(--shadow-card)' : 'none',
+                        }}>{opt[0]}</button>
+                    );
+                  })}
+                </div>
                 <input
                   className="tabular"
                   inputMode="decimal"
@@ -424,69 +473,33 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
                   onChange={function (e) { setAmount(e.target.value); }}
                   autoFocus
                   style={{
-                    flex: 1,
-                    fontSize: 28, fontWeight: 600,
-                    letterSpacing: '-0.01em',
-                    padding: '12px 4px',
+                    flex: 1, minWidth: 0,
+                    fontSize: 48, lineHeight: '52px', fontWeight: 'var(--weight-display)',
+                    fontFamily: 'var(--font-display)',
+                    letterSpacing: 'var(--tracking-display)',
+                    padding: '8px 10px',
                     background: 'transparent', border: 'none', outline: 'none',
                     color: 'var(--text-primary)',
                   }}
                 />
-                <button
-                  type="button"
-                  onClick={function () { setShowCurrencyPicker(function (v) { return !v; }); }}
-                  className="tabular"
+                <select
+                  className="fc-input tabular"
+                  aria-label="Currency"
+                  value={currency}
+                  onChange={function (e) { setCurrency(e.target.value); }}
                   style={{
-                    padding: '0 14px',
-                    fontSize: 13, fontWeight: 600,
-                    color: 'var(--text-secondary)',
-                    background: 'var(--surface-sunken)',
-                    borderLeft: '1px solid var(--border)',
-                    display: 'flex', alignItems: 'center', gap: 6,
+                    width: 'auto', alignSelf: 'center', marginRight: 8, height: 32,
+                    fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', flex: 'none',
                   }}
                 >
-                  {currency}
-                  <Icon name="chevron-down" size={12} />
-                </button>
-                {showCurrencyPicker && (
-                  <>
-                    <div
-                      onClick={function () { setShowCurrencyPicker(false); }}
-                      style={{ position: 'fixed', inset: 0, zIndex: 9 }}
-                    />
-                    <div className="fc-card" style={{
-                      position: 'absolute', right: 0, top: '100%', marginTop: 4,
-                      background: 'var(--surface)',
-                      boxShadow: 'var(--shadow-modal)',
-                      padding: 4, minWidth: 120, zIndex: 10,
-                    }}>
-                      {activeCurrencies.map(function (c) {
-                        return (
-                          <button
-                            key={c}
-                            type="button"
-                            onClick={function () { setCurrency(c); setShowCurrencyPicker(false); }}
-                            className="tabular"
-                            style={{
-                              display: 'block', width: '100%',
-                              padding: '7px 10px', borderRadius: 6,
-                              textAlign: 'left', fontSize: 13,
-                              background: c === currency ? 'var(--accent-tint)' : 'transparent',
-                              color: c === currency ? 'var(--accent)' : 'var(--text-primary)',
-                              fontWeight: 500,
-                            }}
-                          >
-                            {c}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </>
-                )}
+                  {(activeCurrencies.indexOf(currency) < 0 ? [currency].concat(activeCurrencies) : activeCurrencies).map(function (c) {
+                    return <option key={c} value={c}>{c}</option>;
+                  })}
+                </select>
               </div>
             </div>
 
-            {/* Date + Account row */}
+            {/* Two-column grid (handoff): Date, Account, Merchant, Card. */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div>
                 <Label>Date</Label>
@@ -514,38 +527,34 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
                   })}
                 </select>
               </div>
-            </div>
-
-            {/* Card (only if account has cards) */}
-            {accountCards.length > 0 && (
-              <div>
-                <Label>Card</Label>
-                <select
+              <div style={{ gridColumn: accountCards.length > 0 ? 'auto' : '1 / -1' }}>
+                <Label>Merchant / payee</Label>
+                <input
                   className="fc-input"
-                  value={cardId}
-                  onChange={function (e) { setCardId(e.target.value); }}
-                >
-                  <option value="">— None —</option>
-                  {accountCards.map(function (c) {
-                    return (
-                      <option key={c.id} value={c.id}>
-                        {c.name}{c.last4 ? ' •• ' + c.last4 : ''}
-                      </option>
-                    );
-                  })}
-                </select>
+                  placeholder="e.g. Monoprix"
+                  value={merchant}
+                  onChange={function (e) { setMerchant(e.target.value); }}
+                />
               </div>
-            )}
-
-            {/* Merchant */}
-            <div>
-              <Label>Merchant / payee</Label>
-              <input
-                className="fc-input"
-                placeholder="e.g. Monoprix"
-                value={merchant}
-                onChange={function (e) { setMerchant(e.target.value); }}
-              />
+              {accountCards.length > 0 && (
+                <div>
+                  <Label>Card</Label>
+                  <select
+                    className="fc-input"
+                    value={cardId}
+                    onChange={function (e) { setCardId(e.target.value); }}
+                  >
+                    <option value="">— None —</option>
+                    {accountCards.map(function (c) {
+                      return (
+                        <option key={c.id} value={c.id}>
+                          {c.name}{c.last4 ? ' •• ' + c.last4 : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
             </div>
 
             {/* Category */}
@@ -553,11 +562,7 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
               <Label>Category</Label>
               {recentCats.length > 0 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                  <span style={{
-                    fontSize: 10, color: 'var(--text-tertiary)', fontWeight: 600,
-                    letterSpacing: '0.4px', textTransform: 'uppercase',
-                    alignSelf: 'center', marginRight: 2,
-                  }}>Recent</span>
+                  <span className="fc-eyebrow" style={{ alignSelf: 'center', marginRight: 2 }}>Recent</span>
                   {recentCats.map(function (c) {
                     const active = categoryId === c.id;
                     return (
@@ -568,9 +573,7 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
                         style={{
                           padding: '4px 10px', borderRadius: 999,
                           fontSize: 12, fontWeight: 500,
-                          border: '1px solid ' + (active ? 'var(--accent)' : 'var(--border)'),
-                          background: active ? 'var(--accent-tint)' : 'var(--surface-sunken)',
-                          color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                          ...catChipStyle(c, active, 'var(--surface-sunken)'),
                           display: 'inline-flex', alignItems: 'center', gap: 4,
                         }}
                       >
@@ -592,9 +595,7 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
                       style={{
                         padding: '4px 10px', borderRadius: 999,
                         fontSize: 12, fontWeight: 500,
-                        border: '1px solid ' + (active ? 'var(--accent)' : 'var(--border)'),
-                        background: active ? 'var(--accent-tint)' : 'transparent',
-                        color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                        ...catChipStyle(c, active, 'transparent'),
                         display: 'inline-flex', alignItems: 'center', gap: 4,
                       }}
                     >
@@ -611,8 +612,10 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
               </div>
               {editId && categoryId && similarCount > 0 && (
                 <label style={{
-                  display: 'flex', alignItems: 'center', gap: 8, marginTop: 10,
-                  fontSize: 12, color: 'var(--text-secondary)', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', gap: 10, marginTop: 10,
+                  padding: '10px 12px', borderRadius: 'var(--r-btn)',
+                  background: 'var(--accent-soft)', color: 'var(--accent-ink)',
+                  fontSize: 13, fontWeight: 500, cursor: 'pointer',
                 }}>
                   <input
                     type="checkbox"
@@ -654,7 +657,7 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
                           padding: 0, background: 'transparent',
                         }}
                         aria-label={'Remove tag ' + t}
-                      >×</button>
+                      ><Icon name="x" size={12} /></button>
                     </span>
                   );
                 })}
@@ -731,34 +734,22 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
               {isRecurring && (
                 <div style={{ paddingLeft: 32 }}>
                   <Label>Frequency</Label>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    {['daily', 'weekly', 'monthly', 'yearly'].map(function (f) {
-                      const active = recurringFreq === f;
-                      return (
-                        <button
-                          key={f}
-                          type="button"
-                          onClick={function () { setRecurringFreq(f); }}
-                          style={{
-                            flex: 1, padding: '8px 10px', borderRadius: 8,
-                            fontSize: 12, fontWeight: 500,
-                            border: '1px solid ' + (active ? 'var(--accent)' : 'var(--border)'),
-                            background: active ? 'var(--accent-tint)' : 'var(--surface)',
-                            color: active ? 'var(--accent)' : 'var(--text-secondary)',
-                            textTransform: 'capitalize',
-                          }}
-                        >{f}</button>
-                      );
+                  <window.FC.Segmented
+                    label="Frequency"
+                    value={recurringFreq}
+                    onChange={setRecurringFreq}
+                    options={['daily', 'weekly', 'monthly', 'yearly'].map(function (f) {
+                      return { value: f, label: f[0].toUpperCase() + f.slice(1) };
                     })}
-                  </div>
+                  />
                 </div>
               )}
             </div>
 
             {error && (
               <div style={{
-                padding: '8px 12px', borderRadius: 8,
-                background: 'var(--negative-soft)', color: 'var(--negative)',
+                padding: '8px 12px', borderRadius: 'var(--r-sm)',
+                background: 'var(--negative-soft)', color: 'var(--negative-ink)',
                 fontSize: 12, fontWeight: 500,
                 display: 'flex', alignItems: 'center', gap: 8,
               }}>
@@ -775,6 +766,17 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
             background: 'var(--surface)',
             display: 'flex', alignItems: 'center', gap: 8,
           }}>
+            {editId && (
+              <button
+                type="button"
+                onClick={handleDelete}
+                className="fc-btn fc-btn-ghost"
+                style={{ height: 36, color: 'var(--negative-ink)', paddingLeft: 10 }}
+              >
+                <Icon name="trash" size={14} />
+                Delete
+              </button>
+            )}
             <span style={{ flex: 1, fontSize: 11, color: 'var(--text-tertiary)' }}>
               Esc to cancel
             </span>
@@ -787,6 +789,8 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
             <button
               type="submit"
               className="fc-btn fc-btn-primary"
+              disabled={saving}
+              aria-busy={saving || undefined}
               style={{ height: 36 }}
             >
               {editId ? 'Save changes' : 'Add transaction'}
@@ -801,47 +805,41 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
 // ──────────────────────────────────────────────────────────
 // Internal helpers (not exported)
 
+// A category chip: idle in the given background, selected in the category's
+// own colour (soft wash + ink), the accent only when a category has none.
+function catChipStyle(c, active, idleBg) {
+  const hex = c && /^#[0-9a-fA-F]{6}$/.test(c.color || '') ? c.color : null;
+  if (!active) return { border: '1px solid var(--border)', background: idleBg, color: 'var(--text-secondary)' };
+  return hex
+    ? { border: '1px solid ' + hex + '66', background: hex + '2E', color: hex }
+    : { border: '1px solid transparent', background: 'var(--accent-soft)', color: 'var(--accent-ink)' };
+}
+
 function Label(props) {
   return (
-    <label style={{
-      display: 'block',
-      fontSize: 11, fontWeight: 600,
-      letterSpacing: '0.4px', textTransform: 'uppercase',
-      color: 'var(--text-tertiary)',
-      marginBottom: 6,
-    }}>{props.children}</label>
+    <label className="fc-eyebrow" style={{ display: 'block', marginBottom: 6 }}>{props.children}</label>
   );
 }
 
+// A checkbox with a label and hint (handoff: Transfer / Repeats are checkboxes).
+// The whole label is the hit target, so clicking the text toggles it too.
 function Toggle(props) {
   const on = !!props.checked;
   return (
     <label style={{
-      display: 'flex', alignItems: 'center', gap: 12,
+      display: 'flex', alignItems: 'flex-start', gap: 10,
       cursor: 'pointer',
     }}>
-      <span
-        onClick={function () { props.onChange(!on); }}
-        style={{
-          width: 36, height: 20, borderRadius: 999,
-          background: on ? 'var(--accent)' : 'var(--border-strong)',
-          position: 'relative',
-          transition: 'background 150ms var(--ease)',
-          flex: 'none',
-        }}
-      >
-        <span style={{
-          position: 'absolute', top: 2, left: on ? 18 : 2,
-          width: 16, height: 16, borderRadius: '50%',
-          background: '#fff',
-          transition: 'left 150ms var(--ease)',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.25)',
-        }} />
-      </span>
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={function (e) { props.onChange(e.target.checked); }}
+        style={{ accentColor: 'var(--accent)', width: 16, height: 16, marginTop: 2, flex: 'none' }}
+      />
       <span style={{ display: 'flex', flexDirection: 'column' }}>
         <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>{props.label}</span>
         {props.hint && (
-          <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{props.hint}</span>
+          <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{props.hint}</span>
         )}
       </span>
     </label>

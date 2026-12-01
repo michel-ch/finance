@@ -71,5 +71,12 @@ export default defineConfig({
     { name: 'empty-prod',   testMatch: 'empty-prod.spec.mjs',   timeout: 30_000, use: { viewport: wide } },
     { name: 'width-check',  testMatch: 'width-check.spec.mjs',  timeout: 30_000 },
     { name: 'mobile-flows', testMatch: 'mobile-flows.spec.mjs', timeout: 45_000, use: { viewport: mobile } },
+    // Design-system pass (2026-11): one spec per area of the app.
+    { name: 'ui-system',     testMatch: 'ui-system.spec.mjs',     timeout: 45_000, use: { viewport: desktop } },
+    { name: 'ui-home-shell', testMatch: 'ui-home-shell.spec.mjs', timeout: 45_000, use: { viewport: desktop } },
+    { name: 'ui-ledger',     testMatch: 'ui-ledger.spec.mjs',     timeout: 45_000, use: { viewport: desktop } },
+    { name: 'ui-planning',   testMatch: 'ui-planning.spec.mjs',   timeout: 45_000, use: { viewport: desktop } },
+    { name: 'ui-mobile',     testMatch: 'ui-mobile.spec.mjs',     timeout: 45_000, use: { viewport: mobile } },
+    { name: 'ui-flows',      testMatch: 'ui-flows.spec.mjs',      timeout: 60_000, use: { viewport: desktop } },
   ],
 });

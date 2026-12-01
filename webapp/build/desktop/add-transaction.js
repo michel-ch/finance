@@ -42,6 +42,10 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
   const [isRecurring, setIsRecurring] = R.useState(false);
   const [recurringFreq, setRecurringFreq] = R.useState('monthly');
   const [error, setError] = R.useState('');
+  // One save per open: a double click or Enter+click in the same frame both
+  // reach handleSubmit before React re-renders, so state alone cannot stop it.
+  const savingRef = R.useRef(false);
+  const [saving, setSaving] = R.useState(false);
 
   // Original bank text of the row being edited (set once, at open, from
   // descriptionOriginal/merchant/description — never from the form fields,
@@ -56,7 +60,6 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
   const [categories, setCategories] = R.useState([]);
   const [recentCategoryIds, setRecentCategoryIds] = R.useState([]);
   const [activeCurrencies, setActiveCurrencies] = R.useState(['EUR']);
-  const [showCurrencyPicker, setShowCurrencyPicker] = R.useState(false);
 
   // Listen for the global event.
   R.useEffect(function () {
@@ -110,6 +113,8 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
     setRecentCategoryIds(recent);
     setActiveCurrencies(profile.activeCurrencies || ['EUR']);
     setError('');
+    savingRef.current = false;
+    setSaving(false);
     if (id) {
       const tx = FC ? FC.get('transactions', id) : null;
       if (!tx) {
@@ -192,8 +197,32 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
   function close() {
     setOpen(false);
   }
-  function handleSubmit(e) {
+
+  // Delete from the sheet (handoff footer: Delete left, on edit). A transfer
+  // takes its paired leg with it, the same way saving one as non-transfer does.
+  function removeTransaction() {
+    const FC = window.FCStore;
+    if (!editId || !FC || savingRef.current) return;
+    if (!confirm('Delete this transaction? This cannot be undone.')) return;
+    savingRef.current = true;
+    const row = FC.get('transactions', editId);
+    const pairId = row && row.transferPairId;
+    if (pairId) {
+      FC.list('transactions').forEach(function (t) {
+        if (t.transferPairId === pairId && t.id !== editId) FC.remove('transactions', t.id);
+      });
+    }
+    FC.remove('transactions', editId);
+    setOpen(false);
+    window.dispatchEvent(new CustomEvent('fc:tx-saved', {
+      detail: {
+        message: 'Transaction deleted'
+      }
+    }));
+  }
+  function saveTransaction(e) {
     if (e && e.preventDefault) e.preventDefault();
+    if (savingRef.current) return;
     const numeric = parseManualAmount(amount);
     if (!isFinite(numeric) || numeric <= 0) {
       setError('Amount must be a positive number.');
@@ -220,6 +249,8 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
       setError('Store unavailable.');
       return;
     }
+    savingRef.current = true;
+    setSaving(true);
     const profile = window.FCAuth && window.FCAuth.currentProfile() || {};
     const baseCurrency = profile.baseCurrency || 'EUR';
     const acct = accounts.find(function (a) {
@@ -353,8 +384,28 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
       } catch (_) {/* non-blocking */}
     }
     setOpen(false);
-    window.dispatchEvent(new CustomEvent('fc:tx-saved'));
+    window.dispatchEvent(new CustomEvent('fc:tx-saved', {
+      detail: {
+        message: editId ? 'Transaction updated' : 'Transaction added'
+      }
+    }));
   }
+
+  // If the store refuses a write, the one-shot guard is released and the form
+  // says so: without this the Save button stayed dead until the sheet reopened.
+  function releasing(write) {
+    return function (e) {
+      try {
+        write(e);
+      } catch (err) {
+        savingRef.current = false;
+        setSaving(false);
+        setError(window.FC.SAVE_FAILED);
+      }
+    };
+  }
+  const handleSubmit = releasing(saveTransaction);
+  const handleDelete = releasing(removeTransaction);
 
   // Other rows from the same seller, recomputed whenever the editor is open
   // on an existing row (cheap: it's a filter over the ledger, not a store write).
@@ -377,7 +428,7 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
       position: 'fixed',
       inset: 0,
       zIndex: 100,
-      background: 'rgba(0,0,0,0.5)',
+      background: 'var(--scrim)',
       display: 'flex',
       alignItems: 'flex-start',
       justifyContent: 'center',
@@ -393,8 +444,10 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
     "aria-label": editId ? 'Edit transaction' : 'Add transaction',
     style: {
       width: '100%',
-      maxWidth: 520,
-      background: 'var(--surface-raised)',
+      maxWidth: 560,
+      background: 'var(--surface-modal)',
+      backdropFilter: 'blur(var(--blur))',
+      WebkitBackdropFilter: 'blur(var(--blur))',
       color: 'var(--text-primary)',
       border: '1px solid var(--border)',
       borderRadius: 'var(--r-modal)',
@@ -438,7 +491,7 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
     },
     "aria-label": "Close"
   }, /*#__PURE__*/React.createElement(Icon, {
-    name: "plus",
+    name: "x",
     size: 16,
     color: "currentColor",
     strokeWidth: 1.75
@@ -466,23 +519,42 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
       overflow: 'visible',
       position: 'relative'
     }
-  }, /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: function () {
-      setSign(function (s) {
-        return s === '-' ? '+' : '-';
-      });
-    },
-    title: sign === '-' ? 'Expense — click to flip to income' : 'Income — click to flip to expense',
+  }, /*#__PURE__*/React.createElement("div", {
+    role: "group",
+    "aria-label": "Expense or income",
     style: {
-      padding: '0 14px',
-      color: sign === '-' ? 'var(--negative)' : 'var(--positive)',
-      fontSize: 22,
-      fontWeight: 600,
-      borderRight: '1px solid var(--border)',
-      background: 'transparent'
+      display: 'flex',
+      alignSelf: 'center',
+      marginLeft: 8,
+      padding: 2,
+      gap: 2,
+      background: 'var(--surface-sunken)',
+      borderRadius: 'var(--r-btn)',
+      flex: 'none'
     }
-  }, sign), /*#__PURE__*/React.createElement("input", {
+  }, [['-', 'Expense'], ['+', 'Income']].map(function (opt) {
+    const on = sign === opt[0];
+    return /*#__PURE__*/React.createElement("button", {
+      key: opt[0],
+      type: "button",
+      onClick: function () {
+        setSign(opt[0]);
+      },
+      title: opt[1],
+      "aria-pressed": on,
+      style: {
+        width: 32,
+        height: 32,
+        borderRadius: 'calc(var(--r-btn) - 2px)',
+        fontSize: 18,
+        fontWeight: 600,
+        lineHeight: '32px',
+        background: on ? 'var(--surface)' : 'transparent',
+        color: on ? opt[0] === '-' ? 'var(--text-primary)' : 'var(--positive-ink)' : 'var(--text-tertiary)',
+        boxShadow: on ? 'var(--shadow-card)' : 'none'
+      }
+    }, opt[0]);
+  })), /*#__PURE__*/React.createElement("input", {
     className: "tabular",
     inputMode: "decimal",
     placeholder: "0.00",
@@ -493,81 +565,41 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
     autoFocus: true,
     style: {
       flex: 1,
-      fontSize: 28,
-      fontWeight: 600,
-      letterSpacing: '-0.01em',
-      padding: '12px 4px',
+      minWidth: 0,
+      fontSize: 48,
+      lineHeight: '52px',
+      fontWeight: 'var(--weight-display)',
+      fontFamily: 'var(--font-display)',
+      letterSpacing: 'var(--tracking-display)',
+      padding: '8px 10px',
       background: 'transparent',
       border: 'none',
       outline: 'none',
       color: 'var(--text-primary)'
     }
-  }), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    onClick: function () {
-      setShowCurrencyPicker(function (v) {
-        return !v;
-      });
+  }), /*#__PURE__*/React.createElement("select", {
+    className: "fc-input tabular",
+    "aria-label": "Currency",
+    value: currency,
+    onChange: function (e) {
+      setCurrency(e.target.value);
     },
-    className: "tabular",
     style: {
-      padding: '0 14px',
+      width: 'auto',
+      alignSelf: 'center',
+      marginRight: 8,
+      height: 32,
       fontSize: 13,
       fontWeight: 600,
       color: 'var(--text-secondary)',
-      background: 'var(--surface-sunken)',
-      borderLeft: '1px solid var(--border)',
-      display: 'flex',
-      alignItems: 'center',
-      gap: 6
+      flex: 'none'
     }
-  }, currency, /*#__PURE__*/React.createElement(Icon, {
-    name: "chevron-down",
-    size: 12
-  })), showCurrencyPicker && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    onClick: function () {
-      setShowCurrencyPicker(false);
-    },
-    style: {
-      position: 'fixed',
-      inset: 0,
-      zIndex: 9
-    }
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "fc-card",
-    style: {
-      position: 'absolute',
-      right: 0,
-      top: '100%',
-      marginTop: 4,
-      background: 'var(--surface)',
-      boxShadow: 'var(--shadow-modal)',
-      padding: 4,
-      minWidth: 120,
-      zIndex: 10
-    }
-  }, activeCurrencies.map(function (c) {
-    return /*#__PURE__*/React.createElement("button", {
+  }, (activeCurrencies.indexOf(currency) < 0 ? [currency].concat(activeCurrencies) : activeCurrencies).map(function (c) {
+    return /*#__PURE__*/React.createElement("option", {
       key: c,
-      type: "button",
-      onClick: function () {
-        setCurrency(c);
-        setShowCurrencyPicker(false);
-      },
-      className: "tabular",
-      style: {
-        display: 'block',
-        width: '100%',
-        padding: '7px 10px',
-        borderRadius: 6,
-        textAlign: 'left',
-        fontSize: 13,
-        background: c === currency ? 'var(--accent-tint)' : 'transparent',
-        color: c === currency ? 'var(--accent)' : 'var(--text-primary)',
-        fontWeight: 500
-      }
+      value: c
     }, c);
-  }))))), /*#__PURE__*/React.createElement("div", {
+  })))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
       gridTemplateColumns: '1fr 1fr',
@@ -593,7 +625,18 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
       key: a.id,
       value: a.id
     }, a.name, " \xB7 ", a.currency);
-  })))), accountCards.length > 0 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Label, null, "Card"), /*#__PURE__*/React.createElement("select", {
+  }))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      gridColumn: accountCards.length > 0 ? 'auto' : '1 / -1'
+    }
+  }, /*#__PURE__*/React.createElement(Label, null, "Merchant / payee"), /*#__PURE__*/React.createElement("input", {
+    className: "fc-input",
+    placeholder: "e.g. Monoprix",
+    value: merchant,
+    onChange: function (e) {
+      setMerchant(e.target.value);
+    }
+  })), accountCards.length > 0 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Label, null, "Card"), /*#__PURE__*/React.createElement("select", {
     className: "fc-input",
     value: cardId,
     onChange: function (e) {
@@ -606,14 +649,7 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
       key: c.id,
       value: c.id
     }, c.name, c.last4 ? ' •• ' + c.last4 : '');
-  }))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Label, null, "Merchant / payee"), /*#__PURE__*/React.createElement("input", {
-    className: "fc-input",
-    placeholder: "e.g. Monoprix",
-    value: merchant,
-    onChange: function (e) {
-      setMerchant(e.target.value);
-    }
-  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Label, null, "Category"), recentCats.length > 0 && /*#__PURE__*/React.createElement("div", {
+  })))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Label, null, "Category"), recentCats.length > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       flexWrap: 'wrap',
@@ -621,12 +657,8 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
       marginBottom: 8
     }
   }, /*#__PURE__*/React.createElement("span", {
+    className: "fc-eyebrow",
     style: {
-      fontSize: 10,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.4px',
-      textTransform: 'uppercase',
       alignSelf: 'center',
       marginRight: 2
     }
@@ -643,9 +675,7 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
         borderRadius: 999,
         fontSize: 12,
         fontWeight: 500,
-        border: '1px solid ' + (active ? 'var(--accent)' : 'var(--border)'),
-        background: active ? 'var(--accent-tint)' : 'var(--surface-sunken)',
-        color: active ? 'var(--accent)' : 'var(--text-secondary)',
+        ...catChipStyle(c, active, 'var(--surface-sunken)'),
         display: 'inline-flex',
         alignItems: 'center',
         gap: 4
@@ -670,9 +700,7 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
         borderRadius: 999,
         fontSize: 12,
         fontWeight: 500,
-        border: '1px solid ' + (active ? 'var(--accent)' : 'var(--border)'),
-        background: active ? 'var(--accent-tint)' : 'transparent',
-        color: active ? 'var(--accent)' : 'var(--text-secondary)',
+        ...catChipStyle(c, active, 'transparent'),
         display: 'inline-flex',
         alignItems: 'center',
         gap: 4
@@ -687,10 +715,14 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
     style: {
       display: 'flex',
       alignItems: 'center',
-      gap: 8,
+      gap: 10,
       marginTop: 10,
-      fontSize: 12,
-      color: 'var(--text-secondary)',
+      padding: '10px 12px',
+      borderRadius: 'var(--r-btn)',
+      background: 'var(--accent-soft)',
+      color: 'var(--accent-ink)',
+      fontSize: 13,
+      fontWeight: 500,
       cursor: 'pointer'
     }
   }, /*#__PURE__*/React.createElement("input", {
@@ -746,7 +778,10 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
         background: 'transparent'
       },
       "aria-label": 'Remove tag ' + t
-    }, "\xD7"));
+    }, /*#__PURE__*/React.createElement(Icon, {
+      name: "x",
+      size: 12
+    })));
   }), /*#__PURE__*/React.createElement("input", {
     placeholder: tags.length === 0 ? 'Add tag and press Enter' : '',
     value: tagDraft,
@@ -825,37 +860,22 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
     style: {
       paddingLeft: 32
     }
-  }, /*#__PURE__*/React.createElement(Label, null, "Frequency"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: 'flex',
-      gap: 6
-    }
-  }, ['daily', 'weekly', 'monthly', 'yearly'].map(function (f) {
-    const active = recurringFreq === f;
-    return /*#__PURE__*/React.createElement("button", {
-      key: f,
-      type: "button",
-      onClick: function () {
-        setRecurringFreq(f);
-      },
-      style: {
-        flex: 1,
-        padding: '8px 10px',
-        borderRadius: 8,
-        fontSize: 12,
-        fontWeight: 500,
-        border: '1px solid ' + (active ? 'var(--accent)' : 'var(--border)'),
-        background: active ? 'var(--accent-tint)' : 'var(--surface)',
-        color: active ? 'var(--accent)' : 'var(--text-secondary)',
-        textTransform: 'capitalize'
-      }
-    }, f);
-  })))), error && /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement(Label, null, "Frequency"), /*#__PURE__*/React.createElement(window.FC.Segmented, {
+    label: "Frequency",
+    value: recurringFreq,
+    onChange: setRecurringFreq,
+    options: ['daily', 'weekly', 'monthly', 'yearly'].map(function (f) {
+      return {
+        value: f,
+        label: f[0].toUpperCase() + f.slice(1)
+      };
+    })
+  }))), error && /*#__PURE__*/React.createElement("div", {
     style: {
       padding: '8px 12px',
-      borderRadius: 8,
+      borderRadius: 'var(--r-sm)',
       background: 'var(--negative-soft)',
-      color: 'var(--negative)',
+      color: 'var(--negative-ink)',
       fontSize: 12,
       fontWeight: 500,
       display: 'flex',
@@ -874,7 +894,19 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
       alignItems: 'center',
       gap: 8
     }
-  }, /*#__PURE__*/React.createElement("span", {
+  }, editId && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: handleDelete,
+    className: "fc-btn fc-btn-ghost",
+    style: {
+      height: 36,
+      color: 'var(--negative-ink)',
+      paddingLeft: 10
+    }
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "trash",
+    size: 14
+  }), "Delete"), /*#__PURE__*/React.createElement("span", {
     style: {
       flex: 1,
       fontSize: 11,
@@ -890,6 +922,8 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
   }, "Cancel"), /*#__PURE__*/React.createElement("button", {
     type: "submit",
     className: "fc-btn fc-btn-primary",
+    disabled: saving,
+    "aria-busy": saving || undefined,
     style: {
       height: 36
     }
@@ -899,54 +933,60 @@ window.FC.AddTransactionModal = function AddTransactionModal() {
 // ──────────────────────────────────────────────────────────
 // Internal helpers (not exported)
 
+// A category chip: idle in the given background, selected in the category's
+// own colour (soft wash + ink), the accent only when a category has none.
+function catChipStyle(c, active, idleBg) {
+  const hex = c && /^#[0-9a-fA-F]{6}$/.test(c.color || '') ? c.color : null;
+  if (!active) return {
+    border: '1px solid var(--border)',
+    background: idleBg,
+    color: 'var(--text-secondary)'
+  };
+  return hex ? {
+    border: '1px solid ' + hex + '66',
+    background: hex + '2E',
+    color: hex
+  } : {
+    border: '1px solid transparent',
+    background: 'var(--accent-soft)',
+    color: 'var(--accent-ink)'
+  };
+}
 function Label(props) {
   return /*#__PURE__*/React.createElement("label", {
+    className: "fc-eyebrow",
     style: {
       display: 'block',
-      fontSize: 11,
-      fontWeight: 600,
-      letterSpacing: '0.4px',
-      textTransform: 'uppercase',
-      color: 'var(--text-tertiary)',
       marginBottom: 6
     }
   }, props.children);
 }
+
+// A checkbox with a label and hint (handoff: Transfer / Repeats are checkboxes).
+// The whole label is the hit target, so clicking the text toggles it too.
 function Toggle(props) {
   const on = !!props.checked;
   return /*#__PURE__*/React.createElement("label", {
     style: {
       display: 'flex',
-      alignItems: 'center',
-      gap: 12,
+      alignItems: 'flex-start',
+      gap: 10,
       cursor: 'pointer'
     }
-  }, /*#__PURE__*/React.createElement("span", {
-    onClick: function () {
-      props.onChange(!on);
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    checked: on,
+    onChange: function (e) {
+      props.onChange(e.target.checked);
     },
     style: {
-      width: 36,
-      height: 20,
-      borderRadius: 999,
-      background: on ? 'var(--accent)' : 'var(--border-strong)',
-      position: 'relative',
-      transition: 'background 150ms var(--ease)',
-      flex: 'none'
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      position: 'absolute',
-      top: 2,
-      left: on ? 18 : 2,
+      accentColor: 'var(--accent)',
       width: 16,
       height: 16,
-      borderRadius: '50%',
-      background: '#fff',
-      transition: 'left 150ms var(--ease)',
-      boxShadow: '0 1px 2px rgba(0,0,0,0.25)'
+      marginTop: 2,
+      flex: 'none'
     }
-  })), /*#__PURE__*/React.createElement("span", {
+  }), /*#__PURE__*/React.createElement("span", {
     style: {
       display: 'flex',
       flexDirection: 'column'
@@ -959,7 +999,7 @@ function Toggle(props) {
     }
   }, props.label), props.hint && /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: 'var(--text-tertiary)'
     }
   }, props.hint)));

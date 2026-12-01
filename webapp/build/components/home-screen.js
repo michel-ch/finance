@@ -1,46 +1,64 @@
 // Generated from webapp/components/home-screen.jsx by tests/build-jsx.mjs. Edit the .jsx, then run `npm run build:jsx` in tests/.
 // Home / Dashboard — desktop.
-// Hero net worth, account row, forecast peek, goals strip, upcoming bills, recent transactions.
+// The savings plan is the hero; net worth and the forecast low sit under it as
+// a KPI strip, then bills, recent transactions, goals and budgets, accounts.
 
 var {
   MoneyDisplay,
   Sparkline,
   StatusPill,
-  ProgressRing,
   Icon,
   Avatar,
   formatMoney,
   ScreenNudge,
-  SavingsPlanCard
+  SavingsPlanCard,
+  EmptyState
 } = window.FC;
 window.FC.HomeScreen = function HomeScreen({
   blurred,
   density,
-  displayFont,
   data,
   onNav
 }) {
   const compact = density === 'compact';
+  const base = data.profile.baseCurrency || 'EUR';
+  // Newest first by date: the store keeps creation order, imports append.
+  const latest = data.transactions.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 5);
+  const attention = data.goals.filter(g => g.status === 'slipping' || g.status === 'off-track').length;
+  const accountCurrencies = new Set(data.accounts.map(a => a.currency || base)).size;
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const viewAll = id => /*#__PURE__*/React.createElement("button", {
+    className: "fc-btn fc-btn-ghost",
+    onClick: () => onNav(id),
+    style: {
+      height: 28,
+      padding: '0 var(--sp-2)',
+      fontSize: 'var(--fs-small)'
+    }
+  }, "View all ", /*#__PURE__*/React.createElement(Icon, {
+    name: "chevron",
+    size: 14
+  }));
   return /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       flexDirection: 'column',
-      gap: compact ? 20 : 28
+      gap: compact ? 'var(--sp-4)' : 'var(--sp-6)'
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
-      alignItems: 'flex-end',
-      gap: 14,
-      marginTop: 6
+      alignItems: 'baseline',
+      gap: 'var(--sp-3)',
+      flexWrap: 'wrap'
     }
   }, /*#__PURE__*/React.createElement("h1", {
     style: {
       margin: 0,
-      fontSize: 28,
-      lineHeight: '36px',
-      fontWeight: 600,
-      letterSpacing: '-0.02em'
+      fontSize: 'var(--fs-h1)',
+      lineHeight: 'var(--lh-h1)',
+      fontWeight: 'var(--fw-semibold)',
+      letterSpacing: 'var(--track-tight)'
     }
   }, (() => {
     const h = new Date().getHours();
@@ -48,158 +66,119 @@ window.FC.HomeScreen = function HomeScreen({
     return greet + ', ' + (data.profile.name || 'there').split(' ')[0];
   })()), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 14,
-      color: 'var(--text-tertiary)',
-      paddingBottom: 6
+      fontSize: 'var(--fs-label)',
+      color: 'var(--text-tertiary)'
     }
   }, new Date().toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric'
-  }), " \xB7 ", new Date().toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit'
   }))), /*#__PURE__*/React.createElement(SavingsPlanCard, {
     data: data,
     blurred: blurred,
     onNav: onNav
-  }), /*#__PURE__*/React.createElement(ScreenNudge, {
+  }), /*#__PURE__*/React.createElement("div", {
+    "data-testid": "home-kpis",
+    style: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+      gap: 'var(--sp-4)'
+    }
+  }, /*#__PURE__*/React.createElement(NetWorthTile, {
+    data: data,
+    blurred: blurred
+  }), /*#__PURE__*/React.createElement(ForecastLowTile, {
+    data: data,
+    blurred: blurred,
+    onNav: onNav
+  })), /*#__PURE__*/React.createElement(ScreenNudge, {
     id: "home",
     data: data,
     onNav: onNav
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-      gap: 20
+      gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+      gap: 'var(--sp-4)',
+      alignItems: 'start'
     }
-  }, /*#__PURE__*/React.createElement(HeroBlock, {
+  }, /*#__PURE__*/React.createElement(Section, {
+    title: "Upcoming bills",
+    subtitle: "Next 30 days",
+    action: viewAll('recurring')
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-card",
+    style: {
+      padding: 'var(--sp-1)'
+    }
+  }, (() => {
+    const upcoming = window.FC.upcomingBills(data.bills, 5, 30);
+    if (!upcoming.length) return /*#__PURE__*/React.createElement(EmptyLine, null, "Nothing due in the next 30 days.");
+    return upcoming.map(bill => /*#__PURE__*/React.createElement(BillRow, {
+      key: bill.id,
+      bill: bill,
+      blurred: blurred
+    }));
+  })())), /*#__PURE__*/React.createElement(Section, {
+    title: "Recent transactions",
+    subtitle: latest.length ? 'Latest ' + latest.length : null,
+    action: viewAll('transactions')
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-card",
+    style: {
+      padding: 'var(--sp-1)'
+    }
+  }, latest.length === 0 && /*#__PURE__*/React.createElement(EmptyState, {
+    icon: "list",
+    title: "No transactions yet",
+    detail: "Add one by hand or import a bank statement.",
+    action: {
+      label: 'Add transaction',
+      onClick: () => window.dispatchEvent(new CustomEvent('fc:add-transaction'))
+    },
+    style: {
+      padding: 'var(--sp-6) var(--sp-4)'
+    }
+  }), latest.map(tx => /*#__PURE__*/React.createElement(TxRowCompact, {
+    key: tx.id,
+    tx: tx,
     data: data,
-    blurred: blurred,
-    displayFont: displayFont
-  }), /*#__PURE__*/React.createElement(ForecastPeekCard, {
-    data: data,
+    blurred: blurred
+  })))), /*#__PURE__*/React.createElement(Section, {
+    title: "Goals & budgets",
+    subtitle: plural(data.goals.length, 'goal', 'goals') + (attention ? ' · ' + attention + (attention === 1 ? ' needs' : ' need') + ' attention' : ''),
+    action: viewAll('goals')
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-card",
+    style: {
+      padding: 'var(--sp-1)'
+    }
+  }, data.goals.length === 0 && (data.budgets || []).length === 0 && /*#__PURE__*/React.createElement(EmptyLine, null, "No goals or budgets yet."), data.goals.slice(0, 3).map(g => /*#__PURE__*/React.createElement(GoalRow, {
+    key: g.id,
+    goal: g,
+    blurred: blurred
+  })), (data.budgets || []).slice(0, 3).map((b, i) => /*#__PURE__*/React.createElement(BudgetStrip, {
+    key: b.id || i,
+    budget: b,
     blurred: blurred,
     onNav: onNav
-  })), /*#__PURE__*/React.createElement(Section, {
+  }))))), /*#__PURE__*/React.createElement(Section, {
     title: "Accounts",
-    subtitle: `${data.accounts.length} accounts · ${data.profile.activeCurrencies.length} currencies`,
-    action: /*#__PURE__*/React.createElement("button", {
-      className: "fc-btn fc-btn-ghost",
-      onClick: () => onNav('accounts'),
-      style: {
-        height: 28,
-        padding: '0 8px',
-        fontSize: 13
-      }
-    }, "View all ", /*#__PURE__*/React.createElement(Icon, {
-      name: "chevron",
-      size: 14
-    }))
-  }, /*#__PURE__*/React.createElement("div", {
+    subtitle: data.accounts.length ? plural(data.accounts.length, 'account', 'accounts') + ' · ' + plural(accountCurrencies, 'currency', 'currencies') : null,
+    action: viewAll('accounts')
+  }, data.accounts.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    className: "fc-card"
+  }, /*#__PURE__*/React.createElement(EmptyLine, null, "No accounts yet.")) : /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-      gap: 12
+      gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+      gap: 'var(--sp-4)'
     }
   }, data.accounts.map(acc => /*#__PURE__*/React.createElement(AccountCard, {
     key: acc.id,
     account: acc,
     blurred: blurred,
     onNav: onNav
-  })))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-      gap: 20
-    }
-  }, /*#__PURE__*/React.createElement(Section, {
-    title: "Goals",
-    subtitle: `${data.goals.length} active${data.goals.filter(g => g.status === 'slipping' || g.status === 'off-track').length ? ' · ' + data.goals.filter(g => g.status === 'slipping' || g.status === 'off-track').length + ' needs attention' : ''}`,
-    action: /*#__PURE__*/React.createElement("button", {
-      className: "fc-btn fc-btn-ghost",
-      onClick: () => onNav('goals'),
-      style: {
-        height: 28,
-        padding: '0 8px',
-        fontSize: 13
-      }
-    }, "View all ", /*#__PURE__*/React.createElement(Icon, {
-      name: "chevron",
-      size: 14
-    }))
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-      gap: 12
-    }
-  }, data.goals.slice(0, 3).map(g => /*#__PURE__*/React.createElement(GoalMiniCard, {
-    key: g.id,
-    goal: g,
-    blurred: blurred
-  })))), /*#__PURE__*/React.createElement(Section, {
-    title: "Upcoming",
-    subtitle: "Next 5 bills",
-    action: /*#__PURE__*/React.createElement("button", {
-      className: "fc-btn fc-btn-ghost",
-      onClick: () => onNav('recurring'),
-      style: {
-        height: 28,
-        padding: '0 8px',
-        fontSize: 13
-      }
-    }, "View all ", /*#__PURE__*/React.createElement(Icon, {
-      name: "chevron",
-      size: 14
-    }))
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "fc-card",
-    style: {
-      padding: 4
-    }
-  }, (() => {
-    const upcoming = window.FC.upcomingBills(data.bills, 5, 30);
-    if (!upcoming.length) return /*#__PURE__*/React.createElement("div", {
-      style: {
-        padding: 16,
-        textAlign: 'center',
-        fontSize: 12,
-        color: 'var(--text-tertiary)'
-      }
-    }, "Nothing due in the next 30 days.");
-    return upcoming.map((bill, i) => /*#__PURE__*/React.createElement(BillRow, {
-      key: bill.id,
-      bill: bill,
-      blurred: blurred,
-      last: i === upcoming.length - 1
-    }));
-  })()))), /*#__PURE__*/React.createElement(Section, {
-    title: "Recent activity",
-    subtitle: "Last 7 days",
-    action: /*#__PURE__*/React.createElement("button", {
-      className: "fc-btn fc-btn-ghost",
-      onClick: () => onNav('transactions'),
-      style: {
-        height: 28,
-        padding: '0 8px',
-        fontSize: 13
-      }
-    }, "View all ", /*#__PURE__*/React.createElement(Icon, {
-      name: "chevron",
-      size: 14
-    }))
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "fc-card",
-    style: {
-      padding: 0,
-      overflow: 'hidden'
-    }
-  }, data.transactions.slice(0, 6).map((tx, i, arr) => /*#__PURE__*/React.createElement(TxRowCompact, {
-    key: tx.id,
-    tx: tx,
-    blurred: blurred,
-    last: i === arr.length - 1
   })))));
 };
 
@@ -214,25 +193,24 @@ function Section({
     style: {
       display: 'flex',
       flexDirection: 'column',
-      gap: 12
+      gap: 'var(--sp-3)'
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       alignItems: 'baseline',
-      gap: 12
+      gap: 'var(--sp-3)'
     }
   }, /*#__PURE__*/React.createElement("h2", {
     style: {
       margin: 0,
-      fontSize: 16,
-      lineHeight: '24px',
-      fontWeight: 600,
-      letterSpacing: '-0.005em'
+      fontSize: 'var(--fs-h3)',
+      lineHeight: 'var(--lh-h3)',
+      fontWeight: 'var(--fw-semibold)'
     }
   }, title), subtitle && /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 12,
+      fontSize: 'var(--fs-caption)',
       color: 'var(--text-tertiary)'
     }
   }, subtitle), /*#__PURE__*/React.createElement("span", {
@@ -241,199 +219,96 @@ function Section({
     }
   }), action), children);
 }
-
-// ── Hero block ──────────────────────────────
-function HeroBlock({
-  data,
-  blurred,
-  displayFont
+function EmptyLine({
+  children
 }) {
-  const positive = data.netWorthDelta > 0;
   return /*#__PURE__*/React.createElement("div", {
-    className: "fc-card",
     style: {
-      padding: 28,
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 12,
-      position: 'relative',
-      overflow: 'hidden',
-      background: 'linear-gradient(135deg, var(--surface) 0%, var(--surface) 60%, var(--accent-tint) 100%)'
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: 8
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.6px',
-      textTransform: 'uppercase'
-    }
-  }, "Net worth \xB7 in EUR"), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 11,
+      padding: 'var(--sp-4)',
+      textAlign: 'center',
+      fontSize: 'var(--fs-small)',
       color: 'var(--text-tertiary)'
     }
-  }, "\xB7"), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)'
-    }
-  }, data.accounts.length, " accounts")), /*#__PURE__*/React.createElement(MoneyDisplay, {
-    amount: data.netWorthBase,
-    currency: "EUR",
-    size: "display",
-    display: displayFont,
-    blurred: blurred
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: 14
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 4,
-      padding: '4px 8px',
-      borderRadius: 6,
-      background: positive ? 'var(--positive-soft)' : 'var(--negative-soft)',
-      color: positive ? 'var(--positive)' : 'var(--negative)',
-      fontSize: 13,
-      fontWeight: 600
-    }
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: positive ? 'arrow-up' : 'arrow-down',
-    size: 12
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "tabular"
-  }, blurred ? '••••' : formatMoney(Math.abs(data.netWorthDelta), 'EUR', {
-    signed: false
-  }))), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 13,
-      color: 'var(--text-secondary)'
-    }
-  }, "vs last month"), /*#__PURE__*/React.createElement("span", {
-    style: {
-      flex: 1
-    }
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: 4
-    }
-  }, /*#__PURE__*/React.createElement(Sparkline, {
-    values: data.netWorthSpark,
-    width: 460,
-    height: 56,
-    blurred: blurred,
-    color: "var(--accent)"
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      marginTop: 6,
-      fontSize: 11,
-      color: 'var(--text-tertiary)'
-    }
-  }, (() => {
-    const fmt = d => d.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric'
-    });
-    const now = new Date();
-    const at = days => {
-      const d = new Date(now);
-      d.setDate(d.getDate() - days);
-      return d;
-    };
-    return [90, 60, 30, 0].map(d => /*#__PURE__*/React.createElement("span", {
-      key: d
-    }, fmt(at(d))));
-  })())));
+  }, children);
 }
 
-// ── Forecast peek card ──────────────────────
-function ForecastPeekCard({
+// ── KPI tiles: eyebrow, one h2 figure, one plain line ──
+const tileStyle = {
+  padding: 'var(--sp-5)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 'var(--sp-1)',
+  textAlign: 'left',
+  minWidth: 0,
+  color: 'inherit'
+};
+const tileMeta = {
+  fontSize: 'var(--fs-small)',
+  lineHeight: 'var(--lh-small)',
+  color: 'var(--text-secondary)',
+  marginTop: 'var(--sp-1)'
+};
+function NetWorthTile({
+  data,
+  blurred
+}) {
+  const base = data.profile.baseCurrency || 'EUR';
+  // A delta needs at least two real points of history; without them there is
+  // nothing to compare against, so say so instead of printing "0.00 vs last month".
+  const hasHistory = (data.netWorthSpark || []).length > 1;
+  const delta = data.netWorthDelta || 0;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "fc-card",
+    "data-testid": "kpi-networth",
+    style: tileStyle
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow"
+  }, "Net worth"), /*#__PURE__*/React.createElement(MoneyDisplay, {
+    amount: data.netWorthBase,
+    currency: base,
+    size: "h2",
+    blurred: blurred
+  }), hasHistory ? /*#__PURE__*/React.createElement("div", {
+    style: tileMeta
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "tabular",
+    style: {
+      color: delta >= 0 ? 'var(--positive-ink)' : 'var(--negative-ink)',
+      fontWeight: 'var(--fw-semibold)'
+    }
+  }, blurred ? '••••' : formatMoney(delta, base, {
+    signed: true
+  })), " vs last month") : /*#__PURE__*/React.createElement("div", {
+    style: tileMeta
+  }, "No history yet"));
+}
+function ForecastLowTile({
   data,
   blurred,
   onNav
 }) {
+  const base = data.profile.baseCurrency || 'EUR';
   const projection = data.forecast && data.forecast.projection || [];
-  const events = data.forecast && data.forecast.events || [];
-  if (!projection.length) {
-    return /*#__PURE__*/React.createElement("button", {
-      className: "fc-card",
-      onClick: () => onNav('forecast'),
-      style: {
-        padding: 24,
-        textAlign: 'left',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-        cursor: 'pointer'
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 11,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.6px',
-        textTransform: 'uppercase'
-      }
-    }, "30-day forecast"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 18,
-        fontWeight: 600,
-        fontFamily: 'var(--font-display)'
-      }
-    }, "Not enough data yet"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 13,
-        color: 'var(--text-secondary)'
-      }
-    }, "Add at least one recurring expense to unlock forecasting."), /*#__PURE__*/React.createElement("div", {
-      style: {
-        marginTop: 'auto',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 4,
-        fontSize: 12,
-        color: 'var(--accent)',
-        fontWeight: 600,
-        paddingTop: 8
-      }
-    }, "Open Forecast ", /*#__PURE__*/React.createElement(Icon, {
-      name: "chevron",
-      size: 14
-    })));
+  const low = projection.length ? projection.reduce((min, p) => p.v < min.v ? p : min, projection[0]) : null;
+  let meta = 'Add a recurring bill or income to project your balance.';
+  let tone = null;
+  if (low) {
+    const lowDate = new Date(data.today);
+    lowDate.setDate(lowDate.getDate() + low.d);
+    meta = 'On ' + lowDate.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric'
+    });
+    tone = low.v < 0 ? 'var(--negative)' : low.v < 1500 ? 'var(--warning)' : 'var(--positive)';
   }
-  // lowest projected balance
-  const low = projection.reduce((min, p) => p.v < min.v ? p : min, projection[0]);
-  const lowDate = new Date(data.today);
-  lowDate.setDate(lowDate.getDate() + low.d);
-  const status = low.v < 0 ? 'off-track' : low.v < 1500 ? 'slipping' : 'on-track';
-  const statusColor = status === 'off-track' ? 'var(--negative)' : status === 'slipping' ? 'var(--warning)' : 'var(--positive)';
   return /*#__PURE__*/React.createElement("button", {
     className: "fc-card",
+    "data-testid": "kpi-forecast",
     onClick: () => onNav('forecast'),
-    style: {
-      padding: 24,
-      textAlign: 'left',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 12,
+    style: Object.assign({}, tileStyle, {
       cursor: 'pointer',
-      position: 'relative',
-      overflow: 'hidden',
-      transition: 'transform 150ms var(--ease), box-shadow 150ms var(--ease)'
-    },
+      transition: 'box-shadow var(--t-fast) var(--ease)'
+    }),
     onMouseEnter: e => {
       e.currentTarget.style.boxShadow = 'var(--shadow-raised)';
     },
@@ -444,140 +319,86 @@ function ForecastPeekCard({
     style: {
       display: 'flex',
       alignItems: 'center',
-      gap: 8
+      gap: 'var(--sp-2)'
     }
-  }, /*#__PURE__*/React.createElement("span", {
+  }, tone && /*#__PURE__*/React.createElement("span", {
+    className: "fc-dot",
     style: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-      background: statusColor
+      background: tone
     }
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.6px',
-      textTransform: 'uppercase'
-    }
-  }, "30-day forecast \xB7 lowest point")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(MoneyDisplay, {
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "fc-eyebrow"
+  }, "Lowest point \xB7 30-day forecast")), low ? /*#__PURE__*/React.createElement(MoneyDisplay, {
     amount: low.v,
-    currency: "EUR",
-    size: "h1",
+    currency: base,
+    size: "h2",
     blurred: blurred
-  }), /*#__PURE__*/React.createElement("div", {
+  }) : /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 13,
-      color: 'var(--text-secondary)',
-      marginTop: 4
+      fontSize: 'var(--fs-h2)',
+      lineHeight: 'var(--lh-h2)',
+      fontWeight: 'var(--fw-semibold)'
     }
-  }, "On ", /*#__PURE__*/React.createElement("strong", {
+  }, "No forecast yet"), /*#__PURE__*/React.createElement("div", {
     style: {
-      color: 'var(--text-primary)'
-    }
-  }, lowDate.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric'
-  })))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: 'auto',
-      position: 'relative'
-    }
-  }, /*#__PURE__*/React.createElement(MiniForecast, {
-    data: data,
-    blurred: blurred,
-    statusColor: statusColor
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
+      ...tileMeta,
       display: 'flex',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingTop: 8,
-      borderTop: '1px solid var(--border)'
+      gap: 'var(--sp-1)'
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 12,
-      color: 'var(--text-secondary)'
+      flex: 1,
+      minWidth: 0
     }
-  }, events.length, " events queued"), /*#__PURE__*/React.createElement("span", {
-    style: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: 4,
-      fontSize: 12,
-      color: 'var(--accent)',
-      fontWeight: 600
-    }
-  }, "Open Forecast ", /*#__PURE__*/React.createElement(Icon, {
+  }, meta), /*#__PURE__*/React.createElement(Icon, {
     name: "chevron",
-    size: 14
-  }))));
+    size: 14,
+    color: "var(--text-tertiary)"
+  })));
 }
-function MiniForecast({
-  data,
-  blurred,
-  statusColor
-}) {
-  const w = 360,
-    h = 64;
-  const hist = data.forecast && data.forecast.history || [];
-  const proj = data.forecast && data.forecast.projection || [];
-  if (!hist.length && !proj.length) return /*#__PURE__*/React.createElement("div", {
-    style: {
-      height: h
-    }
-  });
-  const all = [...hist.slice(-20), ...proj.slice(0, 30)];
-  const split = 20;
-  const min = Math.min(...all.map(p => p.v));
-  const max = Math.max(...all.map(p => p.v));
-  const range = max - min || 1;
-  const xStep = w / (all.length - 1);
-  const ys = all.map(p => h - (p.v - min) / range * (h - 8) - 4);
-  const pastPath = ys.slice(0, split).map((y, i) => `${i === 0 ? 'M' : 'L'}${(i * xStep).toFixed(1)} ${y.toFixed(1)}`).join(' ');
-  const futPath = ys.slice(split - 1).map((y, i) => `${i === 0 ? 'M' : 'L'}${((split - 1 + i) * xStep).toFixed(1)} ${y.toFixed(1)}`).join(' ');
-  return /*#__PURE__*/React.createElement("svg", {
-    width: "100%",
-    height: h,
-    viewBox: `0 0 ${w} ${h}`,
-    preserveAspectRatio: "none",
-    style: {
-      filter: blurred ? 'blur(4px)' : undefined,
-      display: 'block'
-    }
-  }, /*#__PURE__*/React.createElement("line", {
-    x1: (split - 1) * xStep,
-    x2: (split - 1) * xStep,
-    y1: "0",
-    y2: h,
-    stroke: "var(--border)",
-    strokeWidth: "1",
-    strokeDasharray: "2 3"
-  }), /*#__PURE__*/React.createElement("path", {
-    d: pastPath,
-    fill: "none",
-    stroke: "var(--accent)",
-    strokeWidth: "1.75",
-    strokeLinecap: "round"
-  }), /*#__PURE__*/React.createElement("path", {
-    d: futPath,
-    fill: "none",
-    stroke: statusColor,
-    strokeOpacity: "0.85",
-    strokeWidth: "1.75",
-    strokeLinecap: "round",
-    strokeDasharray: "3 3"
-  }), /*#__PURE__*/React.createElement("circle", {
-    cx: (split - 1) * xStep,
-    cy: ys[split - 1],
-    r: "2.5",
-    fill: "var(--surface)",
-    stroke: "var(--accent)",
-    strokeWidth: "1.5"
-  }));
-}
+
+// Account type as a 6px key, the same colours as the ledger's account column.
+const ACCOUNT_TYPE_DOT = {
+  checking: 'var(--info)',
+  savings: 'var(--positive)',
+  brokerage: 'var(--warning)'
+};
+const typeLabel = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+
+// Rows in a short list (at most five) are separated by spacing, not rules.
+const rowStyle = {
+  padding: 'var(--sp-2) var(--sp-3)',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 'var(--sp-3)',
+  minWidth: 0
+};
+const rowIcon = {
+  width: 32,
+  height: 32,
+  borderRadius: 'var(--r-sm)',
+  background: 'var(--surface-sunken)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  fontSize: 'var(--fs-label)',
+  flex: 'none'
+};
+const rowTitle = {
+  fontSize: 'var(--fs-small)',
+  fontWeight: 'var(--fw-medium)',
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis'
+};
+const rowMeta = {
+  fontSize: 'var(--fs-caption)',
+  color: 'var(--text-tertiary)',
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis'
+};
 
 // ── Account card ────────────────────────────
 function AccountCard({
@@ -593,11 +414,11 @@ function AccountCard({
   return /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
     style: {
-      padding: 16,
+      padding: 'var(--sp-4)',
       display: 'flex',
       flexDirection: 'column',
-      gap: 10,
-      transition: 'border-color 150ms var(--ease), transform 150ms var(--ease)',
+      gap: 'var(--sp-3)',
+      transition: 'border-color var(--t-fast) var(--ease)',
       cursor: 'pointer',
       minWidth: 0
     },
@@ -614,18 +435,19 @@ function AccountCard({
     style: {
       display: 'flex',
       alignItems: 'center',
-      gap: 8
+      gap: 'var(--sp-2)'
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      width: 26,
-      height: 26,
-      borderRadius: 7,
+      width: 28,
+      height: 28,
+      borderRadius: 'var(--r-sm)',
       background: 'var(--surface-sunken)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      color: 'var(--text-secondary)'
+      color: 'var(--text-secondary)',
+      flex: 'none'
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: typeIcons[account.type] || 'wallet',
@@ -637,21 +459,22 @@ function AccountCard({
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 12,
-      fontWeight: 600,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis'
+      ...rowTitle,
+      fontWeight: 'var(--fw-semibold)'
     }
-  }, account.name), /*#__PURE__*/React.createElement("div", {
+  }, account.name), account.type && /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 10,
-      color: 'var(--text-tertiary)',
-      letterSpacing: '0.4px',
-      textTransform: 'uppercase',
-      fontWeight: 600
+      ...rowMeta,
+      display: 'flex',
+      alignItems: 'center',
+      gap: 'var(--sp-1)'
     }
-  }, account.type))), /*#__PURE__*/React.createElement(MoneyDisplay, {
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "fc-dot",
+    style: {
+      background: ACCOUNT_TYPE_DOT[account.type] || 'var(--text-tertiary)'
+    }
+  }), typeLabel(account.type)))), /*#__PURE__*/React.createElement(MoneyDisplay, {
     amount: account.balance,
     currency: account.currency,
     size: "h2",
@@ -664,34 +487,76 @@ function AccountCard({
   }));
 }
 
-// ── Goal mini card ──────────────────────────
-function GoalMiniCard({
+// ── Goal row (handoff: name, progress bar, status pill) ──
+function GoalRow({
   goal,
   blurred
 }) {
-  const progress = goal.current / goal.target;
-  const deadline = window.FC.localDate(goal.deadline);
+  const progress = goal.target ? Math.min(1, (goal.current || 0) / goal.target) : 0;
+  const barColor = goal.status === 'off-track' ? 'var(--negative)' : goal.status === 'slipping' ? 'var(--warning)' : 'var(--positive)';
   return /*#__PURE__*/React.createElement("div", {
-    className: "fc-card",
+    style: rowStyle
+  }, /*#__PURE__*/React.createElement("div", {
+    style: rowIcon
+  }, goal.icon), /*#__PURE__*/React.createElement("div", {
     style: {
-      padding: 16,
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 10
+      flex: 1,
+      minWidth: 0
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: rowTitle
+  }, goal.title || goal.name || 'Goal'), /*#__PURE__*/React.createElement("div", {
+    className: "tabular",
+    style: rowMeta
+  }, blurred ? '••••' : formatMoney(goal.current || 0, 'EUR', {
+    decimals: 0
+  }), " of ", blurred ? '••••' : formatMoney(goal.target || 0, 'EUR', {
+    decimals: 0
+  }))), /*#__PURE__*/React.createElement("div", {
+    title: Math.round(progress * 100) + '%',
+    style: {
+      width: 72,
+      height: 6,
+      borderRadius: 'var(--r-pill)',
+      background: 'var(--surface-sunken)',
+      flex: 'none'
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      display: 'flex',
-      alignItems: 'flex-start',
-      gap: 12
+      width: progress * 100 + '%',
+      height: '100%',
+      borderRadius: 'inherit',
+      background: barColor
     }
-  }, /*#__PURE__*/React.createElement(ProgressRing, {
-    value: progress,
-    size: 48,
-    stroke: 5,
-    status: goal.status,
-    showPercent: false
-  }), /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 'none',
+      whiteSpace: 'nowrap'
+    }
+  }, /*#__PURE__*/React.createElement(StatusPill, {
+    status: goal.status
+  })));
+}
+
+// ── Budget strip (handoff: up to three under the goals) ──
+function BudgetStrip({
+  budget,
+  blurred,
+  onNav
+}) {
+  const cap = budget.amount != null ? budget.amount : budget.budget || 0;
+  const spent = budget.spent || 0;
+  const share = cap ? Math.min(1, spent / cap) : 0;
+  const over = cap && spent > cap;
+  return /*#__PURE__*/React.createElement("div", {
+    onClick: () => onNav && onNav('budgets'),
+    style: {
+      ...rowStyle,
+      cursor: onNav ? 'pointer' : 'default'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: rowIcon
+  }, budget.icon || '◯'), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1,
       minWidth: 0
@@ -699,104 +564,66 @@ function GoalMiniCard({
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
-      alignItems: 'center',
-      gap: 6,
-      marginBottom: 2
+      justifyContent: 'space-between',
+      gap: 'var(--sp-2)',
+      fontSize: 'var(--fs-small)'
     }
   }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 14
-    }
-  }, goal.icon), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 13,
-      fontWeight: 600,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis'
-    }
-  }, goal.title)), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)'
-    }
-  }, "by ", deadline.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric'
-  })))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'flex-end'
-    }
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(MoneyDisplay, {
-    amount: goal.current,
-    currency: "EUR",
-    size: "body",
-    blurred: blurred
-  }), /*#__PURE__*/React.createElement("span", {
+    style: rowTitle
+  }, budget.cat || budget.name), /*#__PURE__*/React.createElement("span", {
     className: "tabular",
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)'
+      color: over ? 'var(--negative-ink)' : 'var(--text-secondary)',
+      flex: 'none'
     }
-  }, ' / ', formatMoney(goal.target, 'EUR'))), /*#__PURE__*/React.createElement(StatusPill, {
-    status: goal.status
-  })));
+  }, blurred ? '•••' : formatMoney(spent, 'EUR', {
+    decimals: 0
+  }), " / ", blurred ? '•••' : formatMoney(cap, 'EUR', {
+    decimals: 0
+  }))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 6,
+      borderRadius: 'var(--r-pill)',
+      background: 'var(--surface-sunken)',
+      marginTop: 'var(--sp-2)'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: share * 100 + '%',
+      height: '100%',
+      borderRadius: 'inherit',
+      background: over ? 'var(--negative)' : 'var(--accent)'
+    }
+  }))));
 }
 
 // ── Bill row ────────────────────────────────
 function BillRow({
   bill,
-  blurred,
-  last
+  blurred
 }) {
   const date = window.FC.localDate(bill.nextDate || bill.date);
   const today = window.FC.localDate(window.FC.todayIso());
   const days = Math.round((date - today) / 86400000);
   const signed = bill.direction === 'in' ? Math.abs(bill.amount) : -Math.abs(bill.amount);
+  const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days';
   return /*#__PURE__*/React.createElement("div", {
-    style: {
-      padding: '10px 12px',
-      display: 'flex',
-      alignItems: 'center',
-      gap: 12,
-      borderBottom: last ? 'none' : '1px solid var(--border)'
-    }
+    style: rowStyle
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      width: 30,
-      height: 30,
-      borderRadius: 8,
-      background: 'var(--surface-sunken)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      fontSize: 14
-    }
+    style: rowIcon
   }, bill.icon), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1,
       minWidth: 0
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      fontWeight: 500,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis'
-    }
+    style: rowTitle
   }, bill.name), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)'
-    }
-  }, "in ", days, "d \xB7 ", date.toLocaleDateString('en-US', {
+    style: rowMeta
+  }, date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric'
-  }))), /*#__PURE__*/React.createElement(MoneyDisplay, {
+  }), " \xB7 ", when)), /*#__PURE__*/React.createElement(MoneyDisplay, {
     amount: signed,
     currency: bill.currency,
     size: "small",
@@ -807,73 +634,81 @@ function BillRow({
 }
 
 // ── Compact transaction row ─────────────────
+// Seed rows carry names (category, account); rows from the modals and the
+// importer may carry only ids, so resolve those against the live tables.
 function TxRowCompact({
   tx,
-  blurred,
-  last
+  data,
+  blurred
 }) {
   const isTransfer = tx.transfer;
+  const cat = tx.categoryId ? (data.categories || []).find(c => c.id === tx.categoryId) : null;
+  const acc = (data.accounts || []).find(a => tx.accountId && a.id === tx.accountId || !tx.accountId && a.name === tx.account);
+  const category = tx.category || cat && cat.name;
+  const account = tx.account || acc && acc.name;
   return /*#__PURE__*/React.createElement("div", {
+    "data-testid": "home-tx-row",
     style: {
-      padding: '10px 14px',
-      display: 'grid',
-      gridTemplateColumns: '32px 1fr auto auto',
-      alignItems: 'center',
-      gap: 12,
-      borderBottom: last ? 'none' : '1px solid var(--border)',
+      ...rowStyle,
       opacity: tx.pending ? 0.7 : 1
     }
   }, /*#__PURE__*/React.createElement("div", {
+    style: rowIcon
+  }, tx.cat_icon || cat && cat.icon), /*#__PURE__*/React.createElement("div", {
     style: {
-      width: 30,
-      height: 30,
-      borderRadius: 8,
-      background: 'var(--surface-sunken)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      fontSize: 14
-    }
-  }, tx.cat_icon), /*#__PURE__*/React.createElement("div", {
-    style: {
+      flex: 1,
       minWidth: 0
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       alignItems: 'center',
-      gap: 6
+      gap: 'var(--sp-2)',
+      minWidth: 0
     }
   }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 13,
-      fontWeight: 500,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis'
-    }
-  }, tx.merchant), tx.pending && /*#__PURE__*/React.createElement(StatusPill, {
+    style: rowTitle
+  }, tx.merchant || tx.description), tx.pending && /*#__PURE__*/React.createElement(StatusPill, {
     status: "pending",
     label: "Pending"
   })), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)'
+      ...rowMeta,
+      display: 'flex',
+      alignItems: 'center',
+      gap: 'var(--sp-1)'
     }
-  }, tx.category, " \xB7 ", tx.account)), /*#__PURE__*/React.createElement("span", {
+  }, acc && /*#__PURE__*/React.createElement("span", {
+    className: "fc-dot",
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)'
+      background: ACCOUNT_TYPE_DOT[acc.type] || 'var(--text-tertiary)'
     }
-  }, window.FC.localDate(tx.date).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric'
-  })), /*#__PURE__*/React.createElement(MoneyDisplay, {
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      overflow: 'hidden',
+      textOverflow: 'ellipsis'
+    }
+  }, [category, account].filter(Boolean).join(' · ')))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'flex-end',
+      flex: 'none'
+    }
+  }, /*#__PURE__*/React.createElement(MoneyDisplay, {
     amount: tx.amount,
     currency: tx.currency,
     size: "small",
     colorize: !isTransfer,
     signed: true,
     blurred: blurred
-  }));
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 'var(--fs-caption)',
+      color: 'var(--text-tertiary)'
+    }
+  }, window.FC.localDate(tx.date).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric'
+  }))));
 }

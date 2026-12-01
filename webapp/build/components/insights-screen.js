@@ -12,12 +12,14 @@
 var {
   Icon,
   formatMoney,
-  ProgressRing
+  ProgressRing,
+  EmptyState
 } = window.FC;
 window.FC.InsightsScreen = function InsightsScreen({
   data,
   blurred,
-  displayFont
+  displayFont,
+  onNav
 }) {
   const currency = data && data.profile && data.profile.baseCurrency || 'EUR';
 
@@ -56,8 +58,19 @@ window.FC.InsightsScreen = function InsightsScreen({
     }
   }, monthLabel(insights.month), " against your previous three months. Transfers and income excluded.")), insights.monthsOfHistory === 0 ? /*#__PURE__*/React.createElement(EmptyCard, {
     title: "Nothing to look at yet",
-    body: "Add or import a few transactions and this screen will start telling you where the money goes."
-  }) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(TopExpenses, {
+    body: "Add or import a few transactions and this screen will start telling you where the money goes.",
+    action: {
+      label: 'Import a statement',
+      onClick: () => goTo(onNav, 'import')
+    }
+  }) : /*#__PURE__*/React.createElement(React.Fragment, null, insights.hasBaseline && /*#__PURE__*/React.createElement(Headline, {
+    insights: insights,
+    data: data,
+    currency: currency,
+    money: money,
+    blurred: blurred,
+    onNav: onNav
+  }), /*#__PURE__*/React.createElement(TopExpenses, {
     insights: insights,
     money: money,
     blur: blur,
@@ -68,7 +81,11 @@ window.FC.InsightsScreen = function InsightsScreen({
     blur: blur
   }) : /*#__PURE__*/React.createElement(EmptyCard, {
     title: "Not enough history to compare yet",
-    body: 'Comparisons need about two full months. You have ' + insights.monthsOfHistory + (insights.monthsOfHistory === 1 ? ' month' : ' months') + ' so far - come back in a few weeks.'
+    body: 'Comparisons need about two full months. You have ' + insights.monthsOfHistory + (insights.monthsOfHistory === 1 ? ' month' : ' months') + ' so far - come back in a few weeks.',
+    action: {
+      label: 'Import older statements',
+      onClick: () => goTo(onNav, 'import')
+    }
   }), insights.hasBaseline && /*#__PURE__*/React.createElement(LeakCost, {
     insights: insights,
     money: money,
@@ -103,6 +120,9 @@ function monthLabel(ym) {
     year: 'numeric'
   });
 }
+function goTo(onNav, id) {
+  if (onNav) onNav(id);else location.href = id + '.html';
+}
 function Section({
   title,
   hint,
@@ -129,46 +149,174 @@ function Section({
     }
   }, title), hint && /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: 'var(--text-tertiary)'
     }
   }, hint)), /*#__PURE__*/React.createElement("div", {
     style: {
-      marginTop: 14,
+      marginTop: 16,
       minWidth: 0
     }
   }, children));
 }
 function EmptyCard({
   title,
-  body
+  body,
+  action
 }) {
   return /*#__PURE__*/React.createElement("div", {
+    className: "fc-card"
+  }, /*#__PURE__*/React.createElement(EmptyState, {
+    icon: "chart",
+    title: title,
+    detail: body,
+    action: action
+  }));
+}
+
+// The one figure the screen is about: the discretionary category furthest
+// over its usual this month, and a button that turns it into this month's
+// budget - the same write FC.SavingsPlanCard's "Cap it" makes. When the
+// savings plan is behind it already names the category to cut (and the cap
+// that lands on target); otherwise the cap holds the rest of the month to the
+// category's usual pace, so the budget is never over the moment it exists.
+function Headline({
+  insights,
+  data,
+  currency,
+  money,
+  blurred,
+  onNav
+}) {
+  const d = data || {};
+  const target = d.profile && typeof d.profile.savingsTarget === 'number' ? d.profile.savingsTarget : 0.2;
+  const plan = React.useMemo(function () {
+    if (!window.FCInsights || !window.FCInsights.savingsPlan) return null;
+    return window.FCInsights.savingsPlan({
+      baseCurrency: currency,
+      target,
+      bills: d.bills
+    });
+  }, [data, currency, target]);
+  const rx = plan && plan.prescription && plan.prescription.fixable ? plan.prescription : null;
+  const over = insights.categoryLeaks.filter(l => l.deltaAbs > 0 && l.categoryId && l.categoryId !== '__uncategorized');
+  const leak = rx && over.find(l => l.categoryId === rx.categoryId) || over[0] || null;
+  const [capped, setCapped] = React.useState(false);
+  React.useEffect(function () {
+    setCapped(false);
+  }, [insights.month, leak && leak.categoryId]);
+  if (!leak) return null;
+  const now = new Date();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysLeft = Math.max(0, daysInMonth - now.getDate());
+  const cap = Math.round(rx && rx.categoryId === leak.categoryId ? rx.monthCap : leak.current + leak.baseline * daysLeft / daysInMonth);
+  function capIt() {
+    if (!window.FCStore) return;
+    const cat = (d.categories || []).find(c => c.id === leak.categoryId) || {};
+    const existing = (window.FCStore.list('budgets') || []).find(b => b.categoryId === leak.categoryId && (b.month || '').slice(0, 7) === insights.month);
+    // An existing budget keeps its own settings (hard, rollover): only the cap moves.
+    if (existing) window.FCStore.update('budgets', existing.id, {
+      amount: cap,
+      budget: cap
+    });else window.FCStore.create('budgets', {
+      categoryId: leak.categoryId,
+      month: insights.month,
+      amount: cap,
+      currency: currency,
+      isHard: false,
+      rollover: false,
+      cat: cat.name || leak.name,
+      icon: cat.icon || '◯',
+      budget: cap,
+      spent: 0,
+      hard: false,
+      source: 'insights'
+    });
+    window.dispatchEvent(new CustomEvent('fc:budget-saved'));
+    setCapped(true);
+  }
+  const pct = leak.deltaPct == null ? null : Math.round(leak.deltaPct * 100);
+  return /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
+    "data-testid": "insights-headline",
     style: {
-      padding: 'clamp(24px, 5vw, 48px)',
-      textAlign: 'center'
+      padding: 'clamp(16px, 3vw, 24px)',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 12,
+      minWidth: 0
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow"
+  }, "Biggest lever this month"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      alignItems: 'flex-end',
+      gap: 20,
+      flexWrap: 'wrap'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "display-font",
+    "data-testid": "insights-headline-figure",
+    style: {
+      fontSize: 'clamp(36px, 10vw, var(--fs-hero))',
+      lineHeight: 'var(--lh-hero)',
+      flex: 'none'
+    }
+  }, blurred ? '•••' : money(leak.deltaAbs)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: '1 1 240px',
+      minWidth: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 4,
+      paddingBottom: 6
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 28,
-      marginBottom: 10
+      fontSize: 'var(--fs-body)',
+      lineHeight: 'var(--lh-body)',
+      fontWeight: 600
     }
-  }, "\uD83E\uDEB6"), /*#__PURE__*/React.createElement("div", {
+  }, leak.icon ? leak.icon + ' ' : '', leak.name, " is over its usual", pct != null ? ' by ' + pct + '%' : '', "."), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 16,
-      fontWeight: 600,
-      marginBottom: 6,
-      fontFamily: 'var(--font-display)'
+      fontSize: 'var(--fs-small)',
+      lineHeight: 'var(--lh-small)',
+      color: 'var(--text-secondary)'
     }
-  }, title), /*#__PURE__*/React.createElement("div", {
+  }, blurred ? 'Amounts hidden.' : money(leak.current) + ' this month against ' + money(leak.baseline) + ' on a usual month.'))), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 13,
-      color: 'var(--text-secondary)',
-      maxWidth: 460,
-      margin: '0 auto'
+      display: 'flex',
+      gap: 8,
+      alignItems: 'center',
+      flexWrap: 'wrap'
     }
-  }, body));
+  }, capped ? /*#__PURE__*/React.createElement("span", {
+    "data-testid": "capped",
+    className: "fc-rise",
+    style: {
+      fontSize: 'var(--fs-caption)',
+      color: 'var(--positive-ink)',
+      fontWeight: 600
+    }
+  }, "Capped. ", /*#__PURE__*/React.createElement("a", {
+    href: "budgets.html",
+    onClick: e => {
+      e.preventDefault();
+      goTo(onNav, 'budgets');
+    },
+    style: {
+      color: 'inherit'
+    }
+  }, "See budgets")) : /*#__PURE__*/React.createElement("button", {
+    className: "fc-btn fc-btn-primary",
+    style: {
+      height: 32,
+      fontSize: 'var(--fs-small)',
+      padding: '0 14px'
+    },
+    onClick: capIt
+  }, "Cap ", leak.name, " at ", blurred ? '•••' : money(cap), " this month")));
 }
 function TopExpenses({
   insights,
@@ -210,7 +358,7 @@ function TopExpenses({
     style: {
       width: 34,
       height: 34,
-      borderRadius: 9,
+      borderRadius: 'var(--r-btn)',
       flex: 'none',
       background: 'var(--surface-sunken)',
       display: 'flex',
@@ -233,7 +381,7 @@ function TopExpenses({
     }
   }, t.merchant || t.categoryName, t.isPending && /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 10,
+      fontSize: 'var(--fs-micro)',
       color: 'var(--text-tertiary)',
       marginLeft: 6
     }
@@ -275,7 +423,7 @@ function CategoryLeaks({
     }, /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 13,
-        color: 'var(--positive)'
+        color: 'var(--positive-ink)'
       }
     }, "Nothing is running hot this month. Every category is at or below its three-month average."));
   }
@@ -293,7 +441,7 @@ function CategoryLeaks({
     key: l.categoryId,
     leak: l,
     money: money,
-    tone: "var(--negative)"
+    tone: "var(--negative-ink)"
   })), under.length > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       borderTop: '1px solid var(--border)',
@@ -303,18 +451,12 @@ function CategoryLeaks({
       gap: 12
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, "Down on last months"), under.map(l => /*#__PURE__*/React.createElement(LeakRow, {
     key: l.categoryId,
     leak: l,
     money: money,
-    tone: "var(--positive)"
+    tone: "var(--positive-ink)"
   })))));
 }
 function LeakRow({
@@ -394,8 +536,8 @@ function LeakCost({
     key: p.categoryId,
     style: {
       background: 'var(--surface-sunken)',
-      borderRadius: 12,
-      padding: 14,
+      borderRadius: 'var(--r-card-in-12)',
+      padding: 16,
       minWidth: 0
     }
   }, /*#__PURE__*/React.createElement("div", {
@@ -469,7 +611,7 @@ function GoalImpact({
   }), /*#__PURE__*/React.createElement(Stat, {
     label: "After",
     value: Math.round(g.monthsAfter) + ' mo',
-    tone: "var(--positive)"
+    tone: "var(--positive-ink)"
   }))));
 }
 function Wins({
@@ -506,12 +648,8 @@ function Wins({
       marginTop: 16
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow",
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
       marginBottom: 8
     }
   }, "Savings rate trend"), /*#__PURE__*/React.createElement(SavingsBars, {
@@ -524,13 +662,7 @@ function Stat({
   tone
 }) {
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 10,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, label), /*#__PURE__*/React.createElement("div", {
     className: "tabular",
     style: {
@@ -548,18 +680,12 @@ function Tile({
   return /*#__PURE__*/React.createElement("div", {
     style: {
       background: 'var(--surface-sunken)',
-      borderRadius: 12,
-      padding: 14,
+      borderRadius: 'var(--r-card-in-12)',
+      padding: 16,
       minWidth: 0
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, label), /*#__PURE__*/React.createElement("div", {
     className: "tabular",
     style: {
@@ -621,7 +747,7 @@ function SavingsBars({
         }
       }), /*#__PURE__*/React.createElement("div", {
         style: {
-          fontSize: 9,
+          fontSize: 'var(--fs-micro)',
           color: 'var(--text-tertiary)'
         }
       }, m.ym.slice(5)))

@@ -27,9 +27,15 @@
   function useEditEvent(eventName) {
     const [open, setOpen] = R.useState(false);
     const [editId, setEditId] = R.useState(null);
+    // One write per open. Two clicks in the same frame both run save() before
+    // React re-renders the closed modal, so the guard is a ref, not state.
+    const busyRef = R.useRef(false);
+    const [busy, setBusy] = R.useState(false);
     R.useEffect(function () {
       function onOpen(e) {
         const detail = e && e.detail || {};
+        busyRef.current = false;
+        setBusy(false);
         setEditId(detail.id || null);
         setOpen(true);
       }
@@ -51,13 +57,38 @@
     return {
       open,
       editId,
+      busy,
       close: function () {
         setOpen(false);
+      },
+      // Call once validation passed, with the writes: they run once per open.
+      // If the store refuses one, the form is handed back for another try.
+      write: function (writes) {
+        if (busyRef.current) return;
+        busyRef.current = true;
+        setBusy(true);
+        try {
+          writes();
+        } catch (e) {
+          busyRef.current = false;
+          setBusy(false);
+          window.dispatchEvent(new CustomEvent('fc:toast', {
+            detail: {
+              message: window.FC.SAVE_FAILED
+            }
+          }));
+        }
       }
     };
   }
-  function dispatchSaved(table) {
-    window.dispatchEvent(new CustomEvent('fc:' + table + '-saved'));
+
+  // The toast says what happened; the event name and detail stay as before.
+  function dispatchSaved(table, message) {
+    window.dispatchEvent(new CustomEvent('fc:' + table + '-saved', {
+      detail: {
+        message: message
+      }
+    }));
   }
 
   // ───── shared UI primitives ─────────────────────────────────
@@ -78,7 +109,7 @@
         position: 'fixed',
         inset: 0,
         zIndex: 200,
-        background: 'rgba(0,0,0,0.45)',
+        background: 'var(--scrim)',
         backdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'flex-start',
@@ -87,6 +118,8 @@
       }
     }, /*#__PURE__*/React.createElement("div", {
       role: "dialog",
+      "aria-modal": "true",
+      "aria-label": title,
       style: {
         width: '100%',
         maxWidth: 480,
@@ -131,13 +164,9 @@
     children
   }) {
     return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+      className: "fc-eyebrow",
       style: {
         display: 'block',
-        fontSize: 11,
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        color: 'var(--text-tertiary)',
         marginBottom: 6
       }
     }, label), children, hint && /*#__PURE__*/React.createElement("div", {
@@ -178,8 +207,9 @@
       className: "fc-btn fc-btn-ghost",
       onClick: onDelete,
       style: {
-        color: 'var(--negative)'
-      }
+        color: 'var(--negative-ink)'
+      },
+      disabled: busy
     }, "Delete"), /*#__PURE__*/React.createElement("div", {
       style: {
         flex: 1
@@ -192,7 +222,8 @@
       type: "button",
       className: "fc-btn fc-btn-primary",
       onClick: onSave,
-      disabled: busy
+      disabled: busy,
+      "aria-busy": busy || undefined
     }, saveLabel || 'Save'));
   }
   function Chip({
@@ -203,13 +234,14 @@
     return /*#__PURE__*/React.createElement("button", {
       type: "button",
       onClick: onClick,
+      "aria-pressed": !!on,
       style: {
         height: 30,
         padding: '0 12px',
         borderRadius: 999,
         border: '1px solid ' + (on ? 'var(--accent)' : 'var(--border)'),
         background: on ? 'var(--accent-tint)' : 'var(--surface-sunken)',
-        color: on ? 'var(--accent)' : 'var(--text-primary)',
+        color: on ? 'var(--accent-ink)' : 'var(--text-primary)',
         fontSize: 12,
         fontWeight: 600,
         cursor: 'pointer'
@@ -218,10 +250,13 @@
   }
   function Toggle({
     on,
-    onChange
+    onChange,
+    label
   }) {
     return /*#__PURE__*/React.createElement("button", {
       type: "button",
+      "aria-pressed": !!on,
+      "aria-label": label,
       onClick: function () {
         onChange(!on);
       },
@@ -262,7 +297,8 @@
       }
     }, /*#__PURE__*/React.createElement(Toggle, {
       on: on,
-      onChange: onChange
+      onChange: onChange,
+      label: label
     }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 13,
@@ -339,25 +375,29 @@
         openingBalance: bal,
         openingDate: form.openingDate
       };
-      if (isEdit) {
-        // Currency is immutable post-create, never include it in update.
-        delete patch.currency;
-        patch.archived = !!form.archived;
-        window.FCStore.update('accounts', ev.editId, patch);
-      } else {
-        patch.archived = false;
-        patch.balance = bal; // mirror for legacy screen consumers
-        window.FCStore.create('accounts', patch);
-      }
-      dispatchSaved('account');
-      ev.close();
+      ev.write(function () {
+        if (isEdit) {
+          // Currency is immutable post-create, never include it in update.
+          delete patch.currency;
+          patch.archived = !!form.archived;
+          window.FCStore.update('accounts', ev.editId, patch);
+        } else {
+          patch.archived = false;
+          patch.balance = bal; // mirror for legacy screen consumers
+          window.FCStore.create('accounts', patch);
+        }
+        dispatchSaved('account', isEdit ? 'Account updated' : 'Account added');
+        ev.close();
+      });
     }
     function del() {
       if (!isEdit) return;
       if (!confirm('Delete this account? Linked transactions are kept.')) return;
-      window.FCStore.remove('accounts', ev.editId);
-      dispatchSaved('account');
-      ev.close();
+      ev.write(function () {
+        window.FCStore.remove('accounts', ev.editId);
+        dispatchSaved('account', 'Account deleted');
+        ev.close();
+      });
     }
     const types = ['checking', 'savings', 'brokerage', 'cash', 'crypto'];
     return /*#__PURE__*/React.createElement(Modal, {
@@ -435,12 +475,13 @@
     }), err && /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 12,
-        color: 'var(--negative)'
+        color: 'var(--negative-ink)'
       }
     }, err), /*#__PURE__*/React.createElement(Footer, {
       onCancel: ev.close,
       onSave: save,
       onDelete: isEdit ? del : null,
+      busy: ev.busy,
       saveLabel: isEdit ? 'Save' : 'Create account'
     }));
   };
@@ -533,16 +574,20 @@
         patch.billingDay = null;
         patch.creditLimit = null;
       }
-      if (isEdit) window.FCStore.update('cards', ev.editId, patch);else window.FCStore.create('cards', patch);
-      dispatchSaved('card');
-      ev.close();
+      ev.write(function () {
+        if (isEdit) window.FCStore.update('cards', ev.editId, patch);else window.FCStore.create('cards', patch);
+        dispatchSaved('card', isEdit ? 'Card updated' : 'Card added');
+        ev.close();
+      });
     }
     function del() {
       if (!isEdit) return;
       if (!confirm('Delete this card?')) return;
-      window.FCStore.remove('cards', ev.editId);
-      dispatchSaved('card');
-      ev.close();
+      ev.write(function () {
+        window.FCStore.remove('cards', ev.editId);
+        dispatchSaved('card', 'Card deleted');
+        ev.close();
+      });
     }
     return /*#__PURE__*/React.createElement(Modal, {
       open: ev.open,
@@ -626,12 +671,13 @@
     }))), err && /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 12,
-        color: 'var(--negative)'
+        color: 'var(--negative-ink)'
       }
     }, err), /*#__PURE__*/React.createElement(Footer, {
       onCancel: ev.close,
       onSave: save,
       onDelete: isEdit ? del : null,
+      busy: ev.busy,
       saveLabel: isEdit ? 'Save' : 'Create card'
     }));
   };
@@ -726,23 +772,27 @@
         linkedCategoryId: form.linkedCategoryId || null,
         contribMonthly: contrib
       };
-      if (isEdit) {
-        window.FCStore.update('goals', ev.editId, patch);
-      } else {
-        patch.current = 0;
-        patch.status = 'on-track';
-        patch.icon = '🎯';
-        window.FCStore.create('goals', patch);
-      }
-      dispatchSaved('goal');
-      ev.close();
+      ev.write(function () {
+        if (isEdit) {
+          window.FCStore.update('goals', ev.editId, patch);
+        } else {
+          patch.current = 0;
+          patch.status = 'on-track';
+          patch.icon = '🎯';
+          window.FCStore.create('goals', patch);
+        }
+        dispatchSaved('goal', isEdit ? 'Goal updated' : 'Goal added');
+        ev.close();
+      });
     }
     function del() {
       if (!isEdit) return;
       if (!confirm('Delete this goal?')) return;
-      window.FCStore.remove('goals', ev.editId);
-      dispatchSaved('goal');
-      ev.close();
+      ev.write(function () {
+        window.FCStore.remove('goals', ev.editId);
+        dispatchSaved('goal', 'Goal deleted');
+        ev.close();
+      });
     }
     const needsAccount = form.type === 'save' || form.type === 'pay-off';
     const needsCategory = form.type === 'cap-spend';
@@ -860,12 +910,13 @@
     }))), err && /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 12,
-        color: 'var(--negative)'
+        color: 'var(--negative-ink)'
       }
     }, err), /*#__PURE__*/React.createElement(Footer, {
       onCancel: ev.close,
       onSave: save,
       onDelete: isEdit ? del : null,
+      busy: ev.busy,
       saveLabel: isEdit ? 'Save' : 'Create goal'
     }));
   };
@@ -949,16 +1000,20 @@
         spent: 0,
         hard: form.isHard
       };
-      if (isEdit) window.FCStore.update('budgets', ev.editId, patch);else window.FCStore.create('budgets', patch);
-      dispatchSaved('budget');
-      ev.close();
+      ev.write(function () {
+        if (isEdit) window.FCStore.update('budgets', ev.editId, patch);else window.FCStore.create('budgets', patch);
+        dispatchSaved('budget', isEdit ? 'Budget updated' : 'Budget added');
+        ev.close();
+      });
     }
     function del() {
       if (!isEdit) return;
       if (!confirm('Delete this budget envelope?')) return;
-      window.FCStore.remove('budgets', ev.editId);
-      dispatchSaved('budget');
-      ev.close();
+      ev.write(function () {
+        window.FCStore.remove('budgets', ev.editId);
+        dispatchSaved('budget', 'Budget deleted');
+        ev.close();
+      });
     }
     return /*#__PURE__*/React.createElement(Modal, {
       open: ev.open,
@@ -1029,12 +1084,13 @@
     }), err && /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 12,
-        color: 'var(--negative)'
+        color: 'var(--negative-ink)'
       }
     }, err), /*#__PURE__*/React.createElement(Footer, {
       onCancel: ev.close,
       onSave: save,
       onDelete: isEdit ? del : null,
+      busy: ev.busy,
       saveLabel: isEdit ? 'Save' : 'Create budget'
     }));
   };
@@ -1137,22 +1193,26 @@
         // legacy mirror
         date: form.nextDate
       };
-      if (isEdit) window.FCStore.update('recurring', ev.editId, patch);else window.FCStore.create('recurring', patch);
-      dispatchSaved('recurring');
-      ev.close();
+      ev.write(function () {
+        if (isEdit) window.FCStore.update('recurring', ev.editId, patch);else window.FCStore.create('recurring', patch);
+        dispatchSaved('recurring', isEdit ? 'Recurring rule updated' : 'Recurring rule added');
+        ev.close();
+      });
     }
     function del() {
       if (!isEdit) return;
       if (!confirm('Delete this recurring rule?')) return;
-      window.FCStore.remove('recurring', ev.editId);
-      dispatchSaved('recurring');
-      ev.close();
+      ev.write(function () {
+        window.FCStore.remove('recurring', ev.editId);
+        dispatchSaved('recurring', 'Recurring rule deleted');
+        ev.close();
+      });
     }
     const freqs = ['daily', 'weekly', 'monthly', 'yearly', 'custom'];
     return /*#__PURE__*/React.createElement(Modal, {
       open: ev.open,
       onClose: ev.close,
-      title: isEdit ? 'Edit recurring' : 'New recurring rule'
+      title: isEdit ? 'Edit recurring rule' : 'New recurring rule'
     }, /*#__PURE__*/React.createElement(Field, {
       label: "Name"
     }, /*#__PURE__*/React.createElement("input", {
@@ -1281,12 +1341,13 @@
     }), err && /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 12,
-        color: 'var(--negative)'
+        color: 'var(--negative-ink)'
       }
     }, err), /*#__PURE__*/React.createElement(Footer, {
       onCancel: ev.close,
       onSave: save,
       onDelete: isEdit ? del : null,
+      busy: ev.busy,
       saveLabel: isEdit ? 'Save' : 'Create rule'
     }));
   };

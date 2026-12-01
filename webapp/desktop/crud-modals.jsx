@@ -23,9 +23,15 @@
   function useEditEvent(eventName) {
     const [open, setOpen] = R.useState(false);
     const [editId, setEditId] = R.useState(null);
+    // One write per open. Two clicks in the same frame both run save() before
+    // React re-renders the closed modal, so the guard is a ref, not state.
+    const busyRef = R.useRef(false);
+    const [busy, setBusy] = R.useState(false);
     R.useEffect(function () {
       function onOpen(e) {
         const detail = (e && e.detail) || {};
+        busyRef.current = false;
+        setBusy(false);
         setEditId(detail.id || null);
         setOpen(true);
       }
@@ -38,11 +44,28 @@
       window.addEventListener('keydown', onKey);
       return function () { window.removeEventListener('keydown', onKey); };
     }, [open]);
-    return { open, editId, close: function () { setOpen(false); } };
+    return {
+      open, editId, busy,
+      close: function () { setOpen(false); },
+      // Call once validation passed, with the writes: they run once per open.
+      // If the store refuses one, the form is handed back for another try.
+      write: function (writes) {
+        if (busyRef.current) return;
+        busyRef.current = true;
+        setBusy(true);
+        try { writes(); }
+        catch (e) {
+          busyRef.current = false;
+          setBusy(false);
+          window.dispatchEvent(new CustomEvent('fc:toast', { detail: { message: window.FC.SAVE_FAILED } }));
+        }
+      },
+    };
   }
 
-  function dispatchSaved(table) {
-    window.dispatchEvent(new CustomEvent('fc:' + table + '-saved'));
+  // The toast says what happened; the event name and detail stay as before.
+  function dispatchSaved(table, message) {
+    window.dispatchEvent(new CustomEvent('fc:' + table + '-saved', { detail: { message: message } }));
   }
 
   // ───── shared UI primitives ─────────────────────────────────
@@ -54,13 +77,15 @@
         onMouseDown={function (e) { if (e.target === e.currentTarget) onClose(); }}
         style={{
           position: 'fixed', inset: 0, zIndex: 200,
-          background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(4px)',
+          background: 'var(--scrim)', backdropFilter: 'blur(4px)',
           display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
           padding: '8vh 16px',
         }}
       >
         <div
           role="dialog"
+          aria-modal="true"
+          aria-label={title}
           style={{
             width: '100%', maxWidth: 480,
             background: 'var(--surface-raised)',
@@ -89,10 +114,7 @@
   function Field({ label, hint, children }) {
     return (
       <div>
-        <label style={{
-          display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.5px',
-          textTransform: 'uppercase', color: 'var(--text-tertiary)', marginBottom: 6,
-        }}>{label}</label>
+        <label className="fc-eyebrow" style={{ display: 'block', marginBottom: 6 }}>{label}</label>
         {children}
         {hint && <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginTop: 4 }}>{hint}</div>}
       </div>
@@ -108,11 +130,11 @@
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
         {onDelete && (
           <button type="button" className="fc-btn fc-btn-ghost" onClick={onDelete}
-            style={{ color: 'var(--negative)' }}>Delete</button>
+            style={{ color: 'var(--negative-ink)' }} disabled={busy}>Delete</button>
         )}
         <div style={{ flex: 1 }} />
         <button type="button" className="fc-btn fc-btn-secondary" onClick={onCancel}>Cancel</button>
-        <button type="button" className="fc-btn fc-btn-primary" onClick={onSave} disabled={busy}>
+        <button type="button" className="fc-btn fc-btn-primary" onClick={onSave} disabled={busy} aria-busy={busy || undefined}>
           {saveLabel || 'Save'}
         </button>
       </div>
@@ -121,19 +143,19 @@
 
   function Chip({ label, on, onClick }) {
     return (
-      <button type="button" onClick={onClick} style={{
+      <button type="button" onClick={onClick} aria-pressed={!!on} style={{
         height: 30, padding: '0 12px', borderRadius: 999,
         border: '1px solid ' + (on ? 'var(--accent)' : 'var(--border)'),
         background: on ? 'var(--accent-tint)' : 'var(--surface-sunken)',
-        color: on ? 'var(--accent)' : 'var(--text-primary)',
+        color: on ? 'var(--accent-ink)' : 'var(--text-primary)',
         fontSize: 12, fontWeight: 600, cursor: 'pointer',
       }}>{label}</button>
     );
   }
 
-  function Toggle({ on, onChange }) {
+  function Toggle({ on, onChange, label }) {
     return (
-      <button type="button" onClick={function () { onChange(!on); }} style={{
+      <button type="button" aria-pressed={!!on} aria-label={label} onClick={function () { onChange(!on); }} style={{
         width: 38, height: 22, borderRadius: 999,
         background: on ? 'var(--accent)' : 'var(--border-strong)',
         position: 'relative', border: 'none', cursor: 'pointer', padding: 0,
@@ -149,7 +171,7 @@
   function ToggleField({ label, hint, on, onChange }) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <Toggle on={on} onChange={onChange} />
+        <Toggle on={on} onChange={onChange} label={label} />
         <div>
           <div style={{ fontSize: 13, fontWeight: 500 }}>{label}</div>
           {hint && <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{hint}</div>}
@@ -205,26 +227,30 @@
         openingBalance: bal,
         openingDate: form.openingDate,
       };
-      if (isEdit) {
-        // Currency is immutable post-create, never include it in update.
-        delete patch.currency;
-        patch.archived = !!form.archived;
-        window.FCStore.update('accounts', ev.editId, patch);
-      } else {
-        patch.archived = false;
-        patch.balance = bal; // mirror for legacy screen consumers
-        window.FCStore.create('accounts', patch);
-      }
-      dispatchSaved('account');
-      ev.close();
+      ev.write(function () {
+        if (isEdit) {
+          // Currency is immutable post-create, never include it in update.
+          delete patch.currency;
+          patch.archived = !!form.archived;
+          window.FCStore.update('accounts', ev.editId, patch);
+        } else {
+          patch.archived = false;
+          patch.balance = bal; // mirror for legacy screen consumers
+          window.FCStore.create('accounts', patch);
+        }
+        dispatchSaved('account', isEdit ? 'Account updated' : 'Account added');
+        ev.close();
+      });
     }
 
     function del() {
       if (!isEdit) return;
       if (!confirm('Delete this account? Linked transactions are kept.')) return;
-      window.FCStore.remove('accounts', ev.editId);
-      dispatchSaved('account');
-      ev.close();
+      ev.write(function () {
+        window.FCStore.remove('accounts', ev.editId);
+        dispatchSaved('account', 'Account deleted');
+        ev.close();
+      });
     }
 
     const types = ['checking', 'savings', 'brokerage', 'cash', 'crypto'];
@@ -272,9 +298,9 @@
             on={form.archived} onChange={function (v) { set('archived', v); }} />
         )}
 
-        {err && <div style={{ fontSize: 12, color: 'var(--negative)' }}>{err}</div>}
+        {err && <div style={{ fontSize: 12, color: 'var(--negative-ink)' }}>{err}</div>}
 
-        <Footer onCancel={ev.close} onSave={save} onDelete={isEdit ? del : null}
+        <Footer onCancel={ev.close} onSave={save} onDelete={isEdit ? del : null} busy={ev.busy}
           saveLabel={isEdit ? 'Save' : 'Create account'} />
       </Modal>
     );
@@ -343,18 +369,22 @@
         patch.billingDay = null;
         patch.creditLimit = null;
       }
-      if (isEdit) window.FCStore.update('cards', ev.editId, patch);
-      else        window.FCStore.create('cards', patch);
-      dispatchSaved('card');
-      ev.close();
+      ev.write(function () {
+        if (isEdit) window.FCStore.update('cards', ev.editId, patch);
+        else        window.FCStore.create('cards', patch);
+        dispatchSaved('card', isEdit ? 'Card updated' : 'Card added');
+        ev.close();
+      });
     }
 
     function del() {
       if (!isEdit) return;
       if (!confirm('Delete this card?')) return;
-      window.FCStore.remove('cards', ev.editId);
-      dispatchSaved('card');
-      ev.close();
+      ev.write(function () {
+        window.FCStore.remove('cards', ev.editId);
+        dispatchSaved('card', 'Card deleted');
+        ev.close();
+      });
     }
 
     return (
@@ -405,9 +435,9 @@
           </Row>
         )}
 
-        {err && <div style={{ fontSize: 12, color: 'var(--negative)' }}>{err}</div>}
+        {err && <div style={{ fontSize: 12, color: 'var(--negative-ink)' }}>{err}</div>}
 
-        <Footer onCancel={ev.close} onSave={save} onDelete={isEdit ? del : null}
+        <Footer onCancel={ev.close} onSave={save} onDelete={isEdit ? del : null} busy={ev.busy}
           saveLabel={isEdit ? 'Save' : 'Create card'} />
       </Modal>
     );
@@ -479,24 +509,28 @@
         linkedCategoryId: form.linkedCategoryId || null,
         contribMonthly: contrib,
       };
-      if (isEdit) {
-        window.FCStore.update('goals', ev.editId, patch);
-      } else {
-        patch.current = 0;
-        patch.status = 'on-track';
-        patch.icon = '🎯';
-        window.FCStore.create('goals', patch);
-      }
-      dispatchSaved('goal');
-      ev.close();
+      ev.write(function () {
+        if (isEdit) {
+          window.FCStore.update('goals', ev.editId, patch);
+        } else {
+          patch.current = 0;
+          patch.status = 'on-track';
+          patch.icon = '🎯';
+          window.FCStore.create('goals', patch);
+        }
+        dispatchSaved('goal', isEdit ? 'Goal updated' : 'Goal added');
+        ev.close();
+      });
     }
 
     function del() {
       if (!isEdit) return;
       if (!confirm('Delete this goal?')) return;
-      window.FCStore.remove('goals', ev.editId);
-      dispatchSaved('goal');
-      ev.close();
+      ev.write(function () {
+        window.FCStore.remove('goals', ev.editId);
+        dispatchSaved('goal', 'Goal deleted');
+        ev.close();
+      });
     }
 
     const needsAccount = form.type === 'save' || form.type === 'pay-off';
@@ -576,9 +610,9 @@
           </Field>
         )}
 
-        {err && <div style={{ fontSize: 12, color: 'var(--negative)' }}>{err}</div>}
+        {err && <div style={{ fontSize: 12, color: 'var(--negative-ink)' }}>{err}</div>}
 
-        <Footer onCancel={ev.close} onSave={save} onDelete={isEdit ? del : null}
+        <Footer onCancel={ev.close} onSave={save} onDelete={isEdit ? del : null} busy={ev.busy}
           saveLabel={isEdit ? 'Save' : 'Create goal'} />
       </Modal>
     );
@@ -646,18 +680,22 @@
         spent: 0,
         hard: form.isHard,
       };
-      if (isEdit) window.FCStore.update('budgets', ev.editId, patch);
-      else        window.FCStore.create('budgets', patch);
-      dispatchSaved('budget');
-      ev.close();
+      ev.write(function () {
+        if (isEdit) window.FCStore.update('budgets', ev.editId, patch);
+        else        window.FCStore.create('budgets', patch);
+        dispatchSaved('budget', isEdit ? 'Budget updated' : 'Budget added');
+        ev.close();
+      });
     }
 
     function del() {
       if (!isEdit) return;
       if (!confirm('Delete this budget envelope?')) return;
-      window.FCStore.remove('budgets', ev.editId);
-      dispatchSaved('budget');
-      ev.close();
+      ev.write(function () {
+        window.FCStore.remove('budgets', ev.editId);
+        dispatchSaved('budget', 'Budget deleted');
+        ev.close();
+      });
     }
 
     return (
@@ -700,9 +738,9 @@
         <ToggleField label="Rollover" hint="Carry unused amount to next month."
           on={form.rollover} onChange={function (v) { set('rollover', v); }} />
 
-        {err && <div style={{ fontSize: 12, color: 'var(--negative)' }}>{err}</div>}
+        {err && <div style={{ fontSize: 12, color: 'var(--negative-ink)' }}>{err}</div>}
 
-        <Footer onCancel={ev.close} onSave={save} onDelete={isEdit ? del : null}
+        <Footer onCancel={ev.close} onSave={save} onDelete={isEdit ? del : null} busy={ev.busy}
           saveLabel={isEdit ? 'Save' : 'Create budget'} />
       </Modal>
     );
@@ -785,18 +823,22 @@
         // legacy mirror
         date: form.nextDate,
       };
-      if (isEdit) window.FCStore.update('recurring', ev.editId, patch);
-      else        window.FCStore.create('recurring', patch);
-      dispatchSaved('recurring');
-      ev.close();
+      ev.write(function () {
+        if (isEdit) window.FCStore.update('recurring', ev.editId, patch);
+        else        window.FCStore.create('recurring', patch);
+        dispatchSaved('recurring', isEdit ? 'Recurring rule updated' : 'Recurring rule added');
+        ev.close();
+      });
     }
 
     function del() {
       if (!isEdit) return;
       if (!confirm('Delete this recurring rule?')) return;
-      window.FCStore.remove('recurring', ev.editId);
-      dispatchSaved('recurring');
-      ev.close();
+      ev.write(function () {
+        window.FCStore.remove('recurring', ev.editId);
+        dispatchSaved('recurring', 'Recurring rule deleted');
+        ev.close();
+      });
     }
 
     const freqs = ['daily', 'weekly', 'monthly', 'yearly', 'custom'];
@@ -805,7 +847,7 @@
       <Modal
         open={ev.open}
         onClose={ev.close}
-        title={isEdit ? 'Edit recurring' : 'New recurring rule'}
+        title={isEdit ? 'Edit recurring rule' : 'New recurring rule'}
       >
         <Field label="Name">
           <input className="fc-input" value={form.name} autoFocus
@@ -874,9 +916,9 @@
         <ToggleField label="Allow skip" hint="Lets you skip the next occurrence without deleting the rule."
           on={form.canSkip} onChange={function (v) { set('canSkip', v); }} />
 
-        {err && <div style={{ fontSize: 12, color: 'var(--negative)' }}>{err}</div>}
+        {err && <div style={{ fontSize: 12, color: 'var(--negative-ink)' }}>{err}</div>}
 
-        <Footer onCancel={ev.close} onSave={save} onDelete={isEdit ? del : null}
+        <Footer onCancel={ev.close} onSave={save} onDelete={isEdit ? del : null} busy={ev.busy}
           saveLabel={isEdit ? 'Save' : 'Create rule'} />
       </Modal>
     );

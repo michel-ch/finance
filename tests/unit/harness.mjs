@@ -44,12 +44,15 @@ export function makeStore({
   fcData = null,
 } = {}) {
   const mem = new Map();
-  const localStorage = {
-    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
-    setItem: (k, v) => { mem.set(k, String(v)); },
-    removeItem: (k) => { mem.delete(k); },
-    clear: () => mem.clear(),
-  };
+  // Like the browser's Storage, stored keys are own enumerable properties
+  // (so `Object.keys(localStorage)` lists them) and the methods are not.
+  const localStorage = Object.create(null);
+  Object.defineProperties(localStorage, {
+    getItem: { value: (k) => (mem.has(k) ? mem.get(k) : null) },
+    setItem: { value: (k, v) => { mem.set(k, String(v)); localStorage[k] = String(v); } },
+    removeItem: { value: (k) => { mem.delete(k); delete localStorage[k]; } },
+    clear: { value: () => { for (const k of mem.keys()) delete localStorage[k]; mem.clear(); } },
+  });
   const warnings = [];
   const sandboxConsole = {
     log: () => {},
@@ -69,7 +72,7 @@ export function makeStore({
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(STORE_SRC, sandbox, { filename: 'webapp/store.js' });
-  return { FCStore: sandbox.FCStore, mem, warnings, localStorage };
+  return { FCStore: sandbox.FCStore, mem, warnings, localStorage, sandbox };
 }
 
 // Load any Finch engine file (a browser IIFE that assigns onto `window`) into an

@@ -167,7 +167,7 @@ test.describe('investments.html', () => {
     const saveBtn = page.locator('button.fc-btn-primary', { hasText: 'Save holding' });
     await expect(saveBtn).toBeVisible();
     // Cancel out
-    await page.locator('button.fc-btn-ghost', { hasText: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   });
 
   test('investments: Add holding writes a new row + persists to localStorage', async ({ page }) => {
@@ -276,15 +276,15 @@ test.describe('investments.html', () => {
     expect(formulaLine.startsWith('"\'=HYPERLINK'), 'leading = is escaped with an apostrophe and quoted: ' + formulaLine).toBe(true);
   });
 
-  test('investments: Choose benchmark button is explicitly disabled (placeholder)', async ({ page }) => {
+  // The disabled "Choose benchmark" placeholder card is gone (design pass
+  // 2026-11): the portfolio card shows a real allocation bar instead.
+  test('investments: no benchmark placeholder, allocation bar instead', async ({ page }) => {
     await bootstrap(page, DEMO, 'investments');
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const btn = page.locator('button.fc-btn-secondary', { hasText: /Choose benchmark/ });
-    await expect(btn).toBeVisible();
-    // After the QA-fix pass: the button is disabled until the price provider lands.
-    await expect(btn).toBeDisabled();
-    expect(errors, 'no pageerror on benchmark hover').toEqual([]);
+    await expect(page.getByTestId('allocation')).toBeVisible();
+    await expect(page.locator('button', { hasText: /Choose benchmark/ })).toHaveCount(0);
+    expect(errors, 'no pageerror on the investments page').toEqual([]);
   });
 });
 

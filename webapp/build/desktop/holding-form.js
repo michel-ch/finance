@@ -19,13 +19,7 @@
         gap: 6
       }
     }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 11,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase'
-      }
+      className: "fc-eyebrow"
     }, label), children, hint && /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: 11,
@@ -37,6 +31,9 @@
     const [open, setOpen] = React.useState(false);
     const [editing, setEditing] = React.useState(null); // null = new
     const [form, setForm] = React.useState(blankForm());
+    // One write per open: a double click runs save() twice before the
+    // closed modal re-renders.
+    const savedRef = React.useRef(false);
     function blankForm() {
       return {
         ticker: '',
@@ -66,6 +63,7 @@
           setEditing(null);
           setForm(blankForm());
         }
+        savedRef.current = false;
         setOpen(true);
       }
       window.addEventListener('fc:edit-holding', handler);
@@ -111,6 +109,8 @@
         alert('Enter a valid average cost.');
         return;
       }
+      if (savedRef.current) return;
+      savedRef.current = true;
       const priceIn = parseFloat(form.price);
       const payload = {
         ticker,
@@ -147,13 +147,19 @@
           FCStore.create('holdings', payload);
         }
         // Notify any screens to refresh
-        window.dispatchEvent(new CustomEvent('fc:holdings-changed'));
+        window.dispatchEvent(new CustomEvent('fc:holdings-changed', {
+          detail: {
+            message: editing ? 'Holding updated' : 'Holding added'
+          }
+        }));
       }
       close();
     }
     function destroy() {
       if (!editing || !FCStore) return close();
+      if (savedRef.current) return;
       if (!window.confirm('Remove this holding? This does not delete linked transactions.')) return;
+      savedRef.current = true;
       if (editing.id) {
         FCStore.remove('holdings', editing.id);
       } else if (editing.ticker) {
@@ -167,7 +173,11 @@
       } else {
         return close();
       }
-      window.dispatchEvent(new CustomEvent('fc:holdings-changed'));
+      window.dispatchEvent(new CustomEvent('fc:holdings-changed', {
+        detail: {
+          message: 'Holding removed'
+        }
+      }));
       close();
     }
     return /*#__PURE__*/React.createElement("div", {
@@ -176,7 +186,7 @@
         position: 'fixed',
         inset: 0,
         zIndex: 100,
-        background: 'rgba(0,0,0,0.45)',
+        background: 'var(--scrim)',
         backdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'center',
@@ -224,15 +234,20 @@
       style: {
         width: 28,
         height: 28,
-        borderRadius: 6,
+        borderRadius: 'var(--r-sm)',
         border: 'none',
         cursor: 'pointer',
         background: 'var(--surface-sunken)',
         color: 'var(--text-secondary)',
-        fontSize: 16,
-        lineHeight: 1
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 0
       }
-    }, "\xD7")), /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement(window.FC.Icon, {
+      name: "x",
+      size: 16
+    }))), /*#__PURE__*/React.createElement("div", {
       style: {
         display: 'grid',
         gridTemplateColumns: '1fr 1fr',
@@ -363,7 +378,7 @@
       className: "fc-btn fc-btn-ghost",
       style: {
         height: 36,
-        color: 'var(--negative)'
+        color: 'var(--negative-ink)'
       }
     }, "Delete"), /*#__PURE__*/React.createElement("div", {
       style: {
@@ -371,7 +386,7 @@
       }
     }), /*#__PURE__*/React.createElement("button", {
       onClick: close,
-      className: "fc-btn fc-btn-ghost",
+      className: "fc-btn fc-btn-secondary",
       style: {
         height: 36
       }

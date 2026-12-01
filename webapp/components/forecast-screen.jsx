@@ -2,7 +2,7 @@
 // Aggregate balance line: solid past, dashed future, variance band, event markers,
 // red zone shading, goal overlays, and a "Simulate purchase" what-if input.
 
-var { MoneyDisplay, StatusPill, Icon, formatMoney, ScreenNudge } = window.FC;
+var { MoneyDisplay, StatusPill, Icon, formatMoney, ScreenNudge, EmptyState, Segmented } = window.FC;
 
 window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont }) {
   const [horizon, setHorizon] = React.useState(60);
@@ -45,14 +45,12 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <h1 style={{ margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>Forecast</h1>
-        <div className="fc-card" style={{ padding: 48, textAlign: 'center' }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>📈</div>
-          <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 6, fontFamily: 'var(--font-display)' }}>Not enough data to forecast yet</div>
-          <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 18 }}>
-            {!data.accounts.length
+        {/* EmptyState's action is a button; these navigate, so they stay links. */}
+        <div className="fc-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingBottom: 'var(--sp-8)' }}>
+          <EmptyState icon="trend" title="Not enough data to forecast yet" style={{ paddingBottom: 'var(--sp-3)' }}
+            detail={!data.accounts.length
               ? 'Add an account first.'
-              : 'Add at least one recurring expense to unlock the projection.'}
-          </div>
+              : 'Add at least one recurring expense to unlock the projection.'} />
           <div style={{ display: 'inline-flex', gap: 10 }}>
             <a href="accounts.html" className="fc-btn fc-btn-secondary" style={{ textDecoration: 'none' }}>Accounts</a>
             <a href="recurring.html" className="fc-btn fc-btn-primary" style={{ textDecoration: 'none' }}>Add recurring</a>
@@ -85,46 +83,37 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
             Forecast
           </h1>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-            Layer&nbsp;1 deterministic · Layer&nbsp;2 behavioral variance band
+            Your liquid balance over the next {horizon} days, from your recurring rules
           </div>
         </div>
         <div style={{ flex: 1 }} />
-        <div style={{ display: 'flex', gap: 4, padding: 4, background: 'var(--surface-sunken)', borderRadius: 8 }}>
-          {horizons.map(h => (
-            <button
-              key={h}
-              onClick={() => setHorizon(h)}
-              style={{
-                height: 28, padding: '0 12px', borderRadius: 6,
-                fontSize: 12, fontWeight: 600,
-                background: horizon === h ? 'var(--surface)' : 'transparent',
-                color: horizon === h ? 'var(--text-primary)' : 'var(--text-secondary)',
-                boxShadow: horizon === h ? 'var(--shadow-card)' : 'none',
-              }}
-            >
-              {h}d
-            </button>
-          ))}
-        </div>
+        <Segmented label="Horizon" value={horizon} onChange={setHorizon}
+          options={horizons.map(h => ({ value: h, label: h + 'd' }))} />
+        <a href="simulator.html" className="fc-btn fc-btn-primary" style={{ height: 34, textDecoration: 'none' }}>
+          <Icon name="sparkles" size={14} />
+          Simulate a purchase
+        </a>
       </div>
 
       <ScreenNudge id="forecast" data={data} />
 
-      {/* Stat row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
-        <StatTile label="Today's liquid" value={projection[0]?.v} currency={baseCurrency} blurred={blurred} display={displayFont} />
-        <StatTile label="Projected end" value={projection[projection.length - 1]?.v} currency={baseCurrency} blurred={blurred} sub={`in ${horizon}d`} />
-        <StatTile label="Lowest point" value={lowest.v} blurred={blurred}
+      {/* Stat row: the lowest point is what this screen is about, so it leads and is widest.
+          Flex bases in a 2:1 ratio keep it twice a sibling's width until the row wraps. */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-4)' }}>
+        <StatTile label="Lowest point" value={lowest.v} blurred={blurred} size="display" display={displayFont}
+          flex="2 1 320px"
           currency={baseCurrency}
           status={lowest.v < 0 ? 'off-track' : lowest.v < 1500 ? 'slipping' : 'on-track'}
           sub={lowestDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
         />
+        <StatTile label="Today's liquid" value={projection[0]?.v} currency={baseCurrency} blurred={blurred} />
+        <StatTile label="Projected end" value={projection[projection.length - 1]?.v} currency={baseCurrency} blurred={blurred} sub={`in ${horizon}d`} />
         <StatTile label="Net flow" value={projection[projection.length - 1]?.v - projection[0]?.v} currency={baseCurrency} blurred={blurred} signed colorize sub="across horizon" />
       </div>
 
-      {/* Chart + side panel */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20 }}>
-        <div className="fc-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Chart + side panel: the chart takes 2fr of the row (flex bases 2:1), the rail wraps below when narrow */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-4)', alignItems: 'flex-start' }}>
+        <div data-testid="forecast-chart-card" className="fc-card" style={{ flex: '2 1 520px', minWidth: 0, padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <ChartLegend />
           <ForecastChart
             history={history}
@@ -141,9 +130,9 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
         </div>
 
         {/* Right rail: per-account toggles + event list */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div data-testid="forecast-rail" style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="fc-card" style={{ padding: 16 }}>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.6px', textTransform: 'uppercase', marginBottom: 10 }}>
+            <div className="fc-eyebrow" style={{ marginBottom: 10 }}>
               Include accounts
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -153,12 +142,12 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
                   onClick={() => setActiveAccounts(s => ({ ...s, [acc.id]: !s[acc.id] }))}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 10,
-                    padding: '6px 8px', borderRadius: 6,
+                    padding: '6px 8px', borderRadius: 'var(--r-card-in-16)',
                     background: 'transparent', textAlign: 'left',
                   }}
                 >
                   <span style={{
-                    width: 16, height: 16, borderRadius: 4,
+                    width: 16, height: 16, borderRadius: 'var(--r-xs)',
                     background: activeAccounts[acc.id] ? 'var(--accent)' : 'var(--surface-sunken)',
                     border: `1px solid ${activeAccounts[acc.id] ? 'var(--accent)' : 'var(--border-strong)'}`,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -167,7 +156,7 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
                   <span style={{ fontSize: 13, flex: 1, color: activeAccounts[acc.id] ? 'var(--text-primary)' : 'var(--text-tertiary)' }}>
                     {acc.name}
                   </span>
-                  <span className="tabular" style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{acc.currency}</span>
+                  <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{acc.currency}</span>
                 </button>
               ))}
             </div>
@@ -178,7 +167,7 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
               padding: '14px 16px 10px', borderBottom: '1px solid var(--border)',
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             }}>
-              <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.6px', textTransform: 'uppercase' }}>
+              <div className="fc-eyebrow">
                 Upcoming events
               </div>
               <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{fEvents.length} in horizon</span>
@@ -194,10 +183,7 @@ window.FC.ForecastScreen = function ForecastScreen({ blurred, data, displayFont 
                     padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12,
                     borderBottom: '1px solid var(--border)',
                   }}>
-                    <div style={{
-                      width: 6, height: 6, borderRadius: 3,
-                      background: positive ? 'var(--positive)' : 'var(--accent)',
-                    }} />
+                    <span className="fc-dot" style={{ background: positive ? 'var(--positive)' : 'var(--accent)' }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 12, fontWeight: 500 }}>{ev.n}</div>
                       <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
@@ -233,16 +219,16 @@ function zeroForecast(days, today) {
   return { history: [], projection, events: [] };
 }
 
-function StatTile({ label, value = 0, currency = 'EUR', sub, blurred, signed, colorize, status, display }) {
+function StatTile({ label, value = 0, currency = 'EUR', sub, blurred, signed, colorize, status, display, size = 'h1', flex = '1 1 160px' }) {
   return (
-    <div className="fc-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div data-testid="forecast-stat" className="fc-card" style={{ flex, minWidth: 0, padding: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.6px', textTransform: 'uppercase' }}>
+        <div className="fc-eyebrow">
           {label}
         </div>
         {status && <StatusPill status={status} />}
       </div>
-      <MoneyDisplay amount={value} currency={currency} size="h1" colorize={colorize} signed={signed} blurred={blurred} display={display} />
+      <MoneyDisplay amount={value} currency={currency} size={size} colorize={colorize} signed={signed} blurred={blurred} display={display} />
       {sub && <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{sub}</div>}
     </div>
   );
@@ -252,8 +238,8 @@ function ChartLegend() {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
       <Legend swatch={<svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="var(--accent)" strokeWidth="1.75"/></svg>} label="History" />
-      <Legend swatch={<svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="var(--accent)" strokeWidth="1.75" strokeDasharray="3 3"/></svg>} label="Layer 1 projection" />
-      <Legend swatch={<div style={{ width: 20, height: 8, background: 'var(--forecast-band)', borderRadius: 1 }} />} label="Layer 2 variance" />
+      <Legend swatch={<svg width="20" height="6"><line x1="0" y1="3" x2="20" y2="3" stroke="var(--accent)" strokeWidth="1.75" strokeDasharray="3 3"/></svg>} label="Projection" />
+      <Legend swatch={<div style={{ width: 20, height: 8, background: 'var(--forecast-band)', borderRadius: 1 }} />} label="Likely range" />
       <Legend swatch={<div style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--text-secondary)' }} />} label="Event" />
       <Legend swatch={<div style={{ width: 20, height: 8, background: 'var(--negative-soft)', borderRadius: 1 }} />} label="Below zero" />
     </div>
@@ -454,18 +440,14 @@ function SimulatorBar({ sim, setSim, lowest, lowestSim, blurred, horizon, curren
       paddingTop: 16,
       display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap',
     }}>
+      {/* The full simulator is the header's primary action; this previews one purchase on the chart. */}
       <button
         onClick={() => setSim(s => ({ ...s, enabled: !s.enabled }))}
-        className="fc-btn"
-        style={{
-          background: sim.enabled ? 'var(--negative-soft)' : 'var(--accent-tint)',
-          color: sim.enabled ? 'var(--negative)' : 'var(--accent)',
-          border: `1px solid ${sim.enabled ? 'var(--negative)' : 'var(--accent)'}`,
-          fontWeight: 600,
-        }}
+        className={sim.enabled ? 'fc-btn fc-btn-ghost' : 'fc-btn fc-btn-secondary'}
+        aria-pressed={sim.enabled}
       >
-        <Icon name="sparkles" size={14} />
-        {sim.enabled ? 'Stop simulation' : 'Simulate a purchase'}
+        <Icon name={sim.enabled ? 'x' : 'sparkles'} size={14} />
+        {sim.enabled ? 'Stop simulation' : 'Preview on chart'}
       </button>
 
       {sim.enabled && (
@@ -492,7 +474,7 @@ function SimulatorBar({ sim, setSim, lowest, lowestSim, blurred, horizon, curren
           </SimField>
 
           <div style={{ flex: 1, minWidth: 200 }}>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase' }}>
+            <div className="fc-eyebrow">
               Impact on lowest point
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
@@ -515,13 +497,10 @@ function SimField({ label, children }) {
     <div style={{
       display: 'flex', alignItems: 'center', gap: 8,
       padding: '4px 12px', height: 36,
-      background: 'var(--surface-sunken)', borderRadius: 8,
+      background: 'var(--surface-sunken)', borderRadius: 'var(--r-input)',
       border: '1px solid var(--border)',
     }}>
-      <span style={{
-        fontSize: 10, color: 'var(--text-tertiary)', fontWeight: 600,
-        letterSpacing: '0.5px', textTransform: 'uppercase',
-      }}>{label}</span>
+      <span className="fc-eyebrow">{label}</span>
       {children}
     </div>
   );

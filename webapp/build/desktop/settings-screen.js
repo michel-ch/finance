@@ -54,13 +54,9 @@
         marginBottom: 14
       }
     }, R.createElement('label', {
+      className: 'fc-eyebrow',
       style: {
         display: 'block',
-        fontSize: 11,
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        color: 'var(--text-tertiary)',
         marginBottom: 6
       }
     }, p.label), p.children, p.hint && R.createElement('div', {
@@ -143,6 +139,7 @@
     return R.createElement('button', {
       type: 'button',
       onClick: onClick,
+      'aria-pressed': !!on,
       style: {
         display: 'inline-flex',
         alignItems: 'center',
@@ -152,7 +149,7 @@
         borderRadius: 999,
         border: '1px solid ' + (on ? 'var(--accent)' : 'var(--border)'),
         background: on ? 'var(--accent-tint)' : 'var(--surface-sunken)',
-        color: on ? 'var(--accent)' : 'var(--text-primary)',
+        color: on ? 'var(--accent-ink)' : 'var(--text-primary)',
         fontSize: 12,
         fontWeight: 600,
         cursor: 'pointer',
@@ -165,14 +162,20 @@
     var s1 = R.useState(profile);
     var p = s1[0],
       setProfile = s1[1];
-    var s2 = R.useState('saved');
+
+    // Time of the last change made on this screen; null until there is one,
+    // so the header never claims a save that did not happen.
+    var s2 = R.useState(null);
     var savedAt = s2[0],
       setSavedAt = s2[1];
     function update(patch) {
       var next = Object.assign({}, p, patch);
       setProfile(next);
       window.FCAuth.updateProfile(patch);
-      setSavedAt(new Date().toLocaleTimeString());
+      setSavedAt(new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit'
+      }));
     }
     function toggleCurrency(code) {
       var current = (p.activeCurrencies || []).slice();
@@ -268,21 +271,20 @@
     }
     function deleteAccount() {
       if (!confirm('Permanently delete this profile and all of its data? This cannot be undone.')) return;
-      var profiles = window.FCAuth.listProfiles().filter(function (x) {
-        return x.id !== p.id;
+      window.FCAuth.deleteProfile(p.id).then(function (done) {
+        if (done !== false) location.replace('../login.html');
+      }).catch(function (ex) {
+        alert(ex.message);
       });
-      // Remove all per-profile keys.
-      Object.keys(localStorage).filter(function (k) {
-        return k.indexOf('fc.data.' + p.id + '.') === 0;
-      }).forEach(function (k) {
-        localStorage.removeItem(k);
-      });
-      localStorage.setItem('fc.profiles.v1', JSON.stringify(profiles));
-      window.FCAuth.logout();
-      location.replace('../login.html');
     }
     var categories = window.FCStore && window.FCStore.list('categories') || [];
-    return R.createElement('div', null, R.createElement('div', {
+    // Vault and Mono carry their own accent (gold, blue); only Glass takes the picker.
+    var style = p.style || document.documentElement.dataset.style || 'glass';
+    // The online build syncs to an account; the offline one never leaves the device.
+    var online = !!window.FCCloud;
+    return R.createElement('div', {
+      'data-testid': 'settings-screen'
+    }, R.createElement('div', {
       style: {
         display: 'flex',
         alignItems: 'baseline',
@@ -290,13 +292,7 @@
         marginBottom: 24
       }
     }, R.createElement('div', null, R.createElement('div', {
-      style: {
-        fontSize: 11,
-        color: 'var(--text-tertiary)',
-        textTransform: 'uppercase',
-        letterSpacing: '0.5px',
-        fontWeight: 600
-      }
+      className: 'fc-eyebrow'
     }, 'Settings'), R.createElement('h1', {
       style: {
         margin: '4px 0 0',
@@ -305,12 +301,14 @@
         fontWeight: 600,
         letterSpacing: '-0.02em'
       }
-    }, 'Cabinet preferences')), R.createElement('div', {
+    }, 'Cabinet preferences')), savedAt && R.createElement('div', {
+      'data-testid': 'settings-saved',
+      role: 'status',
       style: {
         fontSize: 12,
         color: 'var(--text-tertiary)'
       }
-    }, 'Last saved ' + savedAt)),
+    }, 'Saved at ' + savedAt)),
     // 1. User
     R.createElement(Section, {
       title: 'User',
@@ -354,7 +352,7 @@
       variant: 'ghost',
       onClick: deleteAccount,
       style: {
-        color: 'var(--negative)'
+        color: 'var(--negative-ink)'
       }
     }, 'Delete profile'))),
     // 2. Currencies
@@ -442,13 +440,18 @@
           setProfile(Object.assign({}, p));
         },
         title: 'Remove',
+        'aria-label': 'Remove ' + c.name,
         style: {
           background: 'transparent',
           border: 'none',
           color: 'var(--text-tertiary)',
-          cursor: 'pointer'
+          cursor: 'pointer',
+          padding: 0
         }
-      }, '×'));
+      }, R.createElement(Icon, {
+        name: 'x',
+        size: 14
+      })));
     })), R.createElement('form', {
       onSubmit: function (e) {
         e.preventDefault();
@@ -481,9 +484,9 @@
         flex: 1
       }
     }), R.createElement(Btn, {
-      variant: 'primary',
+      variant: 'secondary',
       type: 'submit'
-    }, 'Add'))),
+    }, 'Add category'))),
     // 4. Import templates
     R.createElement(Section, {
       title: 'Import templates',
@@ -542,73 +545,92 @@
       variant: 'ghost',
       onClick: clearAllData,
       style: {
-        color: 'var(--negative)'
+        color: 'var(--negative-ink)'
       }
     }, 'Clear all data'))),
     // 7. Appearance
     R.createElement(Section, {
       title: 'Appearance',
-      subtitle: 'Theme, accent color, density.',
+      subtitle: style === 'glass' ? 'Style, theme, accent color, density.' : 'Style, theme, density. ' + (style === 'vault' ? 'Vault' : 'Mono') + ' has its own accent.',
       icon: 'sun'
     }, R.createElement(Field, {
+      label: 'Style'
+    }, R.createElement(FC.Segmented, {
+      label: 'Style',
+      value: style,
+      options: [{
+        value: 'glass',
+        label: 'Glass'
+      }, {
+        value: 'vault',
+        label: 'Vault'
+      }, {
+        value: 'mono',
+        label: 'Mono'
+      }],
+      onChange: function (code) {
+        document.documentElement.dataset.style = code;
+        update({
+          style: code
+        });
+      }
+    })), R.createElement(Field, {
       label: 'Theme'
-    }, R.createElement('div', {
-      style: {
-        display: 'flex',
-        gap: 6
+    }, R.createElement(FC.Segmented, {
+      label: 'Theme',
+      value: p.theme || document.documentElement.dataset.theme,
+      options: [{
+        value: 'light',
+        label: 'Light'
+      }, {
+        value: 'dark',
+        label: 'Dark'
+      }],
+      onChange: function (t) {
+        document.documentElement.dataset.theme = t;
+        update({
+          theme: t
+        });
       }
-    }, ['light', 'dark'].map(function (t) {
-      return R.createElement(Chip, {
-        key: t,
-        label: t[0].toUpperCase() + t.slice(1),
-        on: (p.theme || document.documentElement.dataset.theme) === t,
-        onClick: function () {
-          document.documentElement.dataset.theme = t;
-          update({
-            theme: t
-          });
-        }
-      });
-    }))), R.createElement(Field, {
+    })), style === 'glass' && R.createElement(Field, {
       label: 'Accent color'
-    }, R.createElement('div', {
-      style: {
-        display: 'flex',
-        gap: 6
+    }, R.createElement(FC.Segmented, {
+      label: 'Accent color',
+      value: p.accent || document.documentElement.dataset.accent || 'teal',
+      options: [{
+        value: 'teal',
+        label: 'Teal'
+      }, {
+        value: 'indigo',
+        label: 'Indigo'
+      }, {
+        value: 'amber',
+        label: 'Amber'
+      }],
+      onChange: function (code) {
+        document.documentElement.dataset.accent = code;
+        update({
+          accent: code
+        });
       }
-    }, [['teal', 'Teal'], ['indigo', 'Indigo'], ['amber', 'Amber']].map(function (a) {
-      var code = a[0],
-        name = a[1];
-      return R.createElement(Chip, {
-        key: code,
-        label: name,
-        on: (p.accent || document.documentElement.dataset.accent) === code,
-        onClick: function () {
-          document.documentElement.dataset.accent = code;
-          update({
-            accent: code
-          });
-        }
-      });
-    }))), R.createElement(Field, {
+    })), R.createElement(Field, {
       label: 'Density'
-    }, R.createElement('div', {
-      style: {
-        display: 'flex',
-        gap: 6
+    }, R.createElement(FC.Segmented, {
+      label: 'Density',
+      value: p.density || 'comfortable',
+      options: [{
+        value: 'comfortable',
+        label: 'Comfortable'
+      }, {
+        value: 'compact',
+        label: 'Compact'
+      }],
+      onChange: function (d) {
+        update({
+          density: d
+        });
       }
-    }, ['comfortable', 'compact'].map(function (d) {
-      return R.createElement(Chip, {
-        key: d,
-        label: d[0].toUpperCase() + d.slice(1),
-        on: (p.density || 'comfortable') === d,
-        onClick: function () {
-          update({
-            density: d
-          });
-        }
-      });
-    })))),
+    }))),
     // 8. Privacy
     R.createElement(Section, {
       title: 'Savings target',
@@ -636,7 +658,7 @@
       }
     }))), R.createElement(Section, {
       title: 'Live market charts',
-      subtitle: 'The one thing in Finch that talks to the internet.',
+      subtitle: online ? 'A third-party chart, separate from your Finch account.' : 'The one thing in Finch that talks to the internet.',
       icon: 'trend'
     }, R.createElement('div', {
       style: {
@@ -655,7 +677,7 @@
         color: 'var(--text-tertiary)',
         marginTop: 2
       }
-    }, 'Loads a third-party widget from tradingview.com with a ticker search. Off by default; everything else stays offline.')), R.createElement(Toggle, {
+    }, online ? 'Loads a third-party widget from tradingview.com with a ticker search. Off by default.' : 'Loads a third-party widget from tradingview.com with a ticker search. Off by default; everything else stays offline.')), R.createElement(Toggle, {
       on: !!p.liveCharts,
       label: 'Live market charts',
       onChange: function (v) {
@@ -687,6 +709,7 @@
       }
     }, 'Hide all monetary values on launch.')), R.createElement(Toggle, {
       on: !!p.privacyDefault,
+      label: 'Always start blurred',
       onChange: function (v) {
         update({
           privacyDefault: v
@@ -720,8 +743,6 @@
         color: 'var(--text-secondary)',
         lineHeight: 1.7
       }
-    }, R.createElement('div', null, 'Finch · v0.1.0 · Local-first personal finance cockpit'), R.createElement('div', null, 'Storage: ', R.createElement('span', {
-      className: 'tabular'
-    }, (JSON.stringify(localStorage).length / 1024 | 0) + ' KB local')), R.createElement('div', null, 'Profile created: ', new Date(p.createdAt || Date.now()).toLocaleString()))));
+    }, R.createElement('div', null, 'Finch · v0.1.0 · ' + (online ? 'Personal finance cockpit, synced to your account' : 'Local-first personal finance cockpit')), R.createElement('div', null, 'Storage: ' + (JSON.stringify(localStorage).length / 1024 | 0) + (online ? ' KB cached on this device' : ' KB local')), R.createElement('div', null, 'Profile created: ', new Date(p.createdAt || Date.now()).toLocaleString()))));
   };
 })();

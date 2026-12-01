@@ -180,6 +180,66 @@ What ships in v1, what doesn't, and the open questions inherited from
   Settings forms now span the available column. Modals, the auth pages (login / signup /
   PIN), and the multi-step Onboarding flow keep their narrow widths intentionally.
 
+### Design handoff, phase 2: Transactions and the Edit sheet (2026-10-31)
+- Transactions: 36px search capped at 360px, accounts as pills, `--accent-soft`
+  selection bar, 8×16 day headers, 84px date column, amounts 13/600 coloured only for
+  income. Edit sheet: 560px, −/+ segmented + 48px display amount + native currency
+  select, two-column Date / Account / Merchant / Card grid, category chips in the
+  category's own colour, similar-seller banner, checkbox Transfer / Repeats, Delete at
+  the footer's left when editing (a transfer takes its paired leg). Every tested control
+  kept its name; the mobile Add form is untouched.
+
+### Design system pass (2026-11-08)
+- The 20 rules the user set (filler badges, redundant labels, italics, mono, a design
+  system, the real product, the main feature, spacing, specific headlines, the CTA, one
+  accent, icons, embellishments, nested radii, contrast, headline wrapping, optical
+  alignment, tabular nums, loading states, useful motion), applied as system + layouts.
+- `tokens.css`: every text token and a new set of status inks (`--positive-ink` etc.)
+  clear 4.5:1 on bg/surface/sunken in all six style x theme pairs; tabular figures on
+  `body`; Vault amounts no longer in mono; `--sp-5`, `--fs-hero/h3/label/caption`,
+  `--fw-*`, `--z-*`, nested radii (`--r-card-in-N`), `--shadow-fab`; `.fc-eyebrow`,
+  `.fc-dot`, `.fc-seg`, `.fc-spinner`, `.fc-skeleton`, `.fc-flash`, `.fc-rise`,
+  toasts; button disabled/busy/pressed states; sentence-case pills.
+- `atoms.jsx`: `Icon` honours `style` (the previous-month chevron never rotated) and
+  gains ten icons; `MoneyDisplay` reads the type tokens, uses inks and flashes on
+  change; `StatusPill` dot instead of glyphs; neutral `Avatar`; `Nudge` without the side
+  stripe; new `Spinner`, `Skeleton`, `EmptyState`, `Segmented`, `Toasts`.
+- Screens (five parallel agents, one `ui-*` Playwright project each): Home hero and
+  KPI strip, quiet transaction rows and a More actions menu, Budgets remaining + per
+  day, Forecast 2:1 with Lowest point first, Goals status once, Insights hero + Cap it,
+  a real Investments allocation bar, Income and Rent vs. buy heroes, one primary per
+  screen, `EmptyState` everywhere, early theme in `<head>`, boot skeletons, single
+  submit on every form, build-true login/signup copy, sync banner states.
+- Bugs fixed on the way: mobile net-worth arrow always green, dead mobile forecast
+  horizons, "Last saved saved", wrong "Last 7 days" / "Next 5 days" labels, double
+  submits, a header popover trapped by `backdrop-filter`, a dark flash for light-theme
+  users, export file names a day early before 02:00, false frankfurter.app copy.
+- Next: `docs/design-principles.md` (proposal, five open decisions) and a
+  `ui-slop` spec that enforces it.
+
+### Design handoff, phase 2: Home (2026-10-31)
+- Home follows the handoff's order: nudge, savings plan, net worth + forecast, then a
+  three-card row (Upcoming bills · Recent activity · Goals & budgets), then Accounts.
+  `SavingsPlanCard` is the handoff's "Flow" card: eyebrow with month and status pill,
+  target caption, 44px hero rate, a 28px spent / projected / saved bar with a target
+  line, four figures, same sentences and the same Cap / Change-target actions. Goals
+  render as rows (name, 72px bar, status pill) with up to three budget strips under
+  them. Space Grotesk and JetBrains Mono are now self-hosted for Vault
+  (`tests/fetch-fonts.mjs`). Not built: the two Home heatmaps and the bar chart from
+  `screens.md`; they are new features (monthly aggregation by category across years),
+  not a restyle, and belong to their own step.
+
+### Design handoff, phase 1: tokens and platform targets (2026-10-31)
+- `webapp/tokens.css` carries the handoff's three styles (Glass default, Vault, Mono) x
+  light/dark, keyed by `data-style`, mapped onto the existing token names with the
+  handoff's names as aliases; Settings -> Appearance gains a Style picker; page wrappers
+  paint `--frame-bg`. Tertiary text darkened per theme to clear 4.5:1 (the handoff's
+  values did not). Per-screen refinement from `screens.md` is phase 2.
+- `web/` and `android/` are packaging targets for the one `webapp/` source:
+  `npm run build:web` writes a fully offline bundle (React, ReactDOM, pdf.js vendored)
+  and mirrors it into the Android assets; `android/` is a Gradle/Kotlin WebView shell
+  (`WebViewAssetLoader`) that builds to `FN-<version>-debug.apk`. See `docs/platforms.md`.
+
 ### Import matches an existing row (2026-10-29)
 - A transaction added by hand ahead of the statement rarely carries the bank's exact
   title, so the Import flow now matches staging rows to the ledger on date + exact
@@ -238,7 +298,7 @@ What ships in v1, what doesn't, and the open questions inherited from
   `qa-pages-1/2/3`, `qa-settings`, `crud-flows`, `smoke-verify`, `seed-verify`,
   `demo-seed`, `empty-prod`, `width-check`, `mobile-flows`. `qa-pages-*` fail on any
   uncaught page error.
-- ~267 functional tests + 150 unit tests. CI in
+- ~269 functional tests + 150 unit tests. CI in
   `.github/workflows/test.yml`.
 
 ## Deferred — known gaps
@@ -251,9 +311,10 @@ None are blockers for using the app.
 - **Account detail view** (master-spec §18.3). Today the Accounts list shows cards;
   clicking opens the edit form. The detail view with balance chart, linked-cards
   section, transactions tab, and monthly stats has not been built.
-- **ETF benchmark comparison** (§18.10). "Choose benchmark" is intentionally disabled
-  with a "coming soon" tooltip — it needs a price *history*, which neither the checked-in
-  spots in `market.js` nor the opt-in TradingView iframe expose to the app.
+- **ETF benchmark comparison** (§18.10). The disabled "Choose benchmark" card was
+  removed in the 2026-11 design pass (the allocation bar took its place). A comparison
+  needs a price *history*, which neither the checked-in spots in `market.js` nor the
+  opt-in TradingView iframe expose to the app.
 - **Recurring "skip next occurrence"** (§18.6). The `canSkip` flag exists; the
   per-rule "skip just next" inline action does not.
 - **Budgets drill-down** (§18.7). Tapping a category opens the edit modal instead of
@@ -262,11 +323,13 @@ None are blockers for using the app.
   forecasting →" prompt at the bottom of the home dashboard after first onboarding is
   not surfaced.
 - **Right-click context menus** (§24). Transaction rows don't have a context menu yet.
-- **Toast system** (§22). Save flows close silently; a 2-second bottom-right toast
-  per spec is not implemented.
+- ~~**Toast system** (§22).~~ Done 2026-11: `FC.Toasts` confirms every save event,
+  bottom centre (above the tab bar on mobile).
 - **"View as table" chart fallback** (§21, §26). Charts have no non-chart fallback.
-- **Empty states for Transactions / Budgets list** (§22). The other list screens have
-  one; these two still assume non-empty.
+- ~~**Empty states for Transactions / Budgets list** (§22).~~ Done 2026-11 with
+  `FC.EmptyState`.
+- **Header search.** The shell's search box keeps a query no screen reads; wiring it
+  means Transactions reading e.g. `?q=` on load.
 
 ### Architectural
 
@@ -296,8 +359,17 @@ None are blockers for using the app.
 - A few `formatMoney(.+, 'EUR')` call sites still hard-code EUR instead of the entity's
   currency. Search `webapp/components/` to clean up.
 - `MoneyDisplay` doesn't yet expose the spec'd `showCode` prop.
-- Settings uses native `confirm()` / `prompt()` for destructive actions and PIN entry;
-  a custom modal would be nicer.
+- Settings uses native `confirm()` / `prompt()` for destructive actions and PIN entry,
+  and so do the Goals suggestions and the Simulator buttons; a custom modal would be
+  nicer (Income's inline delete confirm is the pattern).
+- Raw hex left in components: `CardChip` / `CreditCardTile` (`extra-screens.jsx`),
+  `Treemap`'s `#fff` (`secondary-screens.jsx`, needs an on-fill token), and the
+  chrome-only `PhoneFrame` / `MobileAddSheet` / `Field` in `mobile-screens.jsx`.
+- Dead code: `ImportScreen` and `OnboardingScreen` in `extra-screens.jsx` (overridden
+  by the `desktop/` flow files) and the chrome-only mobile components above.
+- The mobile pages lift `.fc-toasts` above the tab bar with a page `<style>` rule; a
+  `--toast-bottom` token would be cleaner.
+- The Simulator's `ForecastMini` is still a drawn shape, not the real projection.
 
 ## Open questions from `master-spec.md` §29
 

@@ -8,7 +8,9 @@ var {
   StatusPill,
   Icon,
   formatMoney,
-  ScreenNudge
+  ScreenNudge,
+  EmptyState,
+  Segmented
 } = window.FC;
 window.FC.ForecastScreen = function ForecastScreen({
   blurred,
@@ -76,28 +78,19 @@ window.FC.ForecastScreen = function ForecastScreen({
     }, "Forecast"), /*#__PURE__*/React.createElement("div", {
       className: "fc-card",
       style: {
-        padding: 48,
-        textAlign: 'center'
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        paddingBottom: 'var(--sp-8)'
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement(EmptyState, {
+      icon: "trend",
+      title: "Not enough data to forecast yet",
       style: {
-        fontSize: 32,
-        marginBottom: 12
-      }
-    }, "\uD83D\uDCC8"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 18,
-        fontWeight: 600,
-        marginBottom: 6,
-        fontFamily: 'var(--font-display)'
-      }
-    }, "Not enough data to forecast yet"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 14,
-        color: 'var(--text-secondary)',
-        marginBottom: 18
-      }
-    }, !data.accounts.length ? 'Add an account first.' : 'Add at least one recurring expense to unlock the projection.'), /*#__PURE__*/React.createElement("div", {
+        paddingBottom: 'var(--sp-3)'
+      },
+      detail: !data.accounts.length ? 'Add an account first.' : 'Add at least one recurring expense to unlock the projection.'
+    }), /*#__PURE__*/React.createElement("div", {
       style: {
         display: 'inline-flex',
         gap: 10
@@ -158,62 +151,61 @@ window.FC.ForecastScreen = function ForecastScreen({
       color: 'var(--text-secondary)',
       marginTop: 4
     }
-  }, "Layer\xA01 deterministic \xB7 Layer\xA02 behavioral variance band")), /*#__PURE__*/React.createElement("div", {
+  }, "Your liquid balance over the next ", horizon, " days, from your recurring rules")), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1
     }
-  }), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement(Segmented, {
+    label: "Horizon",
+    value: horizon,
+    onChange: setHorizon,
+    options: horizons.map(h => ({
+      value: h,
+      label: h + 'd'
+    }))
+  }), /*#__PURE__*/React.createElement("a", {
+    href: "simulator.html",
+    className: "fc-btn fc-btn-primary",
     style: {
-      display: 'flex',
-      gap: 4,
-      padding: 4,
-      background: 'var(--surface-sunken)',
-      borderRadius: 8
+      height: 34,
+      textDecoration: 'none'
     }
-  }, horizons.map(h => /*#__PURE__*/React.createElement("button", {
-    key: h,
-    onClick: () => setHorizon(h),
-    style: {
-      height: 28,
-      padding: '0 12px',
-      borderRadius: 6,
-      fontSize: 12,
-      fontWeight: 600,
-      background: horizon === h ? 'var(--surface)' : 'transparent',
-      color: horizon === h ? 'var(--text-primary)' : 'var(--text-secondary)',
-      boxShadow: horizon === h ? 'var(--shadow-card)' : 'none'
-    }
-  }, h, "d")))), /*#__PURE__*/React.createElement(ScreenNudge, {
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "sparkles",
+    size: 14
+  }), "Simulate a purchase")), /*#__PURE__*/React.createElement(ScreenNudge, {
     id: "forecast",
     data: data
   }), /*#__PURE__*/React.createElement("div", {
     style: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-      gap: 12
+      display: 'flex',
+      flexWrap: 'wrap',
+      gap: 'var(--sp-4)'
     }
   }, /*#__PURE__*/React.createElement(StatTile, {
-    label: "Today's liquid",
-    value: projection[0]?.v,
-    currency: baseCurrency,
-    blurred: blurred,
-    display: displayFont
-  }), /*#__PURE__*/React.createElement(StatTile, {
-    label: "Projected end",
-    value: projection[projection.length - 1]?.v,
-    currency: baseCurrency,
-    blurred: blurred,
-    sub: `in ${horizon}d`
-  }), /*#__PURE__*/React.createElement(StatTile, {
     label: "Lowest point",
     value: lowest.v,
     blurred: blurred,
+    size: "display",
+    display: displayFont,
+    flex: "2 1 320px",
     currency: baseCurrency,
     status: lowest.v < 0 ? 'off-track' : lowest.v < 1500 ? 'slipping' : 'on-track',
     sub: lowestDate.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric'
     })
+  }), /*#__PURE__*/React.createElement(StatTile, {
+    label: "Today's liquid",
+    value: projection[0]?.v,
+    currency: baseCurrency,
+    blurred: blurred
+  }), /*#__PURE__*/React.createElement(StatTile, {
+    label: "Projected end",
+    value: projection[projection.length - 1]?.v,
+    currency: baseCurrency,
+    blurred: blurred,
+    sub: `in ${horizon}d`
   }), /*#__PURE__*/React.createElement(StatTile, {
     label: "Net flow",
     value: projection[projection.length - 1]?.v - projection[0]?.v,
@@ -224,13 +216,17 @@ window.FC.ForecastScreen = function ForecastScreen({
     sub: "across horizon"
   })), /*#__PURE__*/React.createElement("div", {
     style: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-      gap: 20
+      display: 'flex',
+      flexWrap: 'wrap',
+      gap: 'var(--sp-4)',
+      alignItems: 'flex-start'
     }
   }, /*#__PURE__*/React.createElement("div", {
+    "data-testid": "forecast-chart-card",
     className: "fc-card",
     style: {
+      flex: '2 1 520px',
+      minWidth: 0,
       padding: 24,
       display: 'flex',
       flexDirection: 'column',
@@ -254,7 +250,10 @@ window.FC.ForecastScreen = function ForecastScreen({
     horizon: horizon,
     currency: baseCurrency
   })), /*#__PURE__*/React.createElement("div", {
+    "data-testid": "forecast-rail",
     style: {
+      flex: '1 1 260px',
+      minWidth: 0,
       display: 'flex',
       flexDirection: 'column',
       gap: 16
@@ -265,12 +264,8 @@ window.FC.ForecastScreen = function ForecastScreen({
       padding: 16
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow",
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.6px',
-      textTransform: 'uppercase',
       marginBottom: 10
     }
   }, "Include accounts"), /*#__PURE__*/React.createElement("div", {
@@ -290,7 +285,7 @@ window.FC.ForecastScreen = function ForecastScreen({
       alignItems: 'center',
       gap: 10,
       padding: '6px 8px',
-      borderRadius: 6,
+      borderRadius: 'var(--r-card-in-16)',
       background: 'transparent',
       textAlign: 'left'
     }
@@ -298,7 +293,7 @@ window.FC.ForecastScreen = function ForecastScreen({
     style: {
       width: 16,
       height: 16,
-      borderRadius: 4,
+      borderRadius: 'var(--r-xs)',
       background: activeAccounts[acc.id] ? 'var(--accent)' : 'var(--surface-sunken)',
       border: `1px solid ${activeAccounts[acc.id] ? 'var(--accent)' : 'var(--border-strong)'}`,
       display: 'flex',
@@ -314,7 +309,6 @@ window.FC.ForecastScreen = function ForecastScreen({
       color: activeAccounts[acc.id] ? 'var(--text-primary)' : 'var(--text-tertiary)'
     }
   }, acc.name), /*#__PURE__*/React.createElement("span", {
-    className: "tabular",
     style: {
       fontSize: 11,
       color: 'var(--text-tertiary)'
@@ -336,13 +330,7 @@ window.FC.ForecastScreen = function ForecastScreen({
       justifyContent: 'space-between'
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.6px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, "Upcoming events"), /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 11,
@@ -369,11 +357,9 @@ window.FC.ForecastScreen = function ForecastScreen({
         gap: 12,
         borderBottom: '1px solid var(--border)'
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "fc-dot",
       style: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
         background: positive ? 'var(--positive)' : 'var(--accent)'
       }
     }), /*#__PURE__*/React.createElement("div", {
@@ -436,11 +422,16 @@ function StatTile({
   signed,
   colorize,
   status,
-  display
+  display,
+  size = 'h1',
+  flex = '1 1 160px'
 }) {
   return /*#__PURE__*/React.createElement("div", {
+    "data-testid": "forecast-stat",
     className: "fc-card",
     style: {
+      flex,
+      minWidth: 0,
       padding: 16,
       display: 'flex',
       flexDirection: 'column',
@@ -453,19 +444,13 @@ function StatTile({
       gap: 6
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.6px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, label), status && /*#__PURE__*/React.createElement(StatusPill, {
     status: status
   })), /*#__PURE__*/React.createElement(MoneyDisplay, {
     amount: value,
     currency: currency,
-    size: "h1",
+    size: size,
     colorize: colorize,
     signed: signed,
     blurred: blurred,
@@ -511,7 +496,7 @@ function ChartLegend() {
       strokeWidth: "1.75",
       strokeDasharray: "3 3"
     })),
-    label: "Layer 1 projection"
+    label: "Projection"
   }), /*#__PURE__*/React.createElement(Legend, {
     swatch: /*#__PURE__*/React.createElement("div", {
       style: {
@@ -521,7 +506,7 @@ function ChartLegend() {
         borderRadius: 1
       }
     }),
-    label: "Layer 2 variance"
+    label: "Likely range"
   }), /*#__PURE__*/React.createElement(Legend, {
     swatch: /*#__PURE__*/React.createElement("div", {
       style: {
@@ -877,17 +862,12 @@ function SimulatorBar({
       ...s,
       enabled: !s.enabled
     })),
-    className: "fc-btn",
-    style: {
-      background: sim.enabled ? 'var(--negative-soft)' : 'var(--accent-tint)',
-      color: sim.enabled ? 'var(--negative)' : 'var(--accent)',
-      border: `1px solid ${sim.enabled ? 'var(--negative)' : 'var(--accent)'}`,
-      fontWeight: 600
-    }
+    className: sim.enabled ? 'fc-btn fc-btn-ghost' : 'fc-btn fc-btn-secondary',
+    "aria-pressed": sim.enabled
   }, /*#__PURE__*/React.createElement(Icon, {
-    name: "sparkles",
+    name: sim.enabled ? 'x' : 'sparkles',
     size: 14
-  }), sim.enabled ? 'Stop simulation' : 'Simulate a purchase'), sim.enabled && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(SimField, {
+  }), sim.enabled ? 'Stop simulation' : 'Preview on chart'), sim.enabled && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(SimField, {
     label: "Amount"
   }, /*#__PURE__*/React.createElement("span", {
     className: "tabular",
@@ -940,13 +920,7 @@ function SimulatorBar({
       minWidth: 200
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.4px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, "Impact on lowest point"), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
@@ -985,16 +959,10 @@ function SimField({
       padding: '4px 12px',
       height: 36,
       background: 'var(--surface-sunken)',
-      borderRadius: 8,
+      borderRadius: 'var(--r-input)',
       border: '1px solid var(--border)'
     }
   }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 10,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, label), children);
 }

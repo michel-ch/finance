@@ -33,7 +33,7 @@ Finance/
     ├── market.js               # Dated, sourced market constants (FCMarket) — every page
     ├── insights.js             # Retrospective + nudge helpers (FCInsights) — every page
     ├── rentbuy.js              # Rent-vs-buy simulation (FCRentBuy) — rentbuy.html only
-    ├── tokens.css              # Design tokens, light + dark, accents
+    ├── tokens.css              # Design tokens: Glass/Vault/Mono x light/dark x accents (data-style/theme/accent on <html>)
     ├── components/             # Shared screen components — written once, used by all
     │   ├── atoms.jsx           # MoneyDisplay, Sparkline, Icon, Avatar, …
     │   ├── desktop-shell.jsx   # Sidebar + header chrome
@@ -89,8 +89,14 @@ annotate.js      → defines window.FCAnnotate (import.html, for PDF statements 
                    for the Edit Transaction modal's "apply to similar" button)
 components/*.jsx → screens & atoms register on window.FC.*
 desktop/*.jsx    → modals + screen overrides register on window.FC.*
-desktop/page.js  → boots the React app, mounts shell + active screen + modals
+desktop/page.js  → boots the React app, mounts shell + active screen + modals + FC.Toasts
 ```
+
+`auth.js` is the one script in `<head>`: it applies the profile's theme, style and
+accent to `<html>` before the first paint (see `docs/auth.md`). Each desktop page also
+carries a plain-HTML boot skeleton (`.fc-boot`, a sibling after `#root`, hidden once
+React fills `#root`); mobile pages put theirs inside `#root`. Save events may carry
+`detail.message`, which `FC.Toasts` shows instead of its default line.
 
 `window.FC_ACTIVE` is set inline at the top of each HTML to tell `page.js` which screen
 to render.
@@ -184,7 +190,9 @@ This is appropriate because:
 so JSX edits show up on a normal refresh — you don't have to hard-reload after every
 change. The demo build uses port 8766 with the same wrapper.
 
-The server is a passive static file host. There is no backend.
+The server is a passive static file host. There is no backend in the offline version;
+the online version swaps `auth.js` for a server-backed one and adds `server/` (see
+`docs/server-plan.md`) — everything else in this document applies to both.
 
 ## What `down.bat` does
 

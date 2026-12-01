@@ -1,6 +1,6 @@
 // Goals screen — list with progress rings + status pills, and a detail view.
 
-var { MoneyDisplay, StatusPill, ProgressRing, Icon, formatMoney, ScreenNudge } = window.FC;
+var { MoneyDisplay, StatusPill, ProgressRing, Icon, formatMoney, ScreenNudge, EmptyState } = window.FC;
 
 window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
   const goals = data.goals || [];
@@ -15,14 +15,10 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <h1 style={{ margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>Goals</h1>
-        <div className="fc-card" style={{ padding: 48, textAlign: 'center' }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>🎯</div>
-          <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 6, fontFamily: 'var(--font-display)' }}>Set your first savings goal</div>
-          <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 18 }}>The app will tell you if you're on pace.</div>
-          <button className="fc-btn fc-btn-primary"
-            onClick={() => window.dispatchEvent(new CustomEvent('fc:edit-goal'))}>
-            <Icon name="plus" size={14} /> New goal
-          </button>
+        <div className="fc-card">
+          <EmptyState icon="target" title="Set your first savings goal"
+            detail="Give it a target and a date; this screen tells you whether the monthly amount gets you there."
+            action={{ label: 'New goal', onClick: () => window.dispatchEvent(new CustomEvent('fc:edit-goal')) }} />
         </div>
       </div>
     );
@@ -58,7 +54,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
       </div>
       <ScreenNudge id="goals" data={data} />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 16 }}>
         {data.goals.map(g => (
           <button
             key={g.id}
@@ -78,7 +74,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
                 <span role="button" title="Edit goal"
                   onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('fc:edit-goal', { detail: { id: g.id } })); }}
                   style={{
-                    width: 22, height: 22, borderRadius: 6, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                    width: 22, height: 22, borderRadius: 'var(--r-sm)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                     color: 'var(--text-tertiary)', cursor: 'pointer',
                   }}>
                   <Icon name="settings" size={12} />
@@ -87,24 +83,25 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
             </div>
             <div>
               <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.005em' }}>{g.title}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginTop: 2 }}>
                 by {window.FC.localDate(g.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
               </div>
             </div>
             <div>
+              {/* Progress only: the pill above already says on track or not. */}
               <div style={{
                 height: 6, borderRadius: 3, background: 'var(--surface-sunken)', overflow: 'hidden', marginBottom: 6,
               }}>
                 <div style={{
                   width: `${Math.min(100, (g.current / g.target) * 100)}%`,
                   height: '100%',
-                  background: analyzeGoal(g, data.today).status === 'off-track' ? 'var(--negative)' : analyzeGoal(g, data.today).status === 'slipping' ? 'var(--warning)' : 'var(--accent)',
+                  background: 'var(--text-tertiary)',
                   transition: 'width 600ms var(--ease)',
                 }} />
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <MoneyDisplay amount={g.current} currency={g.currency || baseCurrency} size="body" blurred={blurred} />
-                <span className="tabular" style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
+                <span className="tabular" style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
                   / {blurred ? '••••' : formatMoney(g.target, g.currency || baseCurrency)}
                 </span>
               </div>
@@ -114,8 +111,10 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
       </div>
 
       {/* Detail panel */}
-      <div className="fc-card" style={{ padding: 28, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 32 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+      <div className="fc-card" data-testid="goal-detail" style={{ padding: 24, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 32 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+          {/* The status is said twice here on purpose and no more: the ring's
+              colour and one pill. The pace box beside them stays neutral. */}
           <ProgressRing
             value={progress}
             size={180}
@@ -125,7 +124,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
           />
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: 22 }}>{active.icon}</div>
-            <div style={{ fontSize: 18, fontWeight: 600, marginTop: 4, letterSpacing: '-0.01em' }}>{active.title}</div>
+            <div style={{ fontSize: 'var(--fs-h3)', lineHeight: 'var(--lh-h3)', fontWeight: 600, marginTop: 4, letterSpacing: '-0.01em' }}>{active.title}</div>
           </div>
           <StatusPill status={activeStatus} />
           <div style={{ width: '100%', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginTop: 8 }}>
@@ -140,17 +139,20 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          {/* Status explanation */}
-          <div style={{
-            padding: 16, borderRadius: 12,
-            background: activeStatus === 'off-track' ? 'var(--negative-soft)' : activeStatus === 'slipping' ? 'var(--warning-soft)' : 'var(--positive-soft)',
-            color: activeStatus === 'off-track' ? 'var(--negative)' : activeStatus === 'slipping' ? 'var(--warning)' : 'var(--positive)',
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+          {/* Status explanation: the headline says the slip in numbers */}
+          <div data-testid="goal-pace" style={{
+            padding: 16, borderRadius: 'var(--r-card-in-16)',
+            background: 'var(--surface-sunken)', color: 'var(--text-primary)',
             fontSize: 14, lineHeight: 1.55,
           }}>
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.6px', textTransform: 'uppercase', marginBottom: 4, opacity: 0.7 }}>
+            <div className="fc-eyebrow" style={{ marginBottom: 4 }}>
               Pace analysis
             </div>
+            <div data-testid="goal-pace-headline" style={{ fontSize: 'var(--fs-h3)', lineHeight: 'var(--lh-h3)', fontWeight: 600, marginBottom: 4 }}>
+              {paceHeadline(activeAnalysis, active, activeCurrency)}
+            </div>
+            <div style={{ color: 'var(--text-secondary)' }}>
             {!hasContrib ? (
               <>No monthly contribution set yet — add one to see your projected completion date.</>
             ) : slipMonths <= 0 ? (
@@ -166,6 +168,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
                 {slipMonths > 0 && <> — <strong>{slipMonths} {slipMonths === 1 ? 'month' : 'months'} past</strong> your {deadlineDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} deadline.</>}
               </>
             )}
+            </div>
           </div>
 
           {/* Pressure-test suggestions — derived from this goal's numbers */}
@@ -177,14 +180,14 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
             const extraMonthly = Math.max(0, requiredMonthly - (active.contribMonthly || 0));
             return (
               <div>
-                <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 10 }}>
+                <div className="fc-eyebrow" style={{ marginBottom: 12 }}>
                   Concrete actions
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
                   <Suggestion
                     label={`Add ${formatMoney(extraMonthly, ccy)}/month`}
                     detail={`Lift to ${formatMoney(requiredMonthly, ccy)}/mo to hit your deadline.`}
-                    icon="↗"
+                    icon="arrow-up-right"
                     onClick={() => {
                       if (!confirm(`Set monthly contribution to ${formatMoney(requiredMonthly, ccy)}?`)) return;
                       window.FCStore.update('goals', active.id, { contribMonthly: requiredMonthly });
@@ -194,7 +197,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
                   <Suggestion
                     label={`Push deadline by ${slipMonths} ${slipMonths === 1 ? 'month' : 'months'}`}
                     detail={`Stay at ${formatMoney(active.contribMonthly || 0, ccy)}/mo, slip target.`}
-                    icon="📅"
+                    icon="calendar"
                     onClick={() => {
                       const newDate = new Date(deadlineDate);
                       newDate.setMonth(newDate.getMonth() + slipMonths);
@@ -212,14 +215,14 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
                     <Suggestion
                       label="Move money to it"
                       detail={`Log a transfer of ${formatMoney(remaining, ccy)} into its account.`}
-                      icon="◆"
+                      icon="arrow"
                       onClick={() => { window.dispatchEvent(new CustomEvent('fc:add-transaction')); }}
                     />
                   ) : (
                   <Suggestion
                     label="One-time top-up"
                     detail={`${formatMoney(remaining, ccy)} lump closes the gap.`}
-                    icon="◆"
+                    icon="coins"
                     onClick={() => {
                       const raw = prompt(`Top-up amount (${ccy}):`, String(remaining));
                       if (!raw) return;
@@ -233,7 +236,7 @@ window.FC.GoalsScreen = function GoalsScreen({ blurred, data, displayFont }) {
                   <Suggestion
                     label="Redirect spending"
                     detail={`Trim variable categories by ${formatMoney(extraMonthly, ccy)}/mo.`}
-                    icon="✂"
+                    icon="scissors"
                     onClick={() => { location.href = 'budgets.html'; }}
                   />
                 </div>
@@ -272,10 +275,22 @@ function analyzeGoal(g, today) {
   return { hasContrib, monthsToTarget, projectedDate, deadlineDate, slipMonths, status };
 }
 
+// One line that says where the goal stands in numbers, not a status word.
+function paceHeadline(a, g, ccy) {
+  const per = formatMoney(g.contribMonthly || 0, ccy, { decimals: 0 }) + '/month';
+  if ((g.target || 0) - (g.current || 0) <= 0) return 'Target reached';
+  if (!a.hasContrib) return 'No monthly amount, so no finish date';
+  const n = Math.abs(a.slipMonths);
+  const months = n + (n === 1 ? ' month' : ' months');
+  if (a.slipMonths > 0) return months + ' late at ' + per;
+  if (n === 0) return 'Finishes on the deadline at ' + per;
+  return months + ' early at ' + per;
+}
+
 function KV({ label, value }) {
   return (
     <div>
-      <div style={{ fontSize: 10, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>{label}</div>
+      <div className="fc-eyebrow">{label}</div>
       <div style={{ marginTop: 2 }}>{value}</div>
     </div>
   );
@@ -292,13 +307,13 @@ function Suggestion({ label, detail, icon, onClick }) {
         cursor: 'pointer',
         transition: 'border-color 150ms var(--ease), background 150ms var(--ease)',
       }}
-      onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--accent)'; e.currentTarget.style.background = 'var(--accent-tint)'; }}
+      onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--border-strong)'; e.currentTarget.style.background = 'var(--surface-sunken)'; }}
       onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.background = 'transparent'; }}
     >
       <div style={{
-        width: 32, height: 32, borderRadius: 8, background: 'var(--surface-sunken)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flex: 'none',
-      }}>{icon}</div>
+        width: 32, height: 32, borderRadius: 'var(--r-btn)', background: 'var(--surface-sunken)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', color: 'var(--text-secondary)',
+      }}><Icon name={icon} size={16} /></div>
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>{label}</div>
         <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{detail}</div>
@@ -332,7 +347,7 @@ function ContribHistory({ blurred, goal, transactions }) {
   if (!(max > 0)) return null;
   return (
     <div>
-      <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 10 }}>
+      <div className="fc-eyebrow" style={{ marginBottom: 12 }}>
         Contributions, last 7 months
       </div>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 72, filter: blurred ? 'blur(4px)' : undefined }}>
@@ -341,13 +356,13 @@ function ContribHistory({ blurred, goal, transactions }) {
             <div style={{ flex: 1, width: '100%', display: 'flex', alignItems: 'flex-end' }}>
               <div style={{
                 width: '100%', height: `${(v / max) * 100}%`,
-                background: i === vals.length - 1 ? 'var(--accent)' : 'var(--accent-tint)',
-                border: i === vals.length - 1 ? 'none' : `1px solid var(--accent)`,
-                borderRadius: 4,
+                background: 'var(--text-tertiary)',
+                opacity: i === vals.length - 1 ? 1 : 0.45,
+                borderRadius: 'var(--r-xs)',
                 transition: 'height 600ms var(--ease)',
               }} />
             </div>
-            <div style={{ fontSize: 10, color: 'var(--text-tertiary)' }}>{months[i]}</div>
+            <div style={{ fontSize: 'var(--fs-micro)', color: 'var(--text-tertiary)' }}>{months[i]}</div>
           </div>
         ))}
       </div>

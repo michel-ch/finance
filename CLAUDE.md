@@ -15,11 +15,19 @@ work. This file is the short orientation layer; where the two overlap, AGENTS.md
   unit suite fails when the output is stale. React/ReactDOM come from a CDN as UMD
   bundles. No bundler, no ES module `import`/`export`, no `package.json` for the app.
   Components are IIFEs that register on `window.FC.*`.
-- **No backend, no network.** Zero `fetch`/XHR/WebSocket anywhere; all state is
-  `localStorage`. Adding a remote call breaks the core offline guarantee. The one
-  sanctioned exception is the TradingView chart on Investments, which loads `tv.js`
-  only when `profile.liveCharts` is on (Settings -> Live market charts, default off)
-  and renders nothing at all otherwise. CDN libraries loaded by a `<script>` tag at
+- **Two versions, one source: offline and online.** The offline version (`web/`,
+  `android/`) has **no backend, no network**: zero `fetch`/XHR/WebSocket anywhere
+  under `webapp/`; all state is `localStorage`. Adding a remote call there breaks the
+  core offline guarantee. The one sanctioned exception is the TradingView chart on
+  Investments, which loads `tv.js` only when `profile.liveCharts` is on (Settings ->
+  Live market charts, default off) and renders nothing at all otherwise. The online
+  version (`online/dist/`, served by `server/`) is the same `webapp/` with one file
+  swapped at build time — `online/src/auth.js` replaces `webapp/auth.js` and defines
+  `window.FCCloud` — so all network code lives in `online/src/` and `server/`, never in
+  `webapp/`. `store.js`'s `save`/`removeKey` are the only persistence seam: they
+  notify `FCCloud` when it exists, and `page.js` waits for `FCCloud.ready()` before
+  seeding. Keep new writes going through `FCStore` (not raw `localStorage`) or the
+  online version silently stops syncing them. See `docs/server-plan.md`. CDN libraries loaded by a `<script>` tag at
   page load (React, and pdf.js on `import.html` only) are not runtime calls
   and are fine. Fonts are self-hosted (`webapp/fonts.css` + `webapp/fonts/`); do not
   reintroduce a Google Fonts link. `smoke-verify` fails any page that talks to a host
@@ -29,6 +37,35 @@ work. This file is the short orientation layer; where the two overlap, AGENTS.md
 - **Two builds.** A sibling repo `C:\Users\mtx\Desktop\Finance-demo` mirrors `webapp/` and
   `docs/` (auto-seeds mock data, port 8766; production starts empty, port 8765). Mirror
   shared-source changes into it. See `docs/demo-vs-production.md`.
+- **Two platform targets, one source.** `web/` and `android/` are packaging targets for
+  the same `webapp/`, not forks: `npm run build:web` (in `tests/`) compiles the JSX and
+  writes `web/dist/` — a fully offline static bundle with React, ReactDOM and pdf.js
+  vendored into `dist/vendor/` — and mirrors it into `android/app/src/main/assets/www/`,
+  which `android/` (Gradle, Kotlin, `WebViewAssetLoader`) builds into an APK (output
+  named `FN-<version>-debug.apk` / `FN-<version>-release.apk`; the installed app label/icon is "FN", a
+  separate identity from the web app's own "Finch" branding). Both output folders are
+  generated and gitignored. See `docs/platforms.md`.
+- **Three visual styles, one token vocabulary.** `webapp/tokens.css` keys the palette by
+  `data-style` (`glass` default, `vault`, `mono`) × `data-theme` × `data-accent` on
+  `<html>`; the handoff's token names (`--text-1`, `--sunken`, `--radius-card`...) are
+  aliases of the existing ones, so components keep `var(--text-primary)` etc. Page
+  wrappers paint `var(--frame-bg, var(--bg))` (Glass is a gradient). Components contain no
+  raw hex. `.fc-card`'s `backdrop-filter` (the Glass blur) makes every card a CSS
+  containing block, so a `position: fixed` element nested inside one (a click-outside
+  overlay, a backdrop) gets trapped inside the card instead of covering the viewport —
+  `ReactDOM.createPortal(..., document.body)` it instead, as `FilterChip` in
+  `transactions-screen.jsx` does.
+- **Design system (2026-11).** Use the tokens, not literals: `--sp-*`, `--fs-*`/`--fw-*`,
+  nested radii `--r-card-in-N`. Status colour as *text* is `--positive-ink` /
+  `--negative-ink` / `--warning-ink` / `--info-ink` / `--accent-ink` (the plain
+  `--positive` etc. are fills and fail contrast as text). Figures are tabular on `body`;
+  mono (`.fc-code`) only for IBANs, tickers, raw bank text, file names. One
+  `.fc-btn-primary` per region. Reuse the atoms `EmptyState`, `Segmented`, `Spinner`,
+  `Skeleton`, `Toasts` (mounted once per shell; save events may carry
+  `detail.message`). Busy forms set `disabled` + `aria-busy`, and release both with `FC.SAVE_FAILED` if the write throws. `auth.js` loads in
+  `<head>` and paints the theme before first paint, so pages carry no `data-theme`.
+  `ui-system.spec.mjs` fails any text token under 4.5:1 in any style x theme. Rules:
+  `docs/components.md` "Design system"; the next pass: `docs/design-principles.md`.
 
 ## Commands
 
@@ -63,11 +100,20 @@ npm run test:all                     # unit + functional
 npx playwright test --project=crud-flows          # one suite
 npx playwright test --project=crud-flows -g "name" # one test
 npm run test:visual                  # separate config (visual.config.mjs)
+npm run test:online                  # online version end-to-end (online.config.mjs: builds online/dist, starts server/ on :8767 with PGlite)
+npm run test:server                  # server/ API tests (node --test, PGlite, no Docker)
+npm run test:api                     # Postman collection (docs/postman/) via newman against a throwaway server on :8768
+npm run check:fly                    # fly.toml (API) and server/fly/db (database) keep their hardening; Fly.io steps: server/README.md, audit: docs/fly-audit-plan.md
+bash ../server/fly/deploy-db.sh --status   # Fly: pending SQL files; without --status it dumps, then applies them (never drops data)
+bash ../server/fly/deploy-api.sh           # Fly: check:fly + server tests, deploy the API, wait for /api/health
+npm run build:online                 # online/dist — same bundle as build:web with online/src/auth.js swapped in
 ```
 
 Playwright projects (one per spec, defined in `tests/playwright.config.mjs`): `auth-nav`,
 `qa-auth`, `qa-settings`, `crud-flows`, `qa-pages-1..3`, `insights-rentbuy`,
-`smoke-verify`, `seed-verify`, `demo-seed`, `empty-prod`, `width-check`, `mobile-flows`.
+`smoke-verify`, `seed-verify`, `demo-seed`, `empty-prod`, `width-check`, `mobile-flows`,
+and the design-pass projects `ui-system`, `ui-home-shell`, `ui-ledger`, `ui-planning`,
+`ui-mobile`, `ui-flows`.
 The config runs serially (`workers: 1`, `fullyParallel: false`). The Playwright `webServer`
 block starts *both* the production and demo servers, so `Finance-demo` must exist as a
 sibling directory for the full suite to run.

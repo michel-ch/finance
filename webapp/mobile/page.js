@@ -18,6 +18,8 @@
     var p = FCAuth.currentProfile() || {};
     if (p.theme) document.documentElement.dataset.theme = p.theme;
     if (p.accent) document.documentElement.dataset.accent = p.accent;
+    // Visual style (tokens.css): glass is the default when the profile has none.
+    document.documentElement.dataset.style = p.style || document.documentElement.dataset.style || 'glass';
     return p;
   }
 
@@ -95,7 +97,7 @@
       },
     },
       R.createElement('h1', {
-        style: { margin: 0, flex: 1, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' },
+        style: { margin: 0, flex: 1, fontSize: 'var(--fs-h2)', fontWeight: 600, letterSpacing: '-0.01em' },
       }, title),
       R.createElement('button', {
         type: 'button',
@@ -103,14 +105,14 @@
         onClick: onTogglePrivacy,
         'aria-label': blurred ? 'Show amounts' : 'Hide amounts',
         style: { width: 36, height: 36, padding: 0, borderRadius: 18 },
-      }, R.createElement(Icon, { name: blurred ? 'eye-off' : 'eye', size: 18 })),
+      }, R.createElement(Icon, { name: blurred ? 'eye-off' : 'eye', size: 20 })),
       R.createElement('button', {
         type: 'button',
         className: 'fc-btn fc-btn-ghost',
         onClick: onToggleTheme,
         'aria-label': 'Toggle theme',
         style: { width: 36, height: 36, padding: 0, borderRadius: 18 },
-      }, R.createElement(Icon, { name: theme === 'dark' ? 'sun' : 'moon', size: 18 })),
+      }, R.createElement(Icon, { name: theme === 'dark' ? 'sun' : 'moon', size: 20 })),
     );
   }
 
@@ -153,8 +155,8 @@
           minHeight: 48,
         },
       },
-        R.createElement(Icon, { name: t.icon, size: 22, strokeWidth: isActive ? 2 : 1.75 }),
-        R.createElement('span', { style: { fontSize: 10, fontWeight: 600, letterSpacing: '0.1px' } }, t.label),
+        R.createElement(Icon, { name: t.icon, size: 20, strokeWidth: isActive ? 2 : 1.75 }),
+        R.createElement('span', { style: { fontSize: 'var(--fs-micro)', fontWeight: 600 } }, t.label),
       );
     }));
   }
@@ -174,11 +176,11 @@
         borderRadius: 28,
         background: 'var(--accent)', color: 'var(--accent-fg)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        boxShadow: '0 8px 24px rgba(13, 148, 136, 0.35), 0 2px 8px rgba(13, 148, 136, 0.2)',
+        boxShadow: 'var(--shadow-fab)',
         zIndex: 50,
         border: 'none',
       },
-    }, R.createElement(Icon, { name: 'plus', size: 26, strokeWidth: 2.25 }));
+    }, R.createElement(Icon, { name: 'plus', size: 24, strokeWidth: 2.25 }));
   }
 
   // Title per screen.
@@ -198,6 +200,16 @@
     }
 
     var profile = loadOpts();
+
+    // Online build: pull the account's data down before anything reads or
+    // seeds the store. The offline build has no FCCloud and starts at once.
+    if (window.FCCloud) {
+      window.FCCloud.ready().then(start, window.FCCloud.showBootError);
+      return;
+    }
+    start();
+
+    function start() {
     if (window.FCStore) {
       FCStore.seedIfEmpty();
       if (typeof FCStore.seedFxIfEmpty === 'function') FCStore.seedFxIfEmpty();
@@ -245,7 +257,10 @@
       var initialBlur = profile.privacyDefault === true;
       var s = R.useState(initialBlur);
       var blurred = s[0], setBlurred = s[1];
-      var ts = R.useState(document.documentElement.dataset.theme || 'dark');
+      // No data-theme means the style's own default (tokens.css): Glass is
+      // light, Vault and Mono are dark.
+      var html = document.documentElement;
+      var ts = R.useState(html.dataset.theme || (html.dataset.style === 'glass' ? 'light' : 'dark'));
       var theme = ts[0], setTheme = ts[1];
       var ds = R.useState(data);
       var liveData = ds[0], setLiveData = ds[1];
@@ -284,18 +299,22 @@
       else if (active === 'add')           ScreenEl = R.createElement(window.FC.MobileAdd, screenProps);
       else                                  ScreenEl = R.createElement(window.FC.MobileHome, screenProps);
 
+      // Save confirmations. FC.Toasts portals to <body>; the tabbed pages lift
+      // .fc-toasts clear of the bottom tab bar in their own <style>.
+      var toasts = R.createElement(window.FC.Toasts);
+
       // Add screen takes over: no top bar / tabs / FAB (full-page form).
       if (active === 'add') {
         return R.createElement('div', {
-          style: { minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg)' },
-        }, ScreenEl);
+          style: { minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--frame-bg, var(--bg))' },
+        }, ScreenEl, toasts);
       }
 
       return R.createElement('div', {
         style: {
           minHeight: '100vh', minHeight: '100dvh',
           display: 'flex', flexDirection: 'column',
-          background: 'var(--bg)',
+          background: 'var(--frame-bg, var(--bg))',
         },
       },
         R.createElement(MobileTopBar, {
@@ -310,10 +329,12 @@
         }, ScreenEl),
         R.createElement(FAB, { onClick: function () { navigateTo('add'); } }),
         R.createElement(BottomTabs, { active: active, onNav: navigateTo }),
+        toasts,
       );
     }
 
     ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+    }
   }
 
   boot();

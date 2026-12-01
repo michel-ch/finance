@@ -8,7 +8,9 @@ var {
   StatusPill,
   Icon,
   formatMoney,
-  ScreenNudge
+  ScreenNudge,
+  EmptyState,
+  Segmented
 } = window.FC;
 
 // ──────────────────────────────────────────────────────────
@@ -59,29 +61,15 @@ window.FC.AccountsScreen = function AccountsScreen({
     style: {
       flex: 1
     }
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: 'flex',
-      gap: 4,
-      padding: 4,
-      background: 'var(--surface-sunken)',
-      borderRadius: 8
-    }
-  }, ['all', 'checking', 'savings', 'brokerage', 'archived'].map(t => /*#__PURE__*/React.createElement("button", {
-    key: t,
-    onClick: () => setFilter(t),
-    style: {
-      height: 28,
-      padding: '0 12px',
-      borderRadius: 6,
-      fontSize: 12,
-      fontWeight: 600,
-      textTransform: 'capitalize',
-      background: filter === t ? 'var(--surface)' : 'transparent',
-      color: filter === t ? 'var(--text-primary)' : 'var(--text-secondary)',
-      boxShadow: filter === t ? 'var(--shadow-card)' : 'none'
-    }
-  }, t))), /*#__PURE__*/React.createElement("button", {
+  }), /*#__PURE__*/React.createElement(Segmented, {
+    label: "Account type",
+    value: filter,
+    onChange: setFilter,
+    options: ['all', 'checking', 'savings', 'brokerage', 'archived'].map(t => ({
+      value: t,
+      label: t[0].toUpperCase() + t.slice(1)
+    }))
+  }), /*#__PURE__*/React.createElement("button", {
     className: "fc-btn fc-btn-primary",
     style: {
       height: 34
@@ -106,10 +94,10 @@ window.FC.AccountsScreen = function AccountsScreen({
       key: acc.id,
       className: "fc-card",
       style: {
-        padding: 20,
+        padding: 'var(--sp-4)',
         display: 'flex',
         flexDirection: 'column',
-        gap: 14,
+        gap: 'var(--sp-3)',
         cursor: 'pointer'
       },
       onClick: () => window.dispatchEvent(new CustomEvent('fc:edit-account', {
@@ -124,10 +112,11 @@ window.FC.AccountsScreen = function AccountsScreen({
         gap: 12
       }
     }, /*#__PURE__*/React.createElement("div", {
+      "data-testid": "account-icon",
       style: {
         width: 40,
         height: 40,
-        borderRadius: 10,
+        borderRadius: 'var(--r-card-in-16)',
         background: 'var(--surface-sunken)',
         display: 'flex',
         alignItems: 'center',
@@ -149,13 +138,7 @@ window.FC.AccountsScreen = function AccountsScreen({
         letterSpacing: '-0.005em'
       }
     }, acc.name), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 11,
-        color: 'var(--text-tertiary)',
-        textTransform: 'uppercase',
-        fontWeight: 600,
-        letterSpacing: '0.4px'
-      }
+      className: "fc-eyebrow"
     }, acc.type, " \xB7 ", acc.currency)), /*#__PURE__*/React.createElement("button", {
       className: "fc-btn fc-btn-ghost",
       style: {
@@ -178,23 +161,19 @@ window.FC.AccountsScreen = function AccountsScreen({
         gap: 12
       }
     }, /*#__PURE__*/React.createElement("span", {
+      "data-testid": "account-trend",
       style: {
         display: 'inline-flex',
         alignItems: 'center',
         gap: 4,
-        padding: '2px 6px',
-        borderRadius: 4,
-        background: positive ? 'var(--positive-soft)' : 'var(--negative-soft)',
-        color: positive ? 'var(--positive)' : 'var(--negative)',
-        fontSize: 11,
+        color: positive ? 'var(--positive-ink)' : 'var(--negative-ink)',
+        fontSize: 12,
         fontWeight: 600
       }
     }, /*#__PURE__*/React.createElement(Icon, {
       name: positive ? 'arrow-up' : 'arrow-down',
-      size: 10
-    }), /*#__PURE__*/React.createElement("span", {
-      className: "tabular"
-    }, blurred ? '••••' : `${positive ? '+' : '−'}${formatMoney(Math.abs(trend), acc.currency)}`)), /*#__PURE__*/React.createElement("span", {
+      size: 12
+    }), /*#__PURE__*/React.createElement("span", null, blurred ? '••••' : `${positive ? '+' : '−'}${formatMoney(Math.abs(trend), acc.currency)}`)), /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: 11,
         color: 'var(--text-tertiary)'
@@ -228,8 +207,9 @@ window.FC.BudgetsScreen = function BudgetsScreen({
     year: 'numeric'
   });
   const daysInMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0).getDate();
-  const daysRemaining = monthOffset === 0 ? Math.max(0, daysInMonth - now.getDate()) : monthOffset > 0 ? daysInMonth : 0;
-  const remainingLabel = monthOffset === 0 ? `${monthLabel} · ${daysRemaining} day${daysRemaining === 1 ? '' : 's'} remaining` : monthOffset > 0 ? `${monthLabel} · upcoming` : `${monthLabel} · closed`;
+  // Days still to spend in, today included: the per-day figure divides by these.
+  const daysRemaining = monthOffset === 0 ? Math.max(1, daysInMonth - now.getDate() + 1) : monthOffset > 0 ? daysInMonth : 0;
+  const remainingLabel = monthOffset === 0 ? `${monthLabel} · ${daysRemaining} day${daysRemaining === 1 ? '' : 's'} left` : monthOffset > 0 ? `${monthLabel} · upcoming` : `${monthLabel} · closed`;
 
   // Show budgets tagged for this month, plus untagged legacy budgets (which act as
   // "every month" envelopes). If no budget has a month at all, fall back to showing
@@ -239,6 +219,10 @@ window.FC.BudgetsScreen = function BudgetsScreen({
   const totalSpent = monthlyBudgets.reduce((s, b) => s + b.spent, 0);
   const totalBudget = monthlyBudgets.reduce((s, b) => s + b.budget, 0);
   const overall = totalBudget ? totalSpent / totalBudget : 0;
+  const remaining = totalBudget - totalSpent;
+  // A closed month has no days left to spread the remainder over.
+  const perDay = daysRemaining > 0 && remaining > 0 ? remaining / daysRemaining : null;
+  const openNewBudget = () => window.dispatchEvent(new CustomEvent('fc:edit-budget'));
   return /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
@@ -311,12 +295,15 @@ window.FC.BudgetsScreen = function BudgetsScreen({
     name: "chevron",
     size: 14
   }))), /*#__PURE__*/React.createElement("button", {
-    className: "fc-btn fc-btn-secondary",
+    className: "fc-btn fc-btn-primary",
     style: {
       height: 34
     },
-    onClick: () => window.dispatchEvent(new CustomEvent('fc:edit-budget'))
-  }, "Edit budgets")), /*#__PURE__*/React.createElement(ScreenNudge, {
+    onClick: () => openNewBudget()
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "plus",
+    size: 14
+  }), " Add budget")), /*#__PURE__*/React.createElement(ScreenNudge, {
     id: "budgets",
     data: data
   }), /*#__PURE__*/React.createElement("div", {
@@ -331,52 +318,45 @@ window.FC.BudgetsScreen = function BudgetsScreen({
     style: {
       display: 'flex',
       alignItems: 'flex-end',
-      justifyContent: 'space-between'
+      justifyContent: 'space-between',
+      gap: 16,
+      flexWrap: 'wrap'
     }
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
-  }, "This month"), /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow"
+  }, monthLabel), /*#__PURE__*/React.createElement("div", {
+    "data-testid": "budget-remaining",
     style: {
       display: 'flex',
       alignItems: 'baseline',
-      gap: 8,
+      gap: 10,
       marginTop: 4
     }
   }, /*#__PURE__*/React.createElement(MoneyDisplay, {
-    amount: totalSpent,
+    amount: Math.abs(remaining),
     currency: "EUR",
-    size: "h1",
+    size: "display",
     blurred: blurred
   }), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 14,
-      color: 'var(--text-tertiary)'
-    },
-    className: "tabular"
-  }, "/ ", blurred ? '••••' : formatMoney(totalBudget, 'EUR')))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      textAlign: 'right'
+      fontSize: 'var(--fs-h3)',
+      fontWeight: 500,
+      color: remaining < 0 ? 'var(--negative-ink)' : 'var(--text-secondary)'
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, remaining < 0 ? 'over budget' : 'remaining')), perDay != null && /*#__PURE__*/React.createElement("div", {
+    "data-testid": "budget-per-day",
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
+      fontSize: 'var(--fs-small)',
+      color: 'var(--text-secondary)',
+      marginTop: 4
     }
-  }, "Remaining"), /*#__PURE__*/React.createElement(MoneyDisplay, {
-    amount: totalBudget - totalSpent,
-    currency: "EUR",
-    size: "h2",
-    blurred: blurred
-  }))), /*#__PURE__*/React.createElement("div", {
+  }, blurred ? '••••' : formatMoney(perDay, 'EUR'), " per day for ", daysRemaining, " day", daysRemaining === 1 ? '' : 's')), /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: 'right',
+      fontSize: 'var(--fs-small)',
+      color: 'var(--text-secondary)'
+    }
+  }, blurred ? '••••' : formatMoney(totalSpent, 'EUR'), " spent of ", blurred ? '••••' : formatMoney(totalBudget, 'EUR'))), /*#__PURE__*/React.createElement("div", {
     style: {
       height: 10,
       background: 'var(--surface-sunken)',
@@ -397,14 +377,15 @@ window.FC.BudgetsScreen = function BudgetsScreen({
       padding: 0,
       overflow: 'hidden'
     }
-  }, monthlyBudgets.length === 0 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      padding: 32,
-      textAlign: 'center',
-      color: 'var(--text-tertiary)',
-      fontSize: 13
+  }, monthlyBudgets.length === 0 && /*#__PURE__*/React.createElement(EmptyState, {
+    icon: "wallet",
+    title: `No budgets for ${monthLabel}`,
+    detail: "A budget caps one category for the month, and the bar shows how much of it is gone.",
+    action: {
+      label: 'Create your first budget',
+      onClick: openNewBudget
     }
-  }, "No budgets set for ", monthLabel, ". Click ", /*#__PURE__*/React.createElement("strong", null, "Edit budgets"), " to add one."), monthlyBudgets.map((b, i) => {
+  }), monthlyBudgets.map((b, i) => {
     const pct = b.budget ? b.spent / b.budget : 0;
     const over = b.budget > 0 && b.spent > b.budget;
     return /*#__PURE__*/React.createElement("div", {
@@ -427,7 +408,7 @@ window.FC.BudgetsScreen = function BudgetsScreen({
       style: {
         width: 32,
         height: 32,
-        borderRadius: 8,
+        borderRadius: 'var(--r-card-in-12)',
         background: 'var(--surface-sunken)',
         display: 'flex',
         alignItems: 'center',
@@ -446,9 +427,8 @@ window.FC.BudgetsScreen = function BudgetsScreen({
         fontWeight: 500
       }
     }, b.cat), b.hard && /*#__PURE__*/React.createElement(StatusPill, {
-      status: "off-track",
-      label: "Hard cap",
-      icon: "\u25CF"
+      status: "pending",
+      label: "Hard cap"
     })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
       style: {
         height: 8,
@@ -565,30 +545,16 @@ window.FC.RecurringScreen = function RecurringScreen({
       name: "plus",
       size: 14
     }), " Add rule")), /*#__PURE__*/React.createElement("div", {
-      className: "fc-card",
-      style: {
-        padding: 48,
-        textAlign: 'center'
+      className: "fc-card"
+    }, /*#__PURE__*/React.createElement(EmptyState, {
+      icon: "repeat",
+      title: "No recurring rules yet",
+      detail: "Add subscriptions and fixed expenses so the forecast can plan around them.",
+      action: {
+        label: 'Add your first rule',
+        onClick: () => window.dispatchEvent(new CustomEvent('fc:edit-recurring'))
       }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 32,
-        marginBottom: 12
-      }
-    }, "\uD83D\uDD01"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 18,
-        fontWeight: 600,
-        marginBottom: 6,
-        fontFamily: 'var(--font-display)'
-      }
-    }, "No recurring rules yet"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 14,
-        color: 'var(--text-secondary)',
-        marginBottom: 18
-      }
-    }, "Add subscriptions and fixed expenses so the forecast can plan around them.")));
+    })));
   }
   const annualized = recurring.reduce((s, r) => {
     const mult = r.freq === 'daily' ? 365 : r.freq === 'weekly' ? 52 : r.freq === 'yearly' ? 1 : 12; // monthly + custom + anything else
@@ -668,7 +634,7 @@ window.FC.RecurringScreen = function RecurringScreen({
       fontSize: 12,
       color: 'var(--text-tertiary)'
     }
-  }, rules.length, " rules")), /*#__PURE__*/React.createElement("div", {
+  }, rules.length, " rule", rules.length === 1 ? '' : 's')), /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
     style: {
       padding: 0,
@@ -699,7 +665,7 @@ window.FC.RecurringScreen = function RecurringScreen({
       style: {
         width: 32,
         height: 32,
-        borderRadius: 8,
+        borderRadius: 'var(--r-card-in-12)',
         background: 'var(--surface-sunken)',
         display: 'flex',
         alignItems: 'center',
@@ -725,15 +691,9 @@ window.FC.RecurringScreen = function RecurringScreen({
       month: 'short',
       day: 'numeric'
     }) : 'not scheduled'), /*#__PURE__*/React.createElement("span", {
-      className: "tabular",
       style: {
-        fontSize: 11,
-        color: 'var(--accent)',
-        fontWeight: 600,
-        background: 'var(--accent-tint)',
-        padding: '3px 8px',
-        borderRadius: 999,
-        justifySelf: 'start'
+        fontSize: 12,
+        color: 'var(--text-secondary)'
       }
     }, "\u2248 ", blurred ? '••••' : formatMoney(annual, baseCurrency), "/yr"), /*#__PURE__*/React.createElement("div", {
       style: {
@@ -817,12 +777,8 @@ function LiveChartCard({
       flexWrap: 'wrap'
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow",
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
       flex: 1
     }
   }, "Live chart \xB7 TradingView"), /*#__PURE__*/React.createElement("form", {
@@ -985,30 +941,16 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({
       name: "plus",
       size: 14
     }), " Add holding")), /*#__PURE__*/React.createElement("div", {
-      className: "fc-card",
-      style: {
-        padding: 48,
-        textAlign: 'center'
+      className: "fc-card"
+    }, /*#__PURE__*/React.createElement(EmptyState, {
+      icon: "chart",
+      title: "Track your first holding",
+      detail: "Add a ticker, quantity, and cost basis. We'll show value, P/L, and how the portfolio is split.",
+      action: {
+        label: 'Add your first holding',
+        onClick: () => window.dispatchEvent(new CustomEvent('fc:edit-holding'))
       }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 32,
-        marginBottom: 12
-      }
-    }, "\uD83D\uDCCA"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 18,
-        fontWeight: 600,
-        marginBottom: 6,
-        fontFamily: 'var(--font-display)'
-      }
-    }, "Track your first holding"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 14,
-        color: 'var(--text-secondary)',
-        marginBottom: 18
-      }
-    }, "Add a ticker, quantity, and cost basis. We'll show value, P/L, and an ETF benchmark comparison.")));
+    })));
   }
   const holdings = stored.map((h, i) => ({
     id: h.id,
@@ -1086,7 +1028,7 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({
     style: {
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-      gap: 20
+      gap: 'var(--sp-4)'
     }
   }, /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
@@ -1097,13 +1039,7 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({
       gap: 12
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, "Portfolio value \xB7 in ", baseCurrency), /*#__PURE__*/React.createElement(MoneyDisplay, {
     amount: totalValue,
     currency: baseCurrency,
@@ -1121,72 +1057,24 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({
       display: 'inline-flex',
       alignItems: 'center',
       gap: 4,
-      padding: '4px 8px',
-      borderRadius: 6,
-      background: pl >= 0 ? 'var(--positive-soft)' : 'var(--negative-soft)',
-      color: pl >= 0 ? 'var(--positive)' : 'var(--negative)',
+      color: pl >= 0 ? 'var(--positive-ink)' : 'var(--negative-ink)',
       fontSize: 13,
       fontWeight: 600
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: pl >= 0 ? 'arrow-up' : 'arrow-down',
     size: 12
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "tabular"
-  }, blurred ? '••••' : formatMoney(Math.abs(pl), baseCurrency)), /*#__PURE__*/React.createElement("span", {
-    style: {
-      opacity: 0.7
-    }
-  }, "\xB7 ", totalBasis ? (plPct * 100).toFixed(1) : '0.0', "%")), /*#__PURE__*/React.createElement("span", {
+  }), /*#__PURE__*/React.createElement("span", null, blurred ? '••••' : formatMoney(Math.abs(pl), baseCurrency)), /*#__PURE__*/React.createElement("span", null, "\xB7 ", totalBasis ? (plPct * 100).toFixed(1) : '0.0', "%")), /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 13,
       color: 'var(--text-secondary)'
     }
-  }, "unrealized")), /*#__PURE__*/React.createElement(FakeChart, {
+  }, "unrealized")), /*#__PURE__*/React.createElement(AllocationBar, {
+    holdings: holdings,
+    baseCurrency: baseCurrency,
+    total: totalValue,
     blurred: blurred
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "fc-card",
-    style: {
-      padding: 24,
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 12
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
-  }, "ETF benchmark comparison"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: 'var(--text-secondary)'
-    }
-  }, "Pick a benchmark ticker to replay your contribution schedule against it."), /*#__PURE__*/React.createElement("button", {
-    className: "fc-btn fc-btn-secondary",
-    disabled: true,
-    title: "ETF benchmark comparison ships with the price provider \u2014 see roadmap.md",
-    style: {
-      height: 34,
-      alignSelf: 'flex-start',
-      opacity: 0.6,
-      cursor: 'not-allowed'
-    }
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "trend",
-    size: 14
-  }), " Choose benchmark \u2014 coming soon"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      lineHeight: 1.5,
-      fontStyle: 'italic',
-      marginTop: 'auto'
-    }
-  }, "Compares only the contributions you actually made \u2014 not market timing differences.")), /*#__PURE__*/React.createElement(LiveChartCard, {
+  })), /*#__PURE__*/React.createElement(LiveChartCard, {
     enabled: !!(data.profile && data.profile.liveCharts),
     holdings: holdings
   })), /*#__PURE__*/React.createElement("div", {
@@ -1196,17 +1084,13 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({
       overflow: 'hidden'
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow",
     style: {
       padding: '12px 20px',
       borderBottom: '1px solid var(--border)',
       display: 'grid',
       gridTemplateColumns: '80px 1fr 80px 120px 120px 130px 110px',
-      gap: 12,
-      fontSize: 10,
-      color: 'var(--text-tertiary)',
-      fontWeight: 700,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
+      gap: 12
     }
   }, /*#__PURE__*/React.createElement("span", null, "Ticker"), /*#__PURE__*/React.createElement("span", null, "Holding"), /*#__PURE__*/React.createElement("span", {
     style: {
@@ -1249,14 +1133,9 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({
         cursor: h._raw ? 'pointer' : 'default'
       }
     }, /*#__PURE__*/React.createElement("span", {
+      className: "fc-code",
       style: {
-        fontFamily: 'var(--font-mono)',
-        fontSize: 12,
-        fontWeight: 700,
-        background: 'var(--accent-tint)',
-        color: 'var(--accent)',
-        padding: '3px 7px',
-        borderRadius: 6,
+        fontWeight: 600,
         justifySelf: 'start'
       }
     }, h.ticker), /*#__PURE__*/React.createElement("span", null, h.name), /*#__PURE__*/React.createElement("span", {
@@ -1284,8 +1163,8 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({
       }
     }, blurred ? '\u2022\u2022\u2022' : formatMoney(h.price, h.currency)), h.basis ? /*#__PURE__*/React.createElement("span", {
       style: {
-        fontSize: 10,
-        color: priceChangePct >= 0 ? 'var(--positive)' : 'var(--negative)',
+        fontSize: 11,
+        color: priceChangePct >= 0 ? 'var(--positive-ink)' : 'var(--negative-ink)',
         fontWeight: 600
       }
     }, (priceChangePct >= 0 ? '+' : '') + (priceChangePct * 100).toFixed(1) + '%') : null), /*#__PURE__*/React.createElement("span", {
@@ -1311,6 +1190,116 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({
     })));
   })));
 };
+
+// Where the money sits: each holding's share of the portfolio's value, widest
+// first, as one bar. Five slices at most, the rest folded into "Other". Shades
+// of the text colour, not a rainbow: status colours would read as gain/loss
+// and the accent is kept for the screen's one action.
+const ALLOC_SHADES = [88, 64, 46, 32, 22, 14];
+function AllocationBar({
+  holdings,
+  baseCurrency,
+  total,
+  blurred
+}) {
+  if (!(total > 0)) return null;
+  const rows = holdings.map(h => ({
+    key: h.id || h.ticker,
+    ticker: h.ticker,
+    name: h.name,
+    value: h.qty * h.price * window.FCStore.getFxRate(h.currency, baseCurrency)
+  })).filter(r => r.value > 0).sort((a, b) => b.value - a.value);
+  const shown = rows.length > 6 ? rows.slice(0, 5) : rows;
+  if (rows.length > 6) {
+    shown.push({
+      key: '_other',
+      ticker: null,
+      name: rows.length - 5 + ' others',
+      value: rows.slice(5).reduce((s, r) => s + r.value, 0)
+    });
+  }
+  const share = v => Math.round(v / total * 1000) / 10;
+  const shade = i => 'color-mix(in srgb, var(--text-primary) ' + ALLOC_SHADES[i] + '%, transparent)';
+  return /*#__PURE__*/React.createElement("div", {
+    "data-testid": "allocation",
+    style: {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 12,
+      marginTop: 4
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow"
+  }, "Allocation"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      gap: 2,
+      height: 12,
+      borderRadius: 'var(--r-xs)',
+      overflow: 'hidden'
+    }
+  }, shown.map((r, i) => /*#__PURE__*/React.createElement("div", {
+    key: r.key,
+    "data-testid": "allocation-segment",
+    title: (r.ticker || r.name) + ': ' + share(r.value).toFixed(1) + '%',
+    style: {
+      width: share(r.value) + '%',
+      background: shade(i),
+      transition: 'width 300ms var(--ease)'
+    }
+  }))), /*#__PURE__*/React.createElement("div", {
+    "data-testid": "allocation-legend",
+    style: {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 6
+    }
+  }, shown.map((r, i) => /*#__PURE__*/React.createElement("div", {
+    key: r.key,
+    style: {
+      display: 'grid',
+      gridTemplateColumns: '6px 72px 1fr auto auto',
+      alignItems: 'center',
+      gap: 8,
+      fontSize: 13
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "fc-dot",
+    style: {
+      background: shade(i)
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "fc-code",
+    style: {
+      color: 'var(--text-secondary)',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap'
+    }
+  }, r.ticker || ''), /*#__PURE__*/React.createElement("div", {
+    style: {
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      color: 'var(--text-secondary)'
+    }
+  }, r.name), /*#__PURE__*/React.createElement("div", {
+    className: "tabular",
+    style: {
+      textAlign: 'right',
+      color: 'var(--text-tertiary)'
+    }
+  }, blurred ? '\u2022\u2022\u2022' : formatMoney(r.value, baseCurrency, {
+    decimals: 0
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "tabular",
+    style: {
+      textAlign: 'right',
+      fontWeight: 600,
+      minWidth: 48
+    }
+  }, share(r.value).toFixed(1), "%")))));
+}
 function exportHoldings(holdings, baseCurrency) {
   if (!holdings || !holdings.length) return;
   const headers = ['Ticker', 'Name', 'Quantity', 'Currency', 'Average buy price', 'Current price', 'Cost basis', 'Current value', 'Unrealized P/L', 'P/L %'];
@@ -1337,7 +1326,7 @@ function exportHoldings(holdings, baseCurrency) {
   });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'finch-holdings-' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.download = 'finch-holdings-' + window.FCStore.ymdLocal(new Date()) + '.csv';
   document.body.appendChild(a);
   a.click();
   setTimeout(() => {
@@ -1441,28 +1430,19 @@ window.FC.NetWorthScreen = function NetWorthScreen({
     }, "Net worth"), /*#__PURE__*/React.createElement("div", {
       className: "fc-card",
       style: {
-        padding: 48,
-        textAlign: 'center'
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        paddingBottom: 'var(--sp-8)'
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement(EmptyState, {
+      icon: "wallet",
+      title: "Add an account to see your net worth",
+      detail: "Net worth is auto-derived from account balances and holdings.",
       style: {
-        fontSize: 32,
-        marginBottom: 12
+        paddingBottom: 'var(--sp-3)'
       }
-    }, "\uD83D\uDCBC"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 18,
-        fontWeight: 600,
-        marginBottom: 6,
-        fontFamily: 'var(--font-display)'
-      }
-    }, "Add an account to see your net worth"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 14,
-        color: 'var(--text-secondary)',
-        marginBottom: 18
-      }
-    }, "Net worth is auto-derived from account balances and holdings."), /*#__PURE__*/React.createElement("a", {
+    }), /*#__PURE__*/React.createElement("a", {
       href: "accounts.html",
       className: "fc-btn fc-btn-primary",
       style: {
@@ -1499,7 +1479,7 @@ window.FC.NetWorthScreen = function NetWorthScreen({
       color: 'var(--text-secondary)',
       marginTop: 4
     }
-  }, "Auto-derived from your accounts and holdings")), /*#__PURE__*/React.createElement("div", {
+  }, accounts.length, " account", accounts.length === 1 ? '' : 's', holdingAssets.length ? ` and ${holdingAssets.length} holding${holdingAssets.length === 1 ? '' : 's'}` : '', liabilities ? ', less credit-card balances' : '')), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1
     }
@@ -1537,26 +1517,22 @@ window.FC.NetWorthScreen = function NetWorthScreen({
       display: 'inline-flex',
       alignItems: 'center',
       gap: 4,
-      padding: '4px 8px',
-      borderRadius: 6,
-      background: data.netWorthDelta > 0 ? 'var(--positive-soft)' : 'var(--negative-soft)',
-      color: data.netWorthDelta > 0 ? 'var(--positive)' : 'var(--negative)',
+      color: data.netWorthDelta > 0 ? 'var(--positive-ink)' : 'var(--negative-ink)',
       fontSize: 14,
       fontWeight: 600
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: data.netWorthDelta > 0 ? 'arrow-up' : 'arrow-down',
     size: 12
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "tabular"
-  }, blurred ? '••••' : formatMoney(Math.abs(data.netWorthDelta), baseCurrency)))), /*#__PURE__*/React.createElement(FakeChart, {
+  }), /*#__PURE__*/React.createElement("span", null, blurred ? '••••' : formatMoney(Math.abs(data.netWorthDelta), baseCurrency)))), /*#__PURE__*/React.createElement(FakeChart, {
     blurred: blurred,
     exportId: "networth-chart"
   })), /*#__PURE__*/React.createElement("div", {
+    "data-testid": "networth-grid",
     style: {
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-      gap: 20
+      gap: 'var(--sp-4)'
     }
   }, /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
@@ -1564,12 +1540,8 @@ window.FC.NetWorthScreen = function NetWorthScreen({
       padding: 20
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow",
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
       marginBottom: 12
     }
   }, "Allocation"), /*#__PURE__*/React.createElement(Treemap, {
@@ -1582,19 +1554,16 @@ window.FC.NetWorthScreen = function NetWorthScreen({
       padding: 20
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow",
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
       marginBottom: 12
     }
   }, "Liabilities"), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       flexDirection: 'column',
-      gap: 10
+      gap: 10,
+      marginBottom: 'var(--sp-5)'
     }
   }, cards.filter(c => c.kind === 'credit' && c.cycleSpend > 0).map(c => /*#__PURE__*/React.createElement(LiabRow, {
     key: c.id,
@@ -1614,9 +1583,7 @@ window.FC.NetWorthScreen = function NetWorthScreen({
     currency: baseCurrency,
     blurred: blurred,
     dim: true
-  })), /*#__PURE__*/React.createElement("hr", {
-    className: "fc-divider"
-  }), /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       justifyContent: 'space-between',
@@ -1677,7 +1644,7 @@ function exportNetWorthPng() {
       if (!blob) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'finch-networth-' + new Date().toISOString().slice(0, 10) + '.png';
+      a.download = 'finch-networth-' + window.FCStore.ymdLocal(new Date()) + '.png';
       document.body.appendChild(a);
       a.click();
       setTimeout(() => {
@@ -1760,7 +1727,7 @@ function Treemap({
         background: palette[i % palette.length],
         color: '#fff',
         padding: '10px 12px',
-        borderRadius: 8,
+        borderRadius: 'var(--r-card-in-16)',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',

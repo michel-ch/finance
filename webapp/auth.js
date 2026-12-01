@@ -37,7 +37,29 @@
 
   function nowIso() { return new Date().toISOString(); }
 
+  // Paint the signed-in profile's look before the first frame. auth.js loads in
+  // <head> and the pages carry no data-theme, so without this the page paints
+  // the default look until page.js runs. Same rule as page.js loadOpts (glass
+  // when no style).
+  (function applyEarlyTheme() {
+    var s = load(KEY_SESSION, null);
+    var p = s && load(KEY_PROFILES, []).find(function (x) { return x.id === s.profileId; });
+    if (!p) return;
+    var html = document.documentElement;
+    if (p.theme) html.dataset.theme = p.theme;
+    if (p.accent) html.dataset.accent = p.accent;
+    html.dataset.style = p.style || html.dataset.style || 'glass';
+  })();
+
   var FCAuth = {
+    // What login.html / signup.html say about where data lives. Each build's
+    // auth.js owns it, so the online build swaps one file and stays truthful.
+    copy: {
+      login: 'Sign in to your local-first finance cabinet.',
+      signup: 'Local-first. Your data stays in this browser on this device.',
+      passwordMin: 6,
+    },
+
     listProfiles: function () { return load(KEY_PROFILES, []); },
 
     hasAnyProfile: function () { return this.listProfiles().length > 0; },
@@ -131,6 +153,15 @@
     logout: function () {
       localStorage.removeItem(KEY_SESSION);
       localStorage.removeItem(KEY_PIN_LOCK);
+    },
+
+    // Remove a profile and all of its data, then end the session. Returns a
+    // Promise so the online build can ask the server (and the password) first.
+    deleteProfile: function (id) {
+      if (window.FCStore) window.FCStore.wipeProfileData(id);
+      save(KEY_PROFILES, this.listProfiles().filter(function (p) { return p.id !== id; }));
+      this.logout();
+      return Promise.resolve(true);
     },
 
     updateProfile: function (patch) {

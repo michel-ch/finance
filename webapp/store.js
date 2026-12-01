@@ -12,7 +12,16 @@
   function load(k, def) {
     try { return JSON.parse(localStorage.getItem(k)) || def; } catch (e) { return def; }
   }
-  function save(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+  // The online build defines window.FCCloud and mirrors every write to the
+  // server; the offline build never defines it and these stay pure localStorage.
+  function save(k, v) {
+    localStorage.setItem(k, JSON.stringify(v));
+    if (window.FCCloud) window.FCCloud.onSave(k, v);
+  }
+  function removeKey(k) {
+    localStorage.removeItem(k);
+    if (window.FCCloud) window.FCCloud.onRemove(k);
+  }
 
   function uid(prefix) { return (prefix || 'x_') + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
 
@@ -296,6 +305,12 @@
         return Object.assign({}, c, { cycleSpend: round2(cSpent) });
       });
       save(key(pid, 'cards'), newCards);
+    },
+
+    /** Remove every table of a profile (account deletion). */
+    wipeProfileData: function (profileId) {
+      var prefix = 'fc.data.' + profileId + '.';
+      Object.keys(localStorage).filter(function (k) { return k.indexOf(prefix) === 0; }).forEach(removeKey);
     },
 
     /** Snapshot all tables for this profile — used by Backup → Export. */

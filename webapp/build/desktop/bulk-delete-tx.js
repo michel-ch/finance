@@ -54,6 +54,8 @@
     const [transactions, setTransactions] = R.useState([]);
     const [filter, setFilter] = R.useState(emptyFilter());
     const [confirming, setConfirming] = R.useState(false);
+    // One delete per open, even when the confirm click lands twice.
+    const doneRef = R.useRef(false);
     function emptyFilter() {
       return {
         dateFrom: '',
@@ -77,6 +79,7 @@
         setTransactions(window.FCStore.list('transactions') || []);
         setFilter(emptyFilter());
         setConfirming(false);
+        doneRef.current = false;
         setOpen(true);
       }
       window.addEventListener('fc:bulk-delete-tx', onOpen);
@@ -118,10 +121,16 @@
         setConfirming(true);
         return;
       }
+      if (doneRef.current) return;
+      doneRef.current = true;
       const remainingIds = new Set(matched.map(t => t.id));
       const remaining = transactions.filter(t => !remainingIds.has(t.id));
       window.FCStore.set('transactions', remaining);
-      window.dispatchEvent(new Event('fc:tx-saved'));
+      window.dispatchEvent(new CustomEvent('fc:tx-saved', {
+        detail: {
+          message: 'Deleted ' + matched.length + ' transaction' + (matched.length === 1 ? '' : 's')
+        }
+      }));
       setOpen(false);
     }
     const inputStyle = {
@@ -138,11 +147,6 @@
     };
     const labelStyle = {
       display: 'block',
-      fontSize: 11,
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
-      color: 'var(--text-tertiary)',
       marginBottom: 6
     };
     return /*#__PURE__*/React.createElement("div", {
@@ -153,7 +157,7 @@
         position: 'fixed',
         inset: 0,
         zIndex: 220,
-        background: 'rgba(0,0,0,0.5)',
+        background: 'var(--scrim)',
         backdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'flex-start',
@@ -163,6 +167,7 @@
       }
     }, /*#__PURE__*/React.createElement("div", {
       role: "dialog",
+      "aria-modal": "true",
       "aria-labelledby": "bulk-del-title",
       style: {
         width: '100%',
@@ -202,6 +207,7 @@
         gap: 12
       }
     }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+      className: "fc-eyebrow",
       style: labelStyle
     }, "Date from"), /*#__PURE__*/React.createElement("input", {
       type: "date",
@@ -211,6 +217,7 @@
         dateFrom: e.target.value
       })
     })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+      className: "fc-eyebrow",
       style: labelStyle
     }, "Date to"), /*#__PURE__*/React.createElement("input", {
       type: "date",
@@ -220,6 +227,7 @@
         dateTo: e.target.value
       })
     })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+      className: "fc-eyebrow",
       style: labelStyle
     }, "Account"), /*#__PURE__*/React.createElement("select", {
       style: inputStyle,
@@ -238,6 +246,7 @@
       key: a.id,
       value: a.id
     }, a.name)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+      className: "fc-eyebrow",
       style: labelStyle
     }, "Category"), /*#__PURE__*/React.createElement("select", {
       style: inputStyle,
@@ -256,6 +265,7 @@
       key: c.id,
       value: c.id
     }, (c.icon || '•') + '  ' + c.name)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+      className: "fc-eyebrow",
       style: labelStyle
     }, "Currency"), /*#__PURE__*/React.createElement("select", {
       style: inputStyle,
@@ -269,6 +279,7 @@
       key: c,
       value: c
     }, c)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+      className: "fc-eyebrow",
       style: labelStyle
     }, "Tag contains"), /*#__PURE__*/React.createElement("input", {
       type: "text",
@@ -279,6 +290,7 @@
         tag: e.target.value
       })
     })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+      className: "fc-eyebrow",
       style: labelStyle
     }, "Min amount"), /*#__PURE__*/React.createElement("input", {
       type: "number",
@@ -290,6 +302,7 @@
         amountMin: e.target.value
       })
     })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+      className: "fc-eyebrow",
       style: labelStyle
     }, "Max amount"), /*#__PURE__*/React.createElement("input", {
       type: "number",
@@ -305,6 +318,7 @@
         gridColumn: '1 / 3'
       }
     }, /*#__PURE__*/React.createElement("label", {
+      className: "fc-eyebrow",
       style: labelStyle
     }, "Type"), /*#__PURE__*/React.createElement("div", {
       style: {
@@ -316,13 +330,14 @@
       key: k,
       type: "button",
       onClick: () => toggleType(k),
+      "aria-pressed": filter.types.includes(k),
       style: {
         height: 30,
         padding: '0 12px',
         borderRadius: 999,
         border: '1px solid ' + (filter.types.includes(k) ? 'var(--accent)' : 'var(--border)'),
         background: filter.types.includes(k) ? 'var(--accent-tint)' : 'var(--surface-sunken)',
-        color: filter.types.includes(k) ? 'var(--accent)' : 'var(--text-primary)',
+        color: filter.types.includes(k) ? 'var(--accent-ink)' : 'var(--text-primary)',
         fontSize: 12,
         fontWeight: 600,
         cursor: 'pointer'
@@ -333,7 +348,7 @@
         padding: '12px 14px',
         background: matched.length > 0 ? 'var(--negative-soft)' : 'var(--surface-sunken)',
         border: '1px solid ' + (matched.length > 0 ? 'var(--negative)' : 'var(--border)'),
-        borderRadius: 10,
+        borderRadius: 'var(--r-btn)',
         fontSize: 13
       }
     }, /*#__PURE__*/React.createElement("div", {
@@ -345,7 +360,7 @@
       }
     }, /*#__PURE__*/React.createElement("strong", {
       style: {
-        color: matched.length > 0 ? 'var(--negative)' : 'var(--text-primary)'
+        color: matched.length > 0 ? 'var(--negative-ink)' : 'var(--text-primary)'
       }
     }, matched.length === 0 ? 'No transactions match — refine your filters.' : 'Will permanently delete ' + matched.length + ' of ' + total + ' transactions.')), matched.length > 0 && /*#__PURE__*/React.createElement("ul", {
       style: {
@@ -413,8 +428,9 @@
       disabled: matched.length === 0,
       className: "fc-btn",
       style: {
-        background: matched.length === 0 ? 'var(--surface-sunken)' : 'var(--negative)',
-        color: matched.length === 0 ? 'var(--text-tertiary)' : '#fff',
+        background: matched.length === 0 ? 'var(--surface-sunken)' : 'var(--negative-soft)',
+        border: '1px solid ' + (matched.length === 0 ? 'var(--border)' : 'var(--negative)'),
+        color: matched.length === 0 ? 'var(--text-tertiary)' : 'var(--negative-ink)',
         cursor: matched.length === 0 ? 'not-allowed' : 'pointer',
         fontWeight: 600
       }

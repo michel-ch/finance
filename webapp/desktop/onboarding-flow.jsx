@@ -66,8 +66,18 @@
     return 'EUR';
   }
 
+  // Small uppercase field label from the design system.
+  function Eyebrow({ children, mb }) {
+    return <div className="fc-eyebrow" style={{ marginBottom: mb || 6 }}>{children}</div>;
+  }
+
   window.FC.OnboardingScreen = function OnboardingScreen() {
     const R = React;
+    const Icon = window.FC.Icon;
+    // Finish creates the account and navigates away; a second click landing
+    // before the page unloads must not create a second account.
+    const finishedRef = R.useRef(false);
+    const [finishError, setFinishError] = R.useState('');
     const profile = (window.FCAuth && FCAuth.currentProfile()) || {};
 
     // Step state
@@ -126,6 +136,17 @@
     }
 
     function finishAccount() {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+      // If the store refuses a write, release the guard so Finish works again.
+      try { createAccount(); }
+      catch (e) {
+        finishedRef.current = false;
+        setFinishError(window.FC.SAVE_FAILED);
+      }
+    }
+
+    function createAccount() {
       const balanceNum = parseFloat(openingBalance);
       const safeBalance = isNaN(balanceNum) ? 0 : balanceNum;
       const parsedOpeningDate = FCStore.parseLocalDate ? FCStore.parseLocalDate(openingDate) : new Date(openingDate);
@@ -169,10 +190,10 @@
     };
 
     return (
-      <div style={cardStyle}>
+      <div style={cardStyle} data-testid="onboarding">
         {/* Header */}
         <div>
-          <div style={{ fontSize: 11, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--accent)', fontWeight: 700 }}>
+          <div className="fc-eyebrow">
             Step {step} of 4
           </div>
           <h1 style={{
@@ -204,11 +225,11 @@
                       padding: '10px 12px', borderRadius: 10,
                       border: '1px solid ' + (sel ? 'var(--accent)' : 'var(--border)'),
                       background: sel ? 'var(--accent-tint)' : 'var(--surface)',
-                      color: sel ? 'var(--accent)' : 'var(--text-primary)',
+                      color: sel ? 'var(--accent-ink)' : 'var(--text-primary)',
                       textAlign: 'left', cursor: 'pointer',
                       display: 'flex', alignItems: 'center', gap: 10,
                     }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 14, fontWeight: 600, width: 42 }}>{c.code}</span>
+                    <span style={{ fontSize: 14, fontWeight: 600, width: 42 }}>{c.code}</span>
                     <span style={{ fontSize: 13, opacity: 0.8 }}>{c.name}</span>
                   </button>
                 );
@@ -220,9 +241,7 @@
         {/* STEP 2 */}
         {step === 2 && (
           <div className="fc-card" style={{ padding: 20 }}>
-            <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 12 }}>
-              Common currencies
-            </div>
+            <Eyebrow mb={12}>Common currencies</Eyebrow>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {COMMON_CODES.map(code => {
                 const isBase = code === base;
@@ -238,9 +257,9 @@
                       padding: '8px 14px', borderRadius: 999,
                       border: '1px solid ' + (isActive ? 'var(--accent)' : 'var(--border)'),
                       background: isActive ? 'var(--accent-tint)' : 'var(--surface)',
-                      color: isActive ? 'var(--accent)' : 'var(--text-primary)',
+                      color: isActive ? 'var(--accent-ink)' : 'var(--text-primary)',
                       cursor: isBase ? 'default' : 'pointer',
-                      fontFamily: 'var(--font-mono)', fontSize: 13, fontWeight: 600,
+                      fontSize: 13, fontWeight: 600,
                       display: 'inline-flex', alignItems: 'center', gap: 6,
                     }}>
                     {code}
@@ -254,16 +273,16 @@
                   border: '1px dashed var(--border-strong)',
                   background: 'transparent', color: 'var(--text-secondary)',
                   cursor: 'pointer', fontSize: 13,
+                  display: 'inline-flex', alignItems: 'center', gap: 6,
                 }}>
-                {showMore ? '− Hide more' : '+ Add more'}
+                <Icon name={showMore ? 'chevron-down' : 'plus'} size={14} />
+                {showMore ? 'Hide more' : 'Add more'}
               </button>
             </div>
 
             {showMore && (
               <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-                <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 10 }}>
-                  All currencies
-                </div>
+                <Eyebrow mb={10}>All currencies</Eyebrow>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, maxHeight: 220, overflowY: 'auto' }} className="fc-scroll">
                   {ISO_CURRENCIES.filter(c => !COMMON_CODES.includes(c.code)).map(c => {
                     const isBase = c.code === base;
@@ -282,7 +301,7 @@
                             setActive(s);
                           }}
                           style={{ accentColor: 'var(--accent)' }} />
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 600, width: 38 }}>{c.code}</span>
+                        <span style={{ fontSize: 12, fontWeight: 600, width: 38 }}>{c.code}</span>
                         <span style={{ fontSize: 12, opacity: 0.8 }}>{c.name}</span>
                       </label>
                     );
@@ -300,42 +319,30 @@
         {/* STEP 3 */}
         {step === 3 && (
           <div className="fc-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ display: 'flex', gap: 8 }}>
-              {[10, 20, 30].map(v => (
-                <button key={v} type="button"
-                  className={'fc-btn ' + (Number(savingsTarget) === v ? 'fc-btn-primary' : 'fc-btn-ghost')}
-                  style={{ flex: 1, height: 44, fontSize: 16, fontWeight: 600 }}
-                  onClick={() => setSavingsTarget(v)}>
-                  {v}%
-                </button>
-              ))}
-            </div>
+            <window.FC.Segmented
+              label="Savings target presets"
+              value={Number(savingsTarget)}
+              onChange={setSavingsTarget}
+              options={[10, 20, 30].map(v => ({ value: v, label: v + '%' }))}
+            />
             <div>
-              <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
-                Or your own number
-              </div>
+              <Eyebrow>Or your own number</Eyebrow>
               <input className="fc-input" type="number" min={1} max={90} step={1} aria-label="Savings target percent"
                 value={savingsTarget} onChange={e => setSavingsTarget(e.target.value)} style={{ width: 140 }} />
             </div>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <div style={{ flex: 2, minWidth: 160 }}>
-                <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
-                  What comes in each month ({base})
-                </div>
+                <Eyebrow>What comes in each month ({base})</Eyebrow>
                 <input className="fc-input" type="number" min={0} step={1} aria-label="Monthly income" placeholder="e.g. 3200"
                   value={income} onChange={e => setIncome(e.target.value)} style={{ width: '100%' }} />
               </div>
               <div style={{ flex: 1, minWidth: 120 }}>
-                <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
-                  Gross (optional)
-                </div>
+                <Eyebrow>Gross (optional)</Eyebrow>
                 <input className="fc-input" type="number" min={0} step={1} aria-label="Monthly gross income" placeholder="before tax"
                   value={gross} onChange={e => setGross(e.target.value)} style={{ width: '100%' }} />
               </div>
               <div style={{ flex: 1, minWidth: 100 }}>
-                <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
-                  Payday
-                </div>
+                <Eyebrow>Payday</Eyebrow>
                 <input className="fc-input" type="number" min={1} max={28} step={1} aria-label="Payday"
                   value={payday} onChange={e => setPayday(e.target.value)} style={{ width: '100%' }} />
               </div>
@@ -351,17 +358,13 @@
         {step === 4 && (
           <div className="fc-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
-              <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
-                Account name
-              </div>
+              <Eyebrow>Account name</Eyebrow>
               <input className="fc-input" placeholder="e.g. Main checking"
                 value={acctName} onChange={e => setAcctName(e.target.value)} />
             </div>
 
             <div>
-              <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
-                Type
-              </div>
+              <Eyebrow>Type</Eyebrow>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
                 {ACCOUNT_TYPES.map(t => {
                   const sel = acctType === t.id;
@@ -371,7 +374,7 @@
                         padding: '10px 6px', borderRadius: 8,
                         border: '1px solid ' + (sel ? 'var(--accent)' : 'var(--border)'),
                         background: sel ? 'var(--accent-tint)' : 'var(--surface)',
-                        color: sel ? 'var(--accent)' : 'var(--text-primary)',
+                        color: sel ? 'var(--accent-ink)' : 'var(--text-primary)',
                         cursor: 'pointer', fontSize: 12, fontWeight: 500,
                       }}>
                       {t.label}
@@ -383,9 +386,7 @@
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div>
-                <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
-                  Currency
-                </div>
+                <Eyebrow>Currency</Eyebrow>
                 <select className="fc-input" value={acctCurrency}
                   onChange={e => setAcctCurrency(e.target.value)}>
                   {Array.from(active).concat(active.has(base) ? [] : [base]).map(code => (
@@ -394,18 +395,14 @@
                 </select>
               </div>
               <div>
-                <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
-                  Opening date
-                </div>
+                <Eyebrow>Opening date</Eyebrow>
                 <input type="date" className="fc-input" value={openingDate}
                   onChange={e => setOpeningDate(e.target.value)} />
               </div>
             </div>
 
             <div>
-              <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 6 }}>
-                Opening balance
-              </div>
+              <Eyebrow>Opening balance</Eyebrow>
               <input type="number" inputMode="decimal" className="fc-input tabular"
                 placeholder="0.00" value={openingBalance}
                 onChange={e => setOpeningBalance(e.target.value)} />
@@ -413,30 +410,34 @@
           </div>
         )}
 
+        {finishError && (
+          <div role="alert" style={{ fontSize: 'var(--fs-small)', color: 'var(--negative-ink)' }}>{finishError}</div>
+        )}
+
         {/* Navigation */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
           {step > 1 ? (
             <button className="fc-btn fc-btn-ghost" style={{ height: 38 }} onClick={() => setStep(step - 1)}>
-              ← Back
+              <Icon name="chevron-left" size={16} /> Back
             </button>
           ) : <span />}
 
           {step === 1 && (
             <button className="fc-btn fc-btn-primary" style={{ height: 38, padding: '0 18px' }}
               disabled={!base} onClick={continueStep1}>
-              Continue →
+              Continue <Icon name="arrow" size={16} />
             </button>
           )}
           {step === 2 && (
             <button className="fc-btn fc-btn-primary" style={{ height: 38, padding: '0 18px' }}
               onClick={continueStep2}>
-              Continue →
+              Continue <Icon name="arrow" size={16} />
             </button>
           )}
           {step === 3 && (
             <button className="fc-btn fc-btn-primary" style={{ height: 38, padding: '0 18px' }}
               onClick={continueStep3}>
-              Continue →
+              Continue <Icon name="arrow" size={16} />
             </button>
           )}
           {step === 4 && (

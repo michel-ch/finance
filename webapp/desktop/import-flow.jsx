@@ -193,26 +193,39 @@
     return { byDesc: dominant(accDesc), byTag: dominant(accTag) };
   }
 
-  const PDFJS_WORKER = 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  // The worker lives next to whichever pdf.min.js this page loaded: the CDN
+  // in the repo, ../vendor/ in the web and Android bundles. CDN as fallback.
+  const PDFJS_WORKER = (function () {
+    const tag = document.querySelector('script[src*="pdf.min.js"]');
+    return tag
+      ? tag.src.replace(/pdf\.min\.js(\?.*)?$/, 'pdf.worker.min.js')
+      : 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  })();
 
-  // Read every page's positioned text and let FCAnnotate turn it into rows.
-  // Resolves to [] for a PDF with no parseable lines (scanned image, or a
-  // layout the heuristics do not understand).
-  async function extractPdfRows(buffer) {
+  // Read every page's positioned text once, as FCAnnotate lines per page.
+  // onProgress(page, total) runs before each page so the drop zone can say
+  // how far pdf.js has got. The payslip check and the statement parser both
+  // work from these lines.
+  async function readPdfPages(buffer, onProgress) {
     const lib = window.pdfjsLib;
     if (!lib || !window.FCAnnotate) throw new Error('PDF support did not load');
     if (lib.GlobalWorkerOptions && !lib.GlobalWorkerOptions.workerSrc) lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
     // isEvalSupported: false closes the font-program eval path (CVE-2024-4367
     // class) in 3.x; text extraction does not need it.
     const doc = await lib.getDocument({ data: buffer, isEvalSupported: false }).promise;
-    let rows = [];
+    const pages = [];
     for (let p = 1; p <= doc.numPages; p++) {
-      const page = await doc.getPage(p);
-      const tc = await page.getTextContent();
-      const lines = window.FCAnnotate.linesFromTextItems(tc.items);
-      rows = rows.concat(window.FCAnnotate.parseStatementLines(lines));
+      if (onProgress) onProgress(p, doc.numPages);
+      const tc = await (await doc.getPage(p)).getTextContent();
+      pages.push(window.FCAnnotate.linesFromTextItems(tc.items));
     }
-    return rows;
+    return pages;
+  }
+
+  // Statement rows from the page lines. [] for a PDF with no parseable lines
+  // (scanned image, or a layout the heuristics do not understand).
+  function statementRows(pages) {
+    return pages.reduce((rows, lines) => rows.concat(window.FCAnnotate.parseStatementLines(lines)), []);
   }
 
   // Multi-value chip input with native datalist autocomplete. Used for tags.
@@ -240,14 +253,14 @@
           <span key={t} style={{
             display: 'inline-flex', alignItems: 'center', gap: 3,
             padding: '1px 4px 1px 6px', borderRadius: 999,
-            background: 'var(--accent-tint)', color: 'var(--accent)',
+            background: 'var(--accent-tint)', color: 'var(--accent-ink)',
             fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap',
           }}>
             {t}
             <button type="button" onClick={() => remove(t)} style={{
               background: 'transparent', border: 'none', cursor: 'pointer',
-              color: 'inherit', padding: 0, fontSize: 14, lineHeight: 1,
-            }} aria-label={'Remove ' + t}>×</button>
+              color: 'inherit', padding: 0, lineHeight: 1, display: 'inline-flex',
+            }} aria-label={'Remove ' + t}><Icon name="x" size={12} /></button>
           </span>
         ))}
         <input
@@ -272,7 +285,7 @@
   }
 
   // ─── Step 1: Source select ───────────────────────────────────
-  function SourceStep({ templates, onPick, onFile, onPdf, rules, categories, onForgetRule, error }) {
+  function SourceStep({ templates, onPick, onFile, onPdf, rules, categories, onForgetRule, error, progress }) {
     const fileRef = React.useRef(null);
     const [hover, setHover] = React.useState(false);
 
@@ -301,11 +314,11 @@
 
         {/* Saved templates */}
         <div className="fc-card" style={{ padding: 16 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 10 }}>
+          <div className="fc-eyebrow" style={{ marginBottom: 10 }}>
             Saved templates
           </div>
           {templates.length === 0 ? (
-            <div style={{ fontSize: 13, color: 'var(--text-tertiary)', fontStyle: 'italic' }}>
+            <div style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>
               No templates yet — your first import will offer to save one.
             </div>
           ) : (
@@ -343,7 +356,7 @@
             transition: 'all 120ms var(--ease)',
           }}
         >
-          <Icon name="upload" size={28} color={hover ? 'var(--accent)' : 'var(--text-tertiary)'} />
+          <Icon name="upload" size={24} color={hover ? 'var(--accent)' : 'var(--text-tertiary)'} />
           <div style={{ fontSize: 15, fontWeight: 600 }}>Drop a CSV or PDF statement here, or click to choose</div>
           <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>CSV: you map the columns next. PDF statements go straight to review; a payslip PDF lands on the Income page.</div>
           <input
@@ -354,6 +367,15 @@
             onChange={e => handleFiles(e.target.files)}
           />
         </div>
+        {progress && (
+          <div className="fc-card" data-testid="import-progress" aria-live="polite" style={{ padding: 12, display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--text-secondary)' }}>
+            <window.FC.Spinner label={'Reading ' + progress.name} />
+            <span>
+              {progress.total ? 'Reading page ' + progress.page + ' of ' + progress.total : 'Opening'}
+              {' · '}<span className="fc-code">{progress.name}</span>
+            </span>
+          </div>
+        )}
         {error && (
           <div className="fc-card" data-testid="import-error" style={{ padding: 12, borderColor: 'var(--warning)', fontSize: 13, color: 'var(--text-secondary)' }}>
             {error}
@@ -362,18 +384,18 @@
 
         {/* Remembered annotations: what the next statement will be labelled with */}
         <div className="fc-card" data-testid="import-rules" style={{ padding: 16 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 10 }}>
+          <div className="fc-eyebrow" style={{ marginBottom: 10 }}>
             Remembered annotations
           </div>
           {(!rules || rules.length === 0) ? (
-            <div style={{ fontSize: 13, color: 'var(--text-tertiary)', fontStyle: 'italic' }}>
+            <div style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>
               None yet. Tick "Remember" on a row while reviewing and the next statement labels itself.
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {rules.map(r => (
                 <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', borderRadius: 6, fontSize: 13 }}>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{r.match}</span>
+                  <span className="fc-code" style={{ fontWeight: 600 }}>{r.match}</span>
                   <span style={{ color: 'var(--text-tertiary)' }}>&rarr;</span>
                   <span style={{ flex: 1, color: 'var(--text-secondary)' }}>
                     {[catName(r.categoryId), r.description, (r.tags || []).length ? '#' + r.tags.join(' #') : null].filter(Boolean).join(' · ') || 'no change'}
@@ -485,7 +507,7 @@
         <div>
           <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>2. Map columns</h2>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-            <span style={{ fontFamily: 'var(--font-mono)' }}>{fileName}</span> · {hasHeader ? rows.length - 1 : rows.length} rows · pick what each column means. Map two columns to <em>Description</em> to merge debit/credit labels.
+            <span className="fc-code">{fileName}</span> · {hasHeader ? rows.length - 1 : rows.length} rows · pick what each column means. Map two columns to <strong>Description</strong> to merge debit/credit labels.
           </div>
         </div>
 
@@ -533,10 +555,9 @@
               {previewRows.map((r, ri) => (
                 <tr key={ri}>
                   {headers.map((_, ci) => (
-                    <td key={ci} style={{
+                    <td key={ci} className="fc-code" style={{
                       padding: '8px 12px',
                       borderBottom: ri === previewRows.length - 1 ? 'none' : '1px solid var(--border)',
-                      fontFamily: 'var(--font-mono)',
                       color: mapping[ci] === 'ignore' ? 'var(--text-tertiary)' : 'var(--text-primary)',
                       whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 240,
                     }}>{r[ci] || ''}</td>
@@ -568,7 +589,7 @@
           <button className="fc-btn fc-btn-ghost" style={{ height: 36 }} onClick={onBack}>Back</button>
           <div style={{ flex: 1 }} />
           {!canContinue && (
-            <span style={{ fontSize: 12, color: 'var(--warning)', alignSelf: 'center' }}>
+            <span style={{ fontSize: 12, color: 'var(--warning-ink)', alignSelf: 'center' }}>
               Map at least Date and Amount.
             </span>
           )}
@@ -625,6 +646,28 @@
       ));
     }
     const rememberCount = rows.filter(r => r._sel && r._remember).length;
+    // The commit is synchronous, but a second click in the same frame still
+    // reaches the handler before the reset re-renders: the ref stops it, and
+    // flushSync paints the busy state before the writes start.
+    const committingRef = React.useRef(false);
+    const [committing, setCommitting] = React.useState(false);
+    function commit() {
+      if (committingRef.current) return;
+      committingRef.current = true;
+      ReactDOM.flushSync(() => setCommitting(true));
+      try {
+        onCommit(
+          rows
+            .filter(r => r._sel)
+            .map(r => Object.assign({}, r, { accountId: r.accountId || defaultAccountId || null }))
+        );
+      } catch (e) {
+        // The store refused a write: hand the button back instead of leaving it dead.
+        committingRef.current = false;
+        setCommitting(false);
+        window.dispatchEvent(new CustomEvent('fc:toast', { detail: { message: window.FC.SAVE_FAILED } }));
+      }
+    }
 
     const selectedCount = rows.filter(r => r._sel).length;
     const dupeCount = rows.filter(r => r.duplicate).length;
@@ -697,7 +740,7 @@
           <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>3. Review staging</h2>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
             {rows.length} parsed rows · {dupeCount} already in the ledger (same date and amount; committing such a row renames the existing transaction to the bank's wording and never adds a second one — untick it, or Exclude, to leave it alone).
-            Each row keeps the bank's <strong>Description</strong> read-only on the left. Edit <strong>Custom description</strong>, <strong>Category</strong>, and <strong>Tags</strong> per row before commit (↺ restores the original; ✨ marks a category auto-suggested from a similar past transaction; ● marks one filled from a remembered annotation). Tick <strong>Remember</strong> and the same merchant is labelled for you on every future statement.
+            Each row keeps the bank's <strong>Description</strong> read-only on the left. Edit <strong>Custom description</strong>, <strong>Category</strong>, and <strong>Tags</strong> per row before commit (↺ restores the original; the sparkle marks a category auto-suggested from a similar past transaction; ● marks one filled from a remembered annotation). Tick <strong>Remember</strong> and the same merchant is labelled for you on every future statement.
           </div>
         </div>
 
@@ -706,10 +749,7 @@
           padding: '12px 16px',
           display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
         }}>
-          <label htmlFor="fc-import-account" style={{
-            fontSize: 11, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase',
-            color: 'var(--text-tertiary)', whiteSpace: 'nowrap',
-          }}>Account</label>
+          <label htmlFor="fc-import-account" className="fc-eyebrow" style={{ whiteSpace: 'nowrap' }}>Account</label>
           <select
             id="fc-import-account"
             value={defaultAccountId}
@@ -743,7 +783,7 @@
             {meta.opening && (
               <span>
                 <span style={{ color: 'var(--text-tertiary)' }}>Opening</span>{' '}
-                <strong style={{ fontFamily: 'var(--font-mono)' }}>
+                <strong>
                   <MoneyDisplay amount={meta.opening.amount} currency="EUR" size="small" blurred={blurred} />
                 </strong>{' '}
                 <span style={{ color: 'var(--text-tertiary)' }}>on {meta.opening.date}</span>
@@ -752,7 +792,7 @@
             {meta.closing && meta.closing !== meta.opening && (
               <span>
                 <span style={{ color: 'var(--text-tertiary)' }}>· Closing</span>{' '}
-                <strong style={{ fontFamily: 'var(--font-mono)' }}>
+                <strong>
                   <MoneyDisplay amount={meta.closing.amount} currency="EUR" size="small" blurred={blurred} />
                 </strong>{' '}
                 <span style={{ color: 'var(--text-tertiary)' }}>on {meta.closing.date}</span>
@@ -769,21 +809,21 @@
             fontSize: 12,
           }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-              <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>Period</span>
-              <span style={{ color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
+              <span className="fc-eyebrow">Period</span>
+              <span style={{ color: 'var(--text-primary)' }}>
                 {period ? (period.start + ' → ' + period.end) : '—'}
               </span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>Inflow</span>
+              <span className="fc-eyebrow">Inflow</span>
               <MoneyDisplay amount={totals.inflow} currency="EUR" size="body" colorize signed blurred={blurred} />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>Outflow</span>
+              <span className="fc-eyebrow">Outflow</span>
               <MoneyDisplay amount={-totals.outflow} currency="EUR" size="body" colorize signed blurred={blurred} />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--text-tertiary)' }}>Net</span>
+              <span className="fc-eyebrow">Net</span>
               <MoneyDisplay amount={totals.net} currency="EUR" size="body" colorize signed blurred={blurred} />
             </div>
             <div style={{ flex: 1 }} />
@@ -865,7 +905,7 @@
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                       <span style={{ color: 'var(--text-secondary)' }}>{headers[i] || ('Col ' + (i + 1))}</span>
                       <span style={{
-                        fontSize: 9, color: map[i] && map[i] !== 'ignore' ? 'var(--accent)' : 'var(--text-tertiary)',
+                        fontSize: 9, color: map[i] && map[i] !== 'ignore' ? 'var(--accent-ink)' : 'var(--text-tertiary)',
                         fontWeight: 600,
                       }}>{(map[i] || 'ignore') === 'ignore' ? '—' : map[i]}</span>
                     </div>
@@ -875,13 +915,13 @@
                   Description
                 </th>
                 <th style={Object.assign({}, thStyle, { background: editColBg, minWidth: 220 })}>
-                  <span style={{ color: 'var(--accent)' }}>Custom description (edit)</span>
+                  <span style={{ color: 'var(--accent-ink)' }}>Custom description (edit)</span>
                 </th>
                 <th style={Object.assign({}, thStyle, { background: editColBg, minWidth: 180 })}>
-                  <span style={{ color: 'var(--accent)' }}>Category (edit)</span>
+                  <span style={{ color: 'var(--accent-ink)' }}>Category (edit)</span>
                 </th>
                 <th style={Object.assign({}, thStyle, { background: editColBg, minWidth: 200 })}>
-                  <span style={{ color: 'var(--accent)' }}>Tags (multi)</span>
+                  <span style={{ color: 'var(--accent-ink)' }}>Tags (multi)</span>
                 </th>
                 <th style={Object.assign({}, thStyle, { textAlign: 'right', background: editColBg, minWidth: 110 })}>
                   Amount
@@ -894,7 +934,7 @@
             <tbody>
               {rows.map(r => (
                 <tr key={r.id} style={{
-                  background: r.duplicate ? 'var(--warning-soft, rgba(245, 158, 11, 0.08))' : 'transparent',
+                  background: r.duplicate ? 'var(--warning-soft)' : 'transparent',
                 }}>
                   <td style={Object.assign({}, tdStyle, { textAlign: 'center' })}>
                     <input
@@ -905,23 +945,21 @@
                     />
                     {r.duplicate && (
                       <span title="Same date and amount as a transaction already in the ledger. Committing this row renames that transaction to the bank's wording; it does not add a second one." style={{
-                        fontSize: 9, fontWeight: 700, color: 'var(--warning)',
-                        padding: '1px 4px', borderRadius: 3, background: 'rgba(245,158,11,0.15)',
+                        fontSize: 9, fontWeight: 700, color: 'var(--warning-ink)',
+                        padding: '1px 4px', borderRadius: 'var(--r-xs)',
                         marginTop: 2, display: 'inline-block',
                       }}>DUP</span>
                     )}
                   </td>
                   {visibleCols.map(ci => (
-                    <td key={'c' + ci} title={blurred ? undefined : ((r._raw && r._raw[ci]) || '')} style={Object.assign({}, tdStyle, {
-                      fontFamily: 'var(--font-mono)',
+                    <td key={'c' + ci} className="fc-code" title={blurred ? undefined : ((r._raw && r._raw[ci]) || '')} style={Object.assign({}, tdStyle, {
                       color: map[ci] === 'ignore' ? 'var(--text-tertiary)' : 'var(--text-primary)',
                     })}>
                       {(r._raw && r._raw[ci]) || ''}
                     </td>
                   ))}
-                  <td title={blurred ? undefined : (r.descriptionOriginal || '')} style={Object.assign({}, tdStyle, {
+                  <td className="fc-code" title={blurred ? undefined : (r.descriptionOriginal || '')} style={Object.assign({}, tdStyle, {
                     borderLeft: '2px solid var(--accent)',
-                    fontFamily: 'var(--font-mono)',
                     color: r.descriptionOriginal ? 'var(--text-primary)' : 'var(--text-tertiary)',
                     maxWidth: 280,
                   })}>
@@ -935,7 +973,7 @@
                         onChange={e => patchRow(r.id, { description: e.target.value })}
                         placeholder={r.descriptionOriginal ? '(empty — will save blank)' : '(no description)'}
                         className="fc-input"
-                        style={{ height: 26, fontSize: 12, fontFamily: 'var(--font-mono)', width: '100%', minWidth: 180 }}
+                        style={{ height: 26, fontSize: 12, width: '100%', minWidth: 180 }}
                       />
                       {r.descriptionOriginal && r.description !== r.descriptionOriginal && (
                         <button
@@ -967,8 +1005,8 @@
                       </select>
                       {r._suggestedCategory && (
                         <span title="Auto-suggested from a similar past transaction — change to confirm" style={{
-                          fontSize: 11, color: 'var(--accent)', flexShrink: 0,
-                        }}>✨</span>
+                          color: 'var(--accent-ink)', flexShrink: 0, display: 'inline-flex',
+                        }}><Icon name="sparkles" size={12} /></span>
                       )}
                       {r._rule && !r._suggestedCategory && (
                         <span data-testid="rule-marker" title="Filled from a remembered annotation" style={{
@@ -1032,14 +1070,11 @@
           <button
             className="fc-btn fc-btn-primary"
             style={{ height: 36 }}
-            disabled={selectedCount === 0}
-            onClick={() => onCommit(
-              rows
-                .filter(r => r._sel)
-                .map(r => Object.assign({}, r, { accountId: r.accountId || defaultAccountId || null }))
-            )}
+            disabled={selectedCount === 0 || committing}
+            aria-busy={committing || undefined}
+            onClick={commit}
           >
-            <Icon name="check" size={14} /> Commit {selectedCount} transaction{selectedCount === 1 ? '' : 's'}
+            {committing ? <span className="fc-spinner" aria-hidden="true" /> : <Icon name="check" size={14} />} Commit {selectedCount} transaction{selectedCount === 1 ? '' : 's'}
           </button>
         </div>
       </div>
@@ -1061,6 +1096,8 @@
     const [savedTplName, setSavedTplName] = React.useState(null);
     const [committedMsg, setCommittedMsg] = React.useState(null);
     const [sourceError, setSourceError] = React.useState(null);
+    // { name, page, total } while pdf.js reads a dropped PDF, else null.
+    const [pdfProgress, setPdfProgress] = React.useState(null);
     const [rules, setRules] = React.useState(() => (FCStore ? FCStore.list('importRules') : []));
     function forgetRule(id) {
       if (!FCStore) return;
@@ -1191,23 +1228,20 @@
     // PDF: no column mapping to do. Parsed rows become a three-column table
     // and go straight to review with a fixed mapping.
     // A payslip is not a statement: five labelled totals, no table of rows.
-    async function tryPayslip(buffer) {
-      const lib = window.pdfjsLib;
-      if (!lib || !window.FCAnnotate || !window.FCPayroll) return null;
-      const doc = await lib.getDocument({ data: buffer, isEvalSupported: false }).promise;
-      let lines = [];
-      for (let p = 1; p <= doc.numPages; p++) {
-        const tc = await (await doc.getPage(p)).getTextContent();
-        lines = lines.concat(window.FCAnnotate.linesFromTextItems(tc.items));
-      }
+    function tryPayslip(pages) {
+      if (!window.FCPayroll) return null;
+      const lines = [].concat.apply([], pages);
       const text = lines.map(l => l.text).join('\n');
       if (!/bulletin de paie|bulletin de salaire|fiche de paie|payslip|net [àa] payer/i.test(text)) return null;
       return window.FCPayroll.parsePayslip(lines);
     }
     function handlePdf(name, buffer) {
       setSourceError(null);
-      tryPayslip(buffer.slice(0)).then(ps => {
-        if (!ps) return extractPdfRows(buffer).then(rows => handleStatementRows(name, rows));
+      setPdfProgress({ name, page: 0, total: 0 });
+      readPdfPages(buffer, (page, total) => setPdfProgress({ name, page, total })).then(pages => {
+        setPdfProgress(null);
+        const ps = tryPayslip(pages);
+        if (!ps) return handleStatementRows(name, statementRows(pages));
         if (!ps.complete) {
           setSourceError('This looks like a payslip but only ' + ps.found.length + ' of its totals were readable. Enter it on the Income page.');
           return;
@@ -1225,6 +1259,7 @@
         window.dispatchEvent(new CustomEvent('fc:payslip-saved'));
         setCommittedMsg('Payslip ' + row.periodYm + ' added: gross ' + Math.round(row.gross) + ', net paid ' + Math.round(row.netPaid) + '. See the Income page.');
       }).catch(err => {
+        setPdfProgress(null);
         setSourceError('Could not read ' + name + ': ' + (err && err.message ? err.message : 'unknown error') + '.');
       });
     }
@@ -1379,7 +1414,9 @@
       // Clear any leftover importStaging
       try { FCStore.set('importStaging', []); } catch (e) {}
       // Notify other screens to refresh.
-      window.dispatchEvent(new CustomEvent('fc:tx-saved'));
+      window.dispatchEvent(new CustomEvent('fc:tx-saved', {
+        detail: { message: 'Imported ' + selectedRows.length + ' transaction' + (selectedRows.length === 1 ? '' : 's') },
+      }));
       setCommittedMsg(`Committed ${selectedRows.length} transaction${selectedRows.length === 1 ? '' : 's'}.`);
       // Reset flow
       setStep(1); setCsvRows([]); setMapping(null); setStaging([]); setStagingMeta(null); setFileName('');
@@ -1403,8 +1440,8 @@
             padding: 14, background: 'var(--positive-soft)', borderColor: 'var(--positive)',
             display: 'flex', alignItems: 'center', gap: 10,
           }}>
-            <Icon name="check" size={16} color="var(--positive)" />
-            <span style={{ fontSize: 13, color: 'var(--positive)', fontWeight: 600 }}>{committedMsg}</span>
+            <Icon name="check" size={16} color="var(--positive-ink)" />
+            <span style={{ fontSize: 13, color: 'var(--positive-ink)', fontWeight: 600 }}>{committedMsg}</span>
             {savedTplName && (
               <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                 Template "{savedTplName}" saved.
@@ -1427,6 +1464,7 @@
             categories={categories}
             onForgetRule={forgetRule}
             error={sourceError}
+            progress={pdfProgress}
           />
         )}
         {step === 2 && (
@@ -1481,16 +1519,16 @@
                 display: 'flex', alignItems: 'center', gap: 6,
                 padding: '6px 10px', borderRadius: 999,
                 background: active ? 'var(--accent-tint)' : 'transparent',
-                color: active ? 'var(--accent)' : (done ? 'var(--text-secondary)' : 'var(--text-tertiary)'),
+                color: active ? 'var(--accent-ink)' : (done ? 'var(--text-secondary)' : 'var(--text-tertiary)'),
                 fontSize: 12, fontWeight: 600,
               }}>
                 <span style={{
                   width: 18, height: 18, borderRadius: 9,
-                  background: active ? 'var(--accent)' : (done ? 'var(--positive)' : 'var(--surface-sunken)'),
-                  color: active || done ? '#fff' : 'var(--text-tertiary)',
+                  background: active ? 'var(--accent)' : (done ? 'var(--positive-soft)' : 'var(--surface-sunken)'),
+                  color: active ? 'var(--accent-fg)' : (done ? 'var(--positive-ink)' : 'var(--text-tertiary)'),
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: 10, fontWeight: 700,
-                }}>{done ? '✓' : n}</span>
+                }}>{done ? <Icon name="check" size={12} /> : n}</span>
                 <span>{label}</span>
               </div>
               {n < steps.length && <span style={{ width: 12, height: 1, background: 'var(--border)' }} />}

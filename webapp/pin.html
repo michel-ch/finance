@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-accent="teal">
+<html lang="en" data-style="glass" data-theme="dark" data-accent="teal">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -22,6 +22,7 @@
   .out{margin-top:18px;color:var(--text-tertiary);font-size:12px;cursor:pointer}
   .out:hover{color:var(--text-primary)}
 </style>
+<script src="auth.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -42,7 +43,6 @@
     <div class="out" id="out">Sign out</div>
   </div>
 </div>
-<script src="auth.js"></script>
 <script>
   if (!FCAuth.isLoggedIn()) { location.replace('login.html'); }
   else if (!FCAuth.isPinLocked()) {

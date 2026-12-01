@@ -122,10 +122,11 @@ window.FC.TransactionsScreen = function TransactionsScreen({
   const categories = ['all', ...new Set(data.transactions.map(t => t.category))];
   const currencies = ['all', ...new Set(data.transactions.map(t => t.currency).filter(Boolean))];
   return /*#__PURE__*/React.createElement("div", {
+    "data-testid": "tx-screen",
     style: {
       display: 'flex',
       flexDirection: 'column',
-      gap: 20
+      gap: 'var(--sp-6)'
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -156,50 +157,33 @@ window.FC.TransactionsScreen = function TransactionsScreen({
     style: {
       height: 34
     },
-    onClick: () => exportTransactions(txs),
-    title: "Download the filtered transactions as CSV, for use in another app"
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "upload",
-    size: 14
-  }), "Export CSV"), /*#__PURE__*/React.createElement("button", {
-    className: "fc-btn fc-btn-secondary",
-    style: {
-      height: 34
-    },
     onClick: () => {
       location.href = 'import.html';
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "box",
     size: 14
-  }), "Import CSV"), /*#__PURE__*/React.createElement("button", {
-    className: "fc-btn fc-btn-secondary",
-    style: {
-      height: 34,
-      color: 'var(--negative)'
-    },
-    onClick: () => window.dispatchEvent(new CustomEvent('fc:bulk-delete-tx')),
-    title: "Delete transactions by filter"
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "trash",
-    size: 14
-  }), "Delete by filter"), /*#__PURE__*/React.createElement("button", {
-    className: "fc-btn fc-btn-primary",
-    style: {
-      height: 34
-    },
-    onClick: () => window.dispatchEvent(new CustomEvent('fc:add-transaction'))
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "plus",
-    size: 14
-  }), "Add")), /*#__PURE__*/React.createElement(ScreenNudge, {
+  }), "Import CSV"), /*#__PURE__*/React.createElement(OverflowMenu, {
+    items: [{
+      label: 'Export CSV',
+      icon: 'upload',
+      title: 'Download the filtered transactions as CSV, for use in another app',
+      onSelect: () => exportTransactions(txs)
+    }, {
+      label: 'Delete by filter',
+      icon: 'trash',
+      danger: true,
+      title: 'Delete transactions by filter',
+      onSelect: () => window.dispatchEvent(new CustomEvent('fc:bulk-delete-tx'))
+    }]
+  })), /*#__PURE__*/React.createElement(ScreenNudge, {
     id: "transactions",
     data: data
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-      gap: 12
+      gap: 'var(--sp-4)'
     }
   }, /*#__PURE__*/React.createElement(SmallStat, {
     label: "Inflow",
@@ -231,11 +215,12 @@ window.FC.TransactionsScreen = function TransactionsScreen({
       alignItems: 'center',
       gap: 8,
       padding: '0 10px',
-      height: 32,
+      height: 36,
       flex: 1,
       minWidth: 200,
+      maxWidth: 360,
       background: 'var(--surface-sunken)',
-      borderRadius: 6
+      borderRadius: 'var(--r-input)'
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "search",
@@ -252,12 +237,34 @@ window.FC.TransactionsScreen = function TransactionsScreen({
       flex: 1,
       fontSize: 13
     }
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: 'flex',
+      gap: 4,
+      flexWrap: 'wrap'
+    }
+  }, ['all', ...data.accounts.map(a => a.name)].map(name => {
+    const on = filterAccount === name;
+    return /*#__PURE__*/React.createElement("button", {
+      key: name,
+      onClick: () => setFilterAccount(name),
+      title: name === 'all' ? 'All accounts' : name,
+      style: {
+        height: 32,
+        padding: '0 10px',
+        borderRadius: 999,
+        fontSize: 12,
+        fontWeight: 500,
+        background: on ? 'var(--accent-soft)' : 'transparent',
+        color: on ? 'var(--accent-ink)' : 'var(--text-secondary)',
+        border: '1px solid ' + (on ? 'transparent' : 'var(--border)'),
+        whiteSpace: 'nowrap',
+        maxWidth: 160,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis'
+      }
+    }, name === 'all' ? 'All accounts' : name);
   })), /*#__PURE__*/React.createElement(FilterChip, {
-    label: "Account",
-    value: filterAccount,
-    options: ['all', ...data.accounts.map(a => a.name)],
-    onChange: setFilterAccount
-  }), /*#__PURE__*/React.createElement(FilterChip, {
     label: "Category",
     value: filterCategory,
     options: categories,
@@ -304,9 +311,9 @@ window.FC.TransactionsScreen = function TransactionsScreen({
   }), "Select all", txs.length > 0 ? ` (${txs.length})` : '')), selected.size > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       padding: '10px 16px',
-      borderRadius: 10,
-      background: 'var(--accent-tint)',
-      border: `1px solid var(--accent)`,
+      borderRadius: 'var(--r-btn)',
+      background: 'var(--accent-soft)',
+      border: '1px solid var(--border)',
       display: 'flex',
       alignItems: 'center',
       gap: 12
@@ -315,7 +322,7 @@ window.FC.TransactionsScreen = function TransactionsScreen({
     style: {
       fontSize: 13,
       fontWeight: 600,
-      color: 'var(--accent)'
+      color: 'var(--accent-ink)'
     }
   }, selected.size, " selected"), /*#__PURE__*/React.createElement("select", {
     value: "",
@@ -376,7 +383,7 @@ window.FC.TransactionsScreen = function TransactionsScreen({
     style: {
       height: 28,
       fontSize: 12,
-      color: 'var(--negative)'
+      color: 'var(--negative-ink)'
     },
     onClick: () => {
       const n = selected.size;
@@ -417,7 +424,7 @@ window.FC.TransactionsScreen = function TransactionsScreen({
         display: 'flex',
         alignItems: 'center',
         gap: 8,
-        padding: '10px 16px',
+        padding: '8px 16px',
         background: 'var(--surface-sunken)',
         borderTop: '1px solid var(--border)',
         borderBottom: '1px solid var(--border)',
@@ -426,19 +433,12 @@ window.FC.TransactionsScreen = function TransactionsScreen({
         zIndex: 1
       }
     }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontSize: 11,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.4px',
-        textTransform: 'uppercase'
-      }
+      className: "fc-eyebrow"
     }, dateLabel), /*#__PURE__*/React.createElement("span", {
       style: {
         flex: 1
       }
     }), /*#__PURE__*/React.createElement("span", {
-      className: "tabular",
       style: {
         fontSize: 11,
         color: 'var(--text-tertiary)'
@@ -491,13 +491,7 @@ function SmallStat({
       flex: 1
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, label), /*#__PURE__*/React.createElement(MoneyDisplay, {
     amount: value,
     currency: "EUR",
@@ -507,19 +501,26 @@ function SmallStat({
     signed: true
   })));
 }
+
+// The options are portaled to document.body together with the click-outside
+// layer, and placed from the button's rect: left inside the filter bar's
+// card they sat under that layer, and a click never reached them.
 function FilterChip({
   label,
   value,
   options,
   onChange
 }) {
-  const [open, setOpen] = React.useState(false);
+  const [rect, setRect] = React.useState(null);
+  const btnRef = React.useRef(null);
+  const close = () => setRect(null);
   return /*#__PURE__*/React.createElement("div", {
     style: {
       position: 'relative'
     }
   }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setOpen(o => !o),
+    ref: btnRef,
+    onClick: () => setRect(r => r ? null : btnRef.current.getBoundingClientRect()),
     className: "fc-btn",
     style: {
       height: 32,
@@ -542,8 +543,8 @@ function FilterChip({
   }, value === 'all' ? 'all' : value), /*#__PURE__*/React.createElement(Icon, {
     name: "chevron-down",
     size: 12
-  })), open && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    onClick: () => setOpen(false),
+  })), rect && ReactDOM.createPortal(/*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    onClick: close,
     style: {
       position: 'fixed',
       inset: 0,
@@ -552,9 +553,9 @@ function FilterChip({
   }), /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
     style: {
-      position: 'absolute',
-      top: 38,
-      left: 0,
+      position: 'fixed',
+      top: rect.bottom + 6,
+      left: rect.left,
       background: 'var(--surface)',
       boxShadow: 'var(--shadow-modal)',
       padding: 4,
@@ -565,7 +566,7 @@ function FilterChip({
     key: opt,
     onClick: () => {
       onChange(opt);
-      setOpen(false);
+      close();
     },
     style: {
       display: 'block',
@@ -577,24 +578,127 @@ function FilterChip({
       background: opt === value ? 'var(--accent-tint)' : 'transparent',
       color: opt === value ? 'var(--accent)' : 'var(--text-primary)'
     }
-  }, opt)))));
+  }, opt)))), document.body));
 }
 
-// Color by account type so the account a row belongs to reads at a glance,
-// same {bg, fg} pattern as StatusPill's status map in atoms.jsx.
+// "More" button and its menu. The menu is portaled to document.body (with its
+// click-outside backdrop) because .fc-card's backdrop-filter would trap a
+// position: fixed child; it is placed from the button's rect instead.
+function OverflowMenu({
+  items
+}) {
+  const [rect, setRect] = React.useState(null);
+  const btnRef = React.useRef(null);
+  const close = () => setRect(null);
+  React.useEffect(() => {
+    if (!rect) return;
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        close();
+        btnRef.current && btnRef.current.focus();
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+    };
+  }, [rect]);
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
+    ref: btnRef,
+    type: "button",
+    className: "fc-btn fc-btn-ghost",
+    style: {
+      width: 34,
+      height: 34,
+      padding: 0
+    },
+    "aria-label": "More actions",
+    "aria-haspopup": "menu",
+    "aria-expanded": !!rect,
+    onClick: () => setRect(r => r ? null : btnRef.current.getBoundingClientRect())
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "more",
+    size: 16
+  })), rect && ReactDOM.createPortal(/*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    onClick: close,
+    style: {
+      position: 'fixed',
+      inset: 0,
+      zIndex: 8
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    role: "menu",
+    className: "fc-card fc-rise",
+    style: {
+      position: 'fixed',
+      top: rect.bottom + 6,
+      right: Math.max(8, window.innerWidth - rect.right),
+      background: 'var(--surface-raised)',
+      boxShadow: 'var(--shadow-modal)',
+      padding: 4,
+      minWidth: 200,
+      zIndex: 9
+    }
+  }, items.map(it => /*#__PURE__*/React.createElement("button", {
+    key: it.label,
+    type: "button",
+    role: "menuitem",
+    title: it.title
+    // Run the action after the menu unmounts: a download link clicked
+    // while this portal's click is still dispatching never downloads.
+    ,
+    onClick: () => {
+      close();
+      setTimeout(it.onSelect, 0);
+    },
+    onMouseEnter: e => {
+      e.currentTarget.style.background = 'var(--surface-sunken)';
+    },
+    onMouseLeave: e => {
+      e.currentTarget.style.background = 'transparent';
+    },
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 8,
+      width: '100%',
+      padding: '8px 10px',
+      borderRadius: 'var(--r-card-in-4)',
+      textAlign: 'left',
+      fontSize: 'var(--fs-small)',
+      background: 'transparent',
+      color: it.danger ? 'var(--negative-ink)' : 'var(--text-primary)'
+    }
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: it.icon,
+    size: 14
+  }), it.label)))), document.body));
+}
+
+// Color by account type so the account a row belongs to reads at a glance.
+// The colour sits on the row's 6px dot only; the name stays secondary text.
 const ACCOUNT_TYPE_COLOR = {
-  checking: {
-    bg: 'var(--info-soft)',
-    fg: 'var(--info)'
-  },
-  savings: {
-    bg: 'var(--positive-soft)',
-    fg: 'var(--positive)'
-  },
-  brokerage: {
-    bg: 'var(--warning-soft)',
-    fg: 'var(--warning)'
-  }
+  checking: 'var(--info)',
+  savings: 'var(--positive)',
+  brokerage: 'var(--warning)'
+};
+
+// Category dot: income, transfer or spending, by the row's direction.
+function categoryDotColor(tx) {
+  if (tx.transfer || tx.categoryId === 'cat_transfer') return 'var(--info)';
+  return tx.amount > 0 ? 'var(--positive)' : 'var(--text-tertiary)';
+}
+const META_TEXT = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 6,
+  minWidth: 0,
+  fontSize: 'var(--fs-caption)',
+  lineHeight: 'var(--lh-caption)',
+  color: 'var(--text-secondary)',
+  whiteSpace: 'nowrap'
 };
 function TxRow({
   tx,
@@ -608,14 +712,12 @@ function TxRow({
   const compact = density === 'compact';
   const py = compact ? 8 : 12;
   const baseAmount = tx.currencyConverted ?? tx.amount;
-  const accountColor = ACCOUNT_TYPE_COLOR[tx.accountType] || {
-    bg: 'var(--accent-tint)',
-    fg: 'var(--accent)'
-  };
+  const accountColor = ACCOUNT_TYPE_COLOR[tx.accountType] || 'var(--text-tertiary)';
+  const categoryLabel = tx.category || (isTransfer ? 'Transfer' : '');
   return /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
-      gridTemplateColumns: '20px 28px 1fr 220px 120px 140px',
+      gridTemplateColumns: '20px 28px 1fr 220px 84px 140px',
       alignItems: 'center',
       gap: 12,
       padding: `${py}px 16px`,
@@ -678,7 +780,7 @@ function TxRow({
       fontWeight: 700,
       letterSpacing: '0.4px',
       textTransform: 'uppercase',
-      color: 'var(--positive)',
+      color: 'var(--positive-ink)',
       border: '1px solid var(--positive)',
       borderRadius: 4,
       padding: '1px 4px',
@@ -695,9 +797,6 @@ function TxRow({
   }, tx.merchant), tx.pending && /*#__PURE__*/React.createElement(StatusPill, {
     status: "pending",
     label: "Pending"
-  }), isTransfer && /*#__PURE__*/React.createElement(StatusPill, {
-    status: "forecast",
-    label: "Transfer"
   })), tx.tags?.length > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
@@ -718,36 +817,33 @@ function TxRow({
     style: {
       display: 'flex',
       alignItems: 'center',
-      gap: 6,
+      gap: 12,
       minWidth: 0
     }
+  }, categoryLabel ? /*#__PURE__*/React.createElement("span", {
+    "data-testid": "tx-category",
+    style: META_TEXT
   }, /*#__PURE__*/React.createElement("span", {
+    className: "fc-dot",
     style: {
-      padding: '2px 8px',
-      borderRadius: 999,
-      background: 'var(--surface-sunken)',
-      border: '1px solid var(--border)',
-      fontSize: 11,
-      color: 'var(--text-secondary)',
-      fontWeight: 500,
-      whiteSpace: 'nowrap'
+      background: categoryDotColor(tx)
     }
-  }, tx.category), /*#__PURE__*/React.createElement("span", {
+  }), categoryLabel) : null, /*#__PURE__*/React.createElement("span", {
+    "data-testid": "tx-account",
     title: tx.accountType ? tx.accountType[0].toUpperCase() + tx.accountType.slice(1) + ' account' : undefined,
+    style: META_TEXT
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "fc-dot",
     style: {
-      padding: '2px 8px',
-      borderRadius: 999,
-      background: accountColor.bg,
-      color: accountColor.fg,
-      fontSize: 12,
-      fontWeight: 700,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      minWidth: 0
+      background: accountColor
     }
-  }, tx.account, tx.card ? ` · ${tx.card}` : '')), /*#__PURE__*/React.createElement("span", {
-    className: "tabular",
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      overflow: 'hidden',
+      textOverflow: 'ellipsis'
+    }
+  }, tx.account, tx.card ? ` · ${tx.card}` : ''))), /*#__PURE__*/React.createElement("span", {
+    "data-testid": "tx-date",
     style: {
       fontSize: 12,
       color: 'var(--text-tertiary)'
@@ -768,8 +864,9 @@ function TxRow({
   }, /*#__PURE__*/React.createElement(MoneyDisplay, {
     amount: tx.amount,
     currency: tx.currency,
-    size: "body",
-    colorize: !isTransfer,
+    size: "small",
+    weight: 600,
+    colorize: !isTransfer && tx.amount > 0,
     signed: true,
     blurred: blurred
   }), /*#__PURE__*/React.createElement("span", {
@@ -783,8 +880,9 @@ function TxRow({
   }))) : /*#__PURE__*/React.createElement(MoneyDisplay, {
     amount: tx.amount,
     currency: tx.currency,
-    size: "body",
-    colorize: !isTransfer,
+    size: "small",
+    weight: 600,
+    colorize: !isTransfer && tx.amount > 0,
     signed: true,
     blurred: blurred
   })));
@@ -811,7 +909,7 @@ function exportTransactions(txs) {
   });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'finch-transactions-' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.download = 'finch-transactions-' + window.FCStore.ymdLocal(new Date()) + '.csv';
   document.body.appendChild(a);
   a.click();
   setTimeout(() => {

@@ -1,7 +1,7 @@
 // Lighter screens for the rest: Accounts, Budgets, Recurring, Investments, Net Worth.
 // Each is full-fidelity but we don't repeat the deep complexity of Forecast/Goals.
 
-var { MoneyDisplay, Sparkline, StatusPill, Icon, formatMoney, ScreenNudge } = window.FC;
+var { MoneyDisplay, Sparkline, StatusPill, Icon, formatMoney, ScreenNudge, EmptyState, Segmented } = window.FC;
 
 // ──────────────────────────────────────────────────────────
 // Accounts
@@ -29,19 +29,8 @@ window.FC.AccountsScreen = function AccountsScreen({ blurred, data }) {
           </div>
         </div>
         <div style={{ flex: 1 }} />
-        <div style={{ display: 'flex', gap: 4, padding: 4, background: 'var(--surface-sunken)', borderRadius: 8 }}>
-          {['all', 'checking', 'savings', 'brokerage', 'archived'].map(t => (
-            <button key={t}
-              onClick={() => setFilter(t)}
-              style={{
-                height: 28, padding: '0 12px', borderRadius: 6,
-                fontSize: 12, fontWeight: 600, textTransform: 'capitalize',
-                background: filter === t ? 'var(--surface)' : 'transparent',
-                color: filter === t ? 'var(--text-primary)' : 'var(--text-secondary)',
-                boxShadow: filter === t ? 'var(--shadow-card)' : 'none',
-              }}>{t}</button>
-          ))}
-        </div>
+        <Segmented label="Account type" value={filter} onChange={setFilter}
+          options={['all', 'checking', 'savings', 'brokerage', 'archived'].map(t => ({ value: t, label: t[0].toUpperCase() + t.slice(1) }))} />
         <button className="fc-btn fc-btn-primary" style={{ height: 34 }}
           onClick={() => window.dispatchEvent(new CustomEvent('fc:edit-account'))}>
           <Icon name="plus" size={14} /> Add account
@@ -54,11 +43,11 @@ window.FC.AccountsScreen = function AccountsScreen({ blurred, data }) {
           const trend = acc.spark && acc.spark.length ? acc.spark[acc.spark.length - 1] - acc.spark[0] : 0;
           const positive = trend >= 0;
           return (
-            <div key={acc.id} className="fc-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14, cursor: 'pointer' }}
+            <div key={acc.id} className="fc-card" style={{ padding: 'var(--sp-4)', display: 'flex', flexDirection: 'column', gap: 'var(--sp-3)', cursor: 'pointer' }}
               onClick={() => window.dispatchEvent(new CustomEvent('fc:edit-account', { detail: { id: acc.id } }))}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-                <div style={{
-                  width: 40, height: 40, borderRadius: 10,
+                <div data-testid="account-icon" style={{
+                  width: 40, height: 40, borderRadius: 'var(--r-card-in-16)',
                   background: 'var(--surface-sunken)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   color: 'var(--text-secondary)',
@@ -67,7 +56,7 @@ window.FC.AccountsScreen = function AccountsScreen({ blurred, data }) {
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.005em' }}>{acc.name}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-tertiary)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.4px' }}>
+                  <div className="fc-eyebrow">
                     {acc.type} · {acc.currency}
                   </div>
                 </div>
@@ -79,15 +68,13 @@ window.FC.AccountsScreen = function AccountsScreen({ blurred, data }) {
               <MoneyDisplay amount={acc.balance} currency={acc.currency} size="h1" blurred={blurred} />
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={{
+                <span data-testid="account-trend" style={{
                   display: 'inline-flex', alignItems: 'center', gap: 4,
-                  padding: '2px 6px', borderRadius: 4,
-                  background: positive ? 'var(--positive-soft)' : 'var(--negative-soft)',
-                  color: positive ? 'var(--positive)' : 'var(--negative)',
-                  fontSize: 11, fontWeight: 600,
+                  color: positive ? 'var(--positive-ink)' : 'var(--negative-ink)',
+                  fontSize: 12, fontWeight: 600,
                 }}>
-                  <Icon name={positive ? 'arrow-up' : 'arrow-down'} size={10} />
-                  <span className="tabular">{blurred ? '••••' : `${positive ? '+' : '−'}${formatMoney(Math.abs(trend), acc.currency)}`}</span>
+                  <Icon name={positive ? 'arrow-up' : 'arrow-down'} size={12} />
+                  <span>{blurred ? '••••' : `${positive ? '+' : '−'}${formatMoney(Math.abs(trend), acc.currency)}`}</span>
                 </span>
                 <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>30d</span>
                 <span style={{ flex: 1 }} />
@@ -111,11 +98,12 @@ window.FC.BudgetsScreen = function BudgetsScreen({ blurred, data }) {
   const viewMonthStr = `${viewMonth.getFullYear()}-${String(viewMonth.getMonth() + 1).padStart(2, '0')}`;
   const monthLabel = viewMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const daysInMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0).getDate();
+  // Days still to spend in, today included: the per-day figure divides by these.
   const daysRemaining = monthOffset === 0
-    ? Math.max(0, daysInMonth - now.getDate())
+    ? Math.max(1, daysInMonth - now.getDate() + 1)
     : monthOffset > 0 ? daysInMonth : 0;
   const remainingLabel = monthOffset === 0
-    ? `${monthLabel} · ${daysRemaining} day${daysRemaining === 1 ? '' : 's'} remaining`
+    ? `${monthLabel} · ${daysRemaining} day${daysRemaining === 1 ? '' : 's'} left`
     : monthOffset > 0 ? `${monthLabel} · upcoming` : `${monthLabel} · closed`;
 
   // Show budgets tagged for this month, plus untagged legacy budgets (which act as
@@ -129,6 +117,10 @@ window.FC.BudgetsScreen = function BudgetsScreen({ blurred, data }) {
   const totalSpent = monthlyBudgets.reduce((s, b) => s + b.spent, 0);
   const totalBudget = monthlyBudgets.reduce((s, b) => s + b.budget, 0);
   const overall = totalBudget ? totalSpent / totalBudget : 0;
+  const remaining = totalBudget - totalSpent;
+  // A closed month has no days left to spread the remainder over.
+  const perDay = daysRemaining > 0 && remaining > 0 ? remaining / daysRemaining : null;
+  const openNewBudget = () => window.dispatchEvent(new CustomEvent('fc:edit-budget'));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -149,26 +141,32 @@ window.FC.BudgetsScreen = function BudgetsScreen({ blurred, data }) {
             <Icon name="chevron" size={14} />
           </button>
         </div>
-        <button className="fc-btn fc-btn-secondary" style={{ height: 34 }}
-          onClick={() => window.dispatchEvent(new CustomEvent('fc:edit-budget'))}>Edit budgets</button>
+        <button className="fc-btn fc-btn-primary" style={{ height: 34 }}
+          onClick={() => openNewBudget()}>
+          <Icon name="plus" size={14} /> Add budget
+        </button>
       </div>
       <ScreenNudge id="budgets" data={data} />
 
-      {/* Overall */}
+      {/* Overall: what is left to spend is the figure this screen is about */}
       <div className="fc-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
           <div>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>This month</div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
-              <MoneyDisplay amount={totalSpent} currency="EUR" size="h1" blurred={blurred} />
-              <span style={{ fontSize: 14, color: 'var(--text-tertiary)' }} className="tabular">
-                / {blurred ? '••••' : formatMoney(totalBudget, 'EUR')}
+            <div className="fc-eyebrow">{monthLabel}</div>
+            <div data-testid="budget-remaining" style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}>
+              <MoneyDisplay amount={Math.abs(remaining)} currency="EUR" size="display" blurred={blurred} />
+              <span style={{ fontSize: 'var(--fs-h3)', fontWeight: 500, color: remaining < 0 ? 'var(--negative-ink)' : 'var(--text-secondary)' }}>
+                {remaining < 0 ? 'over budget' : 'remaining'}
               </span>
             </div>
+            {perDay != null && (
+              <div data-testid="budget-per-day" style={{ fontSize: 'var(--fs-small)', color: 'var(--text-secondary)', marginTop: 4 }}>
+                {blurred ? '••••' : formatMoney(perDay, 'EUR')} per day for {daysRemaining} day{daysRemaining === 1 ? '' : 's'}
+              </div>
+            )}
           </div>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>Remaining</div>
-            <MoneyDisplay amount={totalBudget - totalSpent} currency="EUR" size="h2" blurred={blurred} />
+          <div style={{ textAlign: 'right', fontSize: 'var(--fs-small)', color: 'var(--text-secondary)' }}>
+            {blurred ? '••••' : formatMoney(totalSpent, 'EUR')} spent of {blurred ? '••••' : formatMoney(totalBudget, 'EUR')}
           </div>
         </div>
         <div style={{ height: 10, background: 'var(--surface-sunken)', borderRadius: 5, overflow: 'hidden' }}>
@@ -183,9 +181,9 @@ window.FC.BudgetsScreen = function BudgetsScreen({ blurred, data }) {
 
       <div className="fc-card" style={{ padding: 0, overflow: 'hidden' }}>
         {monthlyBudgets.length === 0 && (
-          <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-tertiary)', fontSize: 13 }}>
-            No budgets set for {monthLabel}. Click <strong>Edit budgets</strong> to add one.
-          </div>
+          <EmptyState icon="wallet" title={`No budgets for ${monthLabel}`}
+            detail="A budget caps one category for the month, and the bar shows how much of it is gone."
+            action={{ label: 'Create your first budget', onClick: openNewBudget }} />
         )}
         {monthlyBudgets.map((b, i) => {
           const pct = b.budget ? b.spent / b.budget : 0;
@@ -199,12 +197,12 @@ window.FC.BudgetsScreen = function BudgetsScreen({ blurred, data }) {
             }}
             onClick={() => window.dispatchEvent(new CustomEvent('fc:edit-budget', { detail: { id: b.id } }))}>
               <div style={{
-                width: 32, height: 32, borderRadius: 8, background: 'var(--surface-sunken)',
+                width: 32, height: 32, borderRadius: 'var(--r-card-in-12)', background: 'var(--surface-sunken)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14,
               }}>{b.icon}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 14, fontWeight: 500 }}>{b.cat}</span>
-                {b.hard && <StatusPill status="off-track" label="Hard cap" icon="●" />}
+                {b.hard && <StatusPill status="pending" label="Hard cap" />}
               </div>
               <div>
                 <div style={{ height: 8, background: 'var(--surface-sunken)', borderRadius: 4, overflow: 'hidden', position: 'relative' }}>
@@ -277,12 +275,10 @@ window.FC.RecurringScreen = function RecurringScreen({ blurred, data }) {
             <Icon name="plus" size={14} /> Add rule
           </button>
         </div>
-        <div className="fc-card" style={{ padding: 48, textAlign: 'center' }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>🔁</div>
-          <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 6, fontFamily: 'var(--font-display)' }}>No recurring rules yet</div>
-          <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 18 }}>
-            Add subscriptions and fixed expenses so the forecast can plan around them.
-          </div>
+        <div className="fc-card">
+          <EmptyState icon="repeat" title="No recurring rules yet"
+            detail="Add subscriptions and fixed expenses so the forecast can plan around them."
+            action={{ label: 'Add your first rule', onClick: () => window.dispatchEvent(new CustomEvent('fc:edit-recurring')) }} />
         </div>
       </div>
     );
@@ -330,7 +326,7 @@ window.FC.RecurringScreen = function RecurringScreen({ blurred, data }) {
             display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 8,
           }}>
             <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, textTransform: 'capitalize' }}>{freq}</h2>
-            <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{rules.length} rules</span>
+            <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{rules.length} rule{rules.length === 1 ? '' : 's'}</span>
           </div>
           <div className="fc-card" style={{ padding: 0, overflow: 'hidden' }}>
             {rules.map((r, i) => {
@@ -351,7 +347,7 @@ window.FC.RecurringScreen = function RecurringScreen({ blurred, data }) {
                 }}
                 onClick={() => window.dispatchEvent(new CustomEvent('fc:edit-recurring', { detail: { id: r.id } }))}>
                   <div style={{
-                    width: 32, height: 32, borderRadius: 8, background: 'var(--surface-sunken)',
+                    width: 32, height: 32, borderRadius: 'var(--r-card-in-12)', background: 'var(--surface-sunken)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14,
                   }}>{r.icon}</div>
                   <div>
@@ -361,11 +357,9 @@ window.FC.RecurringScreen = function RecurringScreen({ blurred, data }) {
                   <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                     Next {nextDate ? window.FC.localDate(nextDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'not scheduled'}
                   </span>
-                  <span className="tabular" style={{
-                    fontSize: 11, color: 'var(--accent)', fontWeight: 600,
-                    background: 'var(--accent-tint)', padding: '3px 8px', borderRadius: 999,
-                    justifySelf: 'start',
-                  }}>≈ {blurred ? '••••' : formatMoney(annual, baseCurrency)}/yr</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                    ≈ {blurred ? '••••' : formatMoney(annual, baseCurrency)}/yr
+                  </span>
                   <div style={{ textAlign: 'right' }}>
                     <MoneyDisplay amount={(r.direction === 'in' ? 1 : -1) * r.amount} currency={r.currency} size="body" colorize blurred={blurred} />
                   </div>
@@ -420,7 +414,7 @@ function LiveChartCard({ enabled, holdings }) {
   return (
     <div className="fc-card" data-testid="live-chart" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12, gridColumn: '1 / -1' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', flex: 1 }}>
+        <div className="fc-eyebrow" style={{ flex: 1 }}>
           Live chart · TradingView
         </div>
         <form onSubmit={e => { e.preventDefault(); setSymbol(toTvSymbol(draft)); }} style={{ display: 'flex', gap: 8 }}>
@@ -499,10 +493,10 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({ blurred, data, displa
             <Icon name="plus" size={14} /> Add holding
           </button>
         </div>
-        <div className="fc-card" style={{ padding: 48, textAlign: 'center' }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>📊</div>
-          <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 6, fontFamily: 'var(--font-display)' }}>Track your first holding</div>
-          <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 18 }}>Add a ticker, quantity, and cost basis. We'll show value, P/L, and an ETF benchmark comparison.</div>
+        <div className="fc-card">
+          <EmptyState icon="chart" title="Track your first holding"
+            detail="Add a ticker, quantity, and cost basis. We'll show value, P/L, and how the portfolio is split."
+            action={{ label: 'Add your first holding', onClick: () => window.dispatchEvent(new CustomEvent('fc:edit-holding')) }} />
         </div>
       </div>
     );
@@ -556,53 +550,33 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({ blurred, data, displa
       </div>
       <ScreenNudge id="investments" data={data} />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--sp-4)' }}>
         <div className="fc-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
+          <div className="fc-eyebrow">
             Portfolio value · in {baseCurrency}
           </div>
           <MoneyDisplay amount={totalValue} currency={baseCurrency} size="display" display={displayFont} blurred={blurred} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <span style={{
               display: 'inline-flex', alignItems: 'center', gap: 4,
-              padding: '4px 8px', borderRadius: 6,
-              background: pl >= 0 ? 'var(--positive-soft)' : 'var(--negative-soft)',
-              color: pl >= 0 ? 'var(--positive)' : 'var(--negative)',
+              color: pl >= 0 ? 'var(--positive-ink)' : 'var(--negative-ink)',
               fontSize: 13, fontWeight: 600,
             }}>
               <Icon name={pl >= 0 ? 'arrow-up' : 'arrow-down'} size={12} />
-              <span className="tabular">{blurred ? '••••' : formatMoney(Math.abs(pl), baseCurrency)}</span>
-              <span style={{ opacity: 0.7 }}>· {totalBasis ? (plPct * 100).toFixed(1) : '0.0'}%</span>
+              <span>{blurred ? '••••' : formatMoney(Math.abs(pl), baseCurrency)}</span>
+              <span>· {totalBasis ? (plPct * 100).toFixed(1) : '0.0'}%</span>
             </span>
             <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>unrealized</span>
           </div>
-          <FakeChart blurred={blurred} />
-        </div>
-        <div className="fc-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
-            ETF benchmark comparison
-          </div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            Pick a benchmark ticker to replay your contribution schedule against it.
-          </div>
-          <button className="fc-btn fc-btn-secondary"
-            disabled
-            title="ETF benchmark comparison ships with the price provider — see roadmap.md"
-            style={{ height: 34, alignSelf: 'flex-start', opacity: 0.6, cursor: 'not-allowed' }}>
-            <Icon name="trend" size={14} /> Choose benchmark — coming soon
-          </button>
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', lineHeight: 1.5, fontStyle: 'italic', marginTop: 'auto' }}>
-            Compares only the contributions you actually made — not market timing differences.
-          </div>
+          <AllocationBar holdings={holdings} baseCurrency={baseCurrency} total={totalValue} blurred={blurred} />
         </div>
         <LiveChartCard enabled={!!(data.profile && data.profile.liveCharts)} holdings={holdings} />
       </div>
 
       <div className="fc-card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div style={{
+        <div className="fc-eyebrow" style={{
           padding: '12px 20px', borderBottom: '1px solid var(--border)',
           display: 'grid', gridTemplateColumns: '80px 1fr 80px 120px 120px 130px 110px', gap: 12,
-          fontSize: 10, color: 'var(--text-tertiary)', fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase',
         }}>
           <span>Ticker</span><span>Holding</span><span style={{textAlign:'right'}}>Qty</span>
           <span style={{textAlign:'right'}}>Avg buy</span>
@@ -622,11 +596,7 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({ blurred, data, displa
               borderBottom: i === holdings.length - 1 ? 'none' : '1px solid var(--border)',
               cursor: h._raw ? 'pointer' : 'default',
             }}>
-              <span style={{
-                fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 700,
-                background: 'var(--accent-tint)', color: 'var(--accent)',
-                padding: '3px 7px', borderRadius: 6, justifySelf: 'start',
-              }}>{h.ticker}</span>
+              <span className="fc-code" style={{ fontWeight: 600, justifySelf: 'start' }}>{h.ticker}</span>
               <span>{h.name}</span>
               <span className="tabular" style={{textAlign:'right'}}>{blurred ? '\u2022\u2022\u2022' : h.qty}</span>
               <span className="tabular" style={{textAlign:'right', color: 'var(--text-secondary)'}}>
@@ -635,7 +605,7 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({ blurred, data, displa
               <span className="tabular" style={{textAlign:'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>{blurred ? '\u2022\u2022\u2022' : formatMoney(h.price, h.currency)}</span>
                 {h.basis ? (
-                  <span style={{ fontSize: 10, color: priceChangePct >= 0 ? 'var(--positive)' : 'var(--negative)', fontWeight: 600 }}>
+                  <span style={{ fontSize: 11, color: priceChangePct >= 0 ? 'var(--positive-ink)' : 'var(--negative-ink)', fontWeight: 600 }}>
                     {(priceChangePct >= 0 ? '+' : '') + (priceChangePct * 100).toFixed(1) + '%'}
                   </span>
                 ) : null}
@@ -649,6 +619,47 @@ window.FC.InvestmentsScreen = function InvestmentsScreen({ blurred, data, displa
     </div>
   );
 };
+
+// Where the money sits: each holding's share of the portfolio's value, widest
+// first, as one bar. Five slices at most, the rest folded into "Other". Shades
+// of the text colour, not a rainbow: status colours would read as gain/loss
+// and the accent is kept for the screen's one action.
+const ALLOC_SHADES = [88, 64, 46, 32, 22, 14];
+function AllocationBar({ holdings, baseCurrency, total, blurred }) {
+  if (!(total > 0)) return null;
+  const rows = holdings.map(h => ({
+    key: h.id || h.ticker, ticker: h.ticker, name: h.name,
+    value: h.qty * h.price * window.FCStore.getFxRate(h.currency, baseCurrency),
+  })).filter(r => r.value > 0).sort((a, b) => b.value - a.value);
+  const shown = rows.length > 6 ? rows.slice(0, 5) : rows;
+  if (rows.length > 6) {
+    shown.push({ key: '_other', ticker: null, name: (rows.length - 5) + ' others', value: rows.slice(5).reduce((s, r) => s + r.value, 0) });
+  }
+  const share = (v) => Math.round(v / total * 1000) / 10;
+  const shade = (i) => 'color-mix(in srgb, var(--text-primary) ' + ALLOC_SHADES[i] + '%, transparent)';
+  return (
+    <div data-testid="allocation" style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 4 }}>
+      <div className="fc-eyebrow">Allocation</div>
+      <div style={{ display: 'flex', gap: 2, height: 12, borderRadius: 'var(--r-xs)', overflow: 'hidden' }}>
+        {shown.map((r, i) => (
+          <div key={r.key} data-testid="allocation-segment" title={(r.ticker || r.name) + ': ' + share(r.value).toFixed(1) + '%'}
+            style={{ width: share(r.value) + '%', background: shade(i), transition: 'width 300ms var(--ease)' }} />
+        ))}
+      </div>
+      <div data-testid="allocation-legend" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {shown.map((r, i) => (
+          <div key={r.key} style={{ display: 'grid', gridTemplateColumns: '6px 72px 1fr auto auto', alignItems: 'center', gap: 8, fontSize: 13 }}>
+            <span className="fc-dot" style={{ background: shade(i) }} />
+            <div className="fc-code" style={{ color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.ticker || ''}</div>
+            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>{r.name}</div>
+            <div className="tabular" style={{ textAlign: 'right', color: 'var(--text-tertiary)' }}>{blurred ? '\u2022\u2022\u2022' : formatMoney(r.value, baseCurrency, { decimals: 0 })}</div>
+            <div className="tabular" style={{ textAlign: 'right', fontWeight: 600, minWidth: 48 }}>{share(r.value).toFixed(1)}%</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function exportHoldings(holdings, baseCurrency) {
   if (!holdings || !holdings.length) return;
@@ -685,7 +696,7 @@ function exportHoldings(holdings, baseCurrency) {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'finch-holdings-' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.download = 'finch-holdings-' + window.FCStore.ymdLocal(new Date()) + '.csv';
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
 }
@@ -746,10 +757,10 @@ window.FC.NetWorthScreen = function NetWorthScreen({ blurred, data, displayFont 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <h1 style={{ margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>Net worth</h1>
-        <div className="fc-card" style={{ padding: 48, textAlign: 'center' }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>💼</div>
-          <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 6, fontFamily: 'var(--font-display)' }}>Add an account to see your net worth</div>
-          <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 18 }}>Net worth is auto-derived from account balances and holdings.</div>
+        {/* EmptyState's action is a button; this one navigates, so it stays a link. */}
+        <div className="fc-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingBottom: 'var(--sp-8)' }}>
+          <EmptyState icon="wallet" title="Add an account to see your net worth"
+            detail="Net worth is auto-derived from account balances and holdings." style={{ paddingBottom: 'var(--sp-3)' }} />
           <a href="accounts.html" className="fc-btn fc-btn-primary" style={{ textDecoration: 'none' }}>
             <Icon name="plus" size={14} /> Add account
           </a>
@@ -763,7 +774,11 @@ window.FC.NetWorthScreen = function NetWorthScreen({ blurred, data, displayFont 
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 24 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>Net worth</h1>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>Auto-derived from your accounts and holdings</div>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
+            {accounts.length} account{accounts.length === 1 ? '' : 's'}
+            {holdingAssets.length ? ` and ${holdingAssets.length} holding${holdingAssets.length === 1 ? '' : 's'}` : ''}
+            {liabilities ? ', less credit-card balances' : ''}
+          </div>
         </div>
         <div style={{ flex: 1 }} />
         <button className="fc-btn fc-btn-secondary" style={{ height: 34 }}
@@ -777,27 +792,25 @@ window.FC.NetWorthScreen = function NetWorthScreen({ blurred, data, displayFont 
           {data.netWorthDelta !== 0 && (
             <span style={{
               display: 'inline-flex', alignItems: 'center', gap: 4,
-              padding: '4px 8px', borderRadius: 6,
-              background: data.netWorthDelta > 0 ? 'var(--positive-soft)' : 'var(--negative-soft)',
-              color: data.netWorthDelta > 0 ? 'var(--positive)' : 'var(--negative)',
+              color: data.netWorthDelta > 0 ? 'var(--positive-ink)' : 'var(--negative-ink)',
               fontSize: 14, fontWeight: 600,
             }}>
               <Icon name={data.netWorthDelta > 0 ? 'arrow-up' : 'arrow-down'} size={12} />
-              <span className="tabular">{blurred ? '••••' : formatMoney(Math.abs(data.netWorthDelta), baseCurrency)}</span>
+              <span>{blurred ? '••••' : formatMoney(Math.abs(data.netWorthDelta), baseCurrency)}</span>
             </span>
           )}
         </div>
         <FakeChart blurred={blurred} exportId="networth-chart" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20 }}>
+      <div data-testid="networth-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 'var(--sp-4)' }}>
         <div className="fc-card" style={{ padding: 20 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 12 }}>Allocation</div>
+          <div className="fc-eyebrow" style={{ marginBottom: 12 }}>Allocation</div>
           <Treemap accounts={allocationAssets} baseCurrency={baseCurrency} blurred={blurred} />
         </div>
         <div className="fc-card" style={{ padding: 20 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 12 }}>Liabilities</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="fc-eyebrow" style={{ marginBottom: 12 }}>Liabilities</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 'var(--sp-5)' }}>
             {cards.filter(c => c.kind === 'credit' && c.cycleSpend > 0).map(c => (
               <LiabRow key={c.id} label={(c.name || 'Credit card') + ' — current cycle'} amount={-(c.cycleSpend || 0)} currency={baseCurrency} blurred={blurred} />
             ))}
@@ -806,7 +819,6 @@ window.FC.NetWorthScreen = function NetWorthScreen({ blurred, data, displayFont 
             )}
             <LiabRow label="Loans" amount={0} currency={baseCurrency} blurred={blurred} dim />
           </div>
-          <hr className="fc-divider" />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>Total</span>
             <MoneyDisplay amount={liabilities} currency={baseCurrency} size="h2" colorize blurred={blurred} />
@@ -855,7 +867,7 @@ function exportNetWorthPng() {
       if (!blob) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'finch-networth-' + new Date().toISOString().slice(0, 10) + '.png';
+      a.download = 'finch-networth-' + window.FCStore.ymdLocal(new Date()) + '.png';
       document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
     }, 'image/png');
@@ -892,7 +904,7 @@ function Treemap({ accounts, baseCurrency, blurred }) {
         return (
           <div key={a.id} style={{
             background: palette[i % palette.length], color: '#fff',
-            padding: '10px 12px', borderRadius: 8,
+            padding: '10px 12px', borderRadius: 'var(--r-card-in-16)',
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             minHeight: 28 + Math.min(40, pct * 0.6),
           }}>

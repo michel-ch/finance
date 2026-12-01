@@ -160,8 +160,26 @@
     // Fallback for euro-zone-ish or unknown — default EUR.
     return 'EUR';
   }
+
+  // Small uppercase field label from the design system.
+  function Eyebrow({
+    children,
+    mb
+  }) {
+    return /*#__PURE__*/React.createElement("div", {
+      className: "fc-eyebrow",
+      style: {
+        marginBottom: mb || 6
+      }
+    }, children);
+  }
   window.FC.OnboardingScreen = function OnboardingScreen() {
     const R = React;
+    const Icon = window.FC.Icon;
+    // Finish creates the account and navigates away; a second click landing
+    // before the page unloads must not create a second account.
+    const finishedRef = R.useRef(false);
+    const [finishError, setFinishError] = R.useState('');
     const profile = window.FCAuth && FCAuth.currentProfile() || {};
 
     // Step state
@@ -220,6 +238,17 @@
       setStep(4);
     }
     function finishAccount() {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+      // If the store refuses a write, release the guard so Finish works again.
+      try {
+        createAccount();
+      } catch (e) {
+        finishedRef.current = false;
+        setFinishError(window.FC.SAVE_FAILED);
+      }
+    }
+    function createAccount() {
       const balanceNum = parseFloat(openingBalance);
       const safeBalance = isNaN(balanceNum) ? 0 : balanceNum;
       const parsedOpeningDate = FCStore.parseLocalDate ? FCStore.parseLocalDate(openingDate) : new Date(openingDate);
@@ -282,15 +311,10 @@
       padding: '24px 4px'
     };
     return /*#__PURE__*/React.createElement("div", {
-      style: cardStyle
+      style: cardStyle,
+      "data-testid": "onboarding"
     }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 11,
-        letterSpacing: '0.6px',
-        textTransform: 'uppercase',
-        color: 'var(--accent)',
-        fontWeight: 700
-      }
+      className: "fc-eyebrow"
     }, "Step ", step, " of 4"), /*#__PURE__*/React.createElement("h1", {
       style: {
         margin: '6px 0 8px',
@@ -330,7 +354,7 @@
           borderRadius: 10,
           border: '1px solid ' + (sel ? 'var(--accent)' : 'var(--border)'),
           background: sel ? 'var(--accent-tint)' : 'var(--surface)',
-          color: sel ? 'var(--accent)' : 'var(--text-primary)',
+          color: sel ? 'var(--accent-ink)' : 'var(--text-primary)',
           textAlign: 'left',
           cursor: 'pointer',
           display: 'flex',
@@ -339,7 +363,6 @@
         }
       }, /*#__PURE__*/React.createElement("span", {
         style: {
-          fontFamily: 'var(--font-mono)',
           fontSize: 14,
           fontWeight: 600,
           width: 42
@@ -355,15 +378,8 @@
       style: {
         padding: 20
       }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        marginBottom: 12
-      }
+    }, /*#__PURE__*/React.createElement(Eyebrow, {
+      mb: 12
     }, "Common currencies"), /*#__PURE__*/React.createElement("div", {
       style: {
         display: 'flex',
@@ -386,9 +402,8 @@
           borderRadius: 999,
           border: '1px solid ' + (isActive ? 'var(--accent)' : 'var(--border)'),
           background: isActive ? 'var(--accent-tint)' : 'var(--surface)',
-          color: isActive ? 'var(--accent)' : 'var(--text-primary)',
+          color: isActive ? 'var(--accent-ink)' : 'var(--text-primary)',
           cursor: isBase ? 'default' : 'pointer',
-          fontFamily: 'var(--font-mono)',
           fontSize: 13,
           fontWeight: 600,
           display: 'inline-flex',
@@ -410,23 +425,22 @@
         background: 'transparent',
         color: 'var(--text-secondary)',
         cursor: 'pointer',
-        fontSize: 13
+        fontSize: 13,
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6
       }
-    }, showMore ? '− Hide more' : '+ Add more')), showMore && /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement(Icon, {
+      name: showMore ? 'chevron-down' : 'plus',
+      size: 14
+    }), showMore ? 'Hide more' : 'Add more')), showMore && /*#__PURE__*/React.createElement("div", {
       style: {
         marginTop: 14,
         paddingTop: 14,
         borderTop: '1px solid var(--border)'
       }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        marginBottom: 10
-      }
+    }, /*#__PURE__*/React.createElement(Eyebrow, {
+      mb: 10
     }, "All currencies"), /*#__PURE__*/React.createElement("div", {
       style: {
         display: 'grid',
@@ -464,7 +478,6 @@
         }
       }), /*#__PURE__*/React.createElement("span", {
         style: {
-          fontFamily: 'var(--font-mono)',
           fontSize: 12,
           fontWeight: 600,
           width: 38
@@ -489,32 +502,15 @@
         flexDirection: 'column',
         gap: 16
       }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: 'flex',
-        gap: 8
-      }
-    }, [10, 20, 30].map(v => /*#__PURE__*/React.createElement("button", {
-      key: v,
-      type: "button",
-      className: 'fc-btn ' + (Number(savingsTarget) === v ? 'fc-btn-primary' : 'fc-btn-ghost'),
-      style: {
-        flex: 1,
-        height: 44,
-        fontSize: 16,
-        fontWeight: 600
-      },
-      onClick: () => setSavingsTarget(v)
-    }, v, "%"))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        marginBottom: 6
-      }
-    }, "Or your own number"), /*#__PURE__*/React.createElement("input", {
+    }, /*#__PURE__*/React.createElement(window.FC.Segmented, {
+      label: "Savings target presets",
+      value: Number(savingsTarget),
+      onChange: setSavingsTarget,
+      options: [10, 20, 30].map(v => ({
+        value: v,
+        label: v + '%'
+      }))
+    }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Eyebrow, null, "Or your own number"), /*#__PURE__*/React.createElement("input", {
       className: "fc-input",
       type: "number",
       min: 1,
@@ -537,16 +533,7 @@
         flex: 2,
         minWidth: 160
       }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        marginBottom: 6
-      }
-    }, "What comes in each month (", base, ")"), /*#__PURE__*/React.createElement("input", {
+    }, /*#__PURE__*/React.createElement(Eyebrow, null, "What comes in each month (", base, ")"), /*#__PURE__*/React.createElement("input", {
       className: "fc-input",
       type: "number",
       min: 0,
@@ -563,16 +550,7 @@
         flex: 1,
         minWidth: 120
       }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        marginBottom: 6
-      }
-    }, "Gross (optional)"), /*#__PURE__*/React.createElement("input", {
+    }, /*#__PURE__*/React.createElement(Eyebrow, null, "Gross (optional)"), /*#__PURE__*/React.createElement("input", {
       className: "fc-input",
       type: "number",
       min: 0,
@@ -589,16 +567,7 @@
         flex: 1,
         minWidth: 100
       }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        marginBottom: 6
-      }
-    }, "Payday"), /*#__PURE__*/React.createElement("input", {
+    }, /*#__PURE__*/React.createElement(Eyebrow, null, "Payday"), /*#__PURE__*/React.createElement("input", {
       className: "fc-input",
       type: "number",
       min: 1,
@@ -624,30 +593,12 @@
         flexDirection: 'column',
         gap: 16
       }
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        marginBottom: 6
-      }
-    }, "Account name"), /*#__PURE__*/React.createElement("input", {
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Eyebrow, null, "Account name"), /*#__PURE__*/React.createElement("input", {
       className: "fc-input",
       placeholder: "e.g. Main checking",
       value: acctName,
       onChange: e => setAcctName(e.target.value)
-    })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        marginBottom: 6
-      }
-    }, "Type"), /*#__PURE__*/React.createElement("div", {
+    })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Eyebrow, null, "Type"), /*#__PURE__*/React.createElement("div", {
       style: {
         display: 'grid',
         gridTemplateColumns: 'repeat(5, 1fr)',
@@ -663,7 +614,7 @@
           borderRadius: 8,
           border: '1px solid ' + (sel ? 'var(--accent)' : 'var(--border)'),
           background: sel ? 'var(--accent-tint)' : 'var(--surface)',
-          color: sel ? 'var(--accent)' : 'var(--text-primary)',
+          color: sel ? 'var(--accent-ink)' : 'var(--text-primary)',
           cursor: 'pointer',
           fontSize: 12,
           fontWeight: 500
@@ -675,53 +626,32 @@
         gridTemplateColumns: '1fr 1fr',
         gap: 12
       }
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        marginBottom: 6
-      }
-    }, "Currency"), /*#__PURE__*/React.createElement("select", {
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Eyebrow, null, "Currency"), /*#__PURE__*/React.createElement("select", {
       className: "fc-input",
       value: acctCurrency,
       onChange: e => setAcctCurrency(e.target.value)
     }, Array.from(active).concat(active.has(base) ? [] : [base]).map(code => /*#__PURE__*/React.createElement("option", {
       key: code,
       value: code
-    }, code)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        marginBottom: 6
-      }
-    }, "Opening date"), /*#__PURE__*/React.createElement("input", {
+    }, code)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Eyebrow, null, "Opening date"), /*#__PURE__*/React.createElement("input", {
       type: "date",
       className: "fc-input",
       value: openingDate,
       onChange: e => setOpeningDate(e.target.value)
-    }))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        marginBottom: 6
-      }
-    }, "Opening balance"), /*#__PURE__*/React.createElement("input", {
+    }))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Eyebrow, null, "Opening balance"), /*#__PURE__*/React.createElement("input", {
       type: "number",
       inputMode: "decimal",
       className: "fc-input tabular",
       placeholder: "0.00",
       value: openingBalance,
       onChange: e => setOpeningBalance(e.target.value)
-    }))), /*#__PURE__*/React.createElement("div", {
+    }))), finishError && /*#__PURE__*/React.createElement("div", {
+      role: "alert",
+      style: {
+        fontSize: 'var(--fs-small)',
+        color: 'var(--negative-ink)'
+      }
+    }, finishError), /*#__PURE__*/React.createElement("div", {
       style: {
         display: 'flex',
         justifyContent: 'space-between',
@@ -734,7 +664,10 @@
         height: 38
       },
       onClick: () => setStep(step - 1)
-    }, "\u2190 Back") : /*#__PURE__*/React.createElement("span", null), step === 1 && /*#__PURE__*/React.createElement("button", {
+    }, /*#__PURE__*/React.createElement(Icon, {
+      name: "chevron-left",
+      size: 16
+    }), " Back") : /*#__PURE__*/React.createElement("span", null), step === 1 && /*#__PURE__*/React.createElement("button", {
       className: "fc-btn fc-btn-primary",
       style: {
         height: 38,
@@ -742,21 +675,30 @@
       },
       disabled: !base,
       onClick: continueStep1
-    }, "Continue \u2192"), step === 2 && /*#__PURE__*/React.createElement("button", {
+    }, "Continue ", /*#__PURE__*/React.createElement(Icon, {
+      name: "arrow",
+      size: 16
+    })), step === 2 && /*#__PURE__*/React.createElement("button", {
       className: "fc-btn fc-btn-primary",
       style: {
         height: 38,
         padding: '0 18px'
       },
       onClick: continueStep2
-    }, "Continue \u2192"), step === 3 && /*#__PURE__*/React.createElement("button", {
+    }, "Continue ", /*#__PURE__*/React.createElement(Icon, {
+      name: "arrow",
+      size: 16
+    })), step === 3 && /*#__PURE__*/React.createElement("button", {
       className: "fc-btn fc-btn-primary",
       style: {
         height: 38,
         padding: '0 18px'
       },
       onClick: continueStep3
-    }, "Continue \u2192"), step === 4 && /*#__PURE__*/React.createElement("button", {
+    }, "Continue ", /*#__PURE__*/React.createElement(Icon, {
+      name: "arrow",
+      size: 16
+    })), step === 4 && /*#__PURE__*/React.createElement("button", {
       className: "fc-btn fc-btn-primary",
       style: {
         height: 38,

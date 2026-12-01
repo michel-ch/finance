@@ -7,7 +7,8 @@
 
 var {
   Icon,
-  formatMoney
+  formatMoney,
+  Segmented
 } = window.FC;
 
 // Fields shown per preset, in display order. Keeping this as data rather than
@@ -338,24 +339,25 @@ window.FC.RentBuyScreen = function RentBuyScreen({
       color: 'var(--text-secondary)',
       marginTop: 4
     }
-  }, "Buy a home, or rent and invest the difference? Compare where you land after ", inputs.horizonYears, " years.")), /*#__PURE__*/React.createElement("div", {
+  }, "Buy a home, or rent and invest the difference? Compare where you land after ", inputs.horizonYears, " years.")), /*#__PURE__*/React.createElement(Segmented, {
+    label: "Preset",
+    value: preset,
+    onChange: switchPreset,
     style: {
-      display: 'flex',
-      gap: 8
-    }
-  }, /*#__PURE__*/React.createElement(PresetTab, {
-    active: preset === 'generic',
-    onClick: () => switchPreset('generic'),
-    label: "Generic"
-  }), /*#__PURE__*/React.createElement(PresetTab, {
-    active: preset === 'france',
-    onClick: () => switchPreset('france'),
-    label: "France (2026)"
-  })), /*#__PURE__*/React.createElement("div", {
+      alignSelf: 'flex-start'
+    },
+    options: [{
+      value: 'generic',
+      label: 'Generic'
+    }, {
+      value: 'france',
+      label: 'France (2026)'
+    }]
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       flexWrap: 'wrap',
-      gap: 20,
+      gap: 16,
       alignItems: 'flex-start'
     }
   }, /*#__PURE__*/React.createElement("div", {
@@ -381,13 +383,7 @@ window.FC.RentBuyScreen = function RentBuyScreen({
       paddingTop: 14
     }
   }, /*#__PURE__*/React.createElement("label", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, "Enveloppe d'investissement"), /*#__PURE__*/React.createElement("select", {
     value: wrapper,
     onChange: e => setWrapper(e.target.value),
@@ -411,7 +407,7 @@ window.FC.RentBuyScreen = function RentBuyScreen({
       minWidth: 0,
       display: 'flex',
       flexDirection: 'column',
-      gap: 20
+      gap: 16
     }
   }, /*#__PURE__*/React.createElement(Verdict, {
     result: result,
@@ -487,9 +483,10 @@ window.FC.RentBuyScreen = function RentBuyScreen({
     name: "target",
     size: 14
   }), " Turn the up-front cash into a goal"), goalMsg && /*#__PURE__*/React.createElement("span", {
+    className: "fc-rise",
     style: {
       fontSize: 12,
-      color: 'var(--positive)'
+      color: 'var(--positive-ink)'
     }
   }, goalMsg))), /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
@@ -528,25 +525,6 @@ window.FC.RentBuyScreen = function RentBuyScreen({
 
 // ────────────────────────────────────────────────────────────
 
-function PresetTab({
-  active,
-  onClick,
-  label
-}) {
-  return /*#__PURE__*/React.createElement("button", {
-    onClick: onClick,
-    style: {
-      padding: '7px 14px',
-      borderRadius: 999,
-      cursor: 'pointer',
-      fontSize: 12,
-      fontWeight: 600,
-      border: '1px solid ' + (active ? 'var(--accent)' : 'var(--border)'),
-      background: active ? 'var(--accent-tint)' : 'transparent',
-      color: active ? 'var(--accent)' : 'var(--text-secondary)'
-    }
-  }, label);
-}
 function SliderRow({
   field,
   value,
@@ -652,7 +630,7 @@ function MarketSources() {
   }), "Where these numbers come from"), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 11,
-      color: stale ? 'var(--warning)' : 'var(--text-tertiary)',
+      color: stale ? 'var(--warning-ink)' : 'var(--text-tertiary)',
       marginTop: 6
     }
   }, stale ? 'Last checked ' + age + ' months ago. Re-read them before you trust a verdict.' : 'Last checked ' + m.asOf + '.'), open && /*#__PURE__*/React.createElement("ul", {
@@ -684,6 +662,9 @@ function MarketSources() {
     }, row.source));
   })));
 }
+
+// The answer is the gap: who wins and by how much. The two net worths it is
+// the difference of sit underneath, smaller.
 function Verdict({
   result,
   money,
@@ -692,45 +673,45 @@ function Verdict({
   displayFont
 }) {
   const wins = result.verdict;
-  const tone = wins === 'even' ? 'var(--text-secondary)' : wins === 'buy' ? 'var(--positive)' : 'var(--accent)';
   const headline = wins === 'even' ? 'Too close to call' : wins === 'buy' ? 'Buying comes out ahead' : 'Renting + investing comes out ahead';
   const buyNW = result.buy.length ? result.buy[result.buy.length - 1].netWorth : 0;
   const rentNW = result.rent.length ? result.rent[result.rent.length - 1].netWorth : 0;
   return /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
+    "data-testid": "rentbuy-verdict",
     style: {
       padding: 'clamp(16px, 3vw, 24px)',
       minWidth: 0,
       filter: blurred ? 'blur(6px)' : undefined
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
-      color: 'var(--text-tertiary)',
-      fontWeight: 600
-    }
+    className: "fc-eyebrow"
   }, "After ", years, " years"), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 'clamp(19px, 3.2vw, 24px)',
-      lineHeight: 1.25,
+      fontSize: 'var(--fs-h3)',
+      lineHeight: 'var(--lh-h3)',
       fontWeight: 600,
-      color: tone,
-      marginTop: 6,
-      fontFamily: displayFont ? 'var(--font-display)' : undefined
+      marginTop: 8
     }
-  }, headline), /*#__PURE__*/React.createElement("div", {
+  }, headline, wins === 'even' ? '' : ' by'), /*#__PURE__*/React.createElement("div", {
+    className: "display-font",
+    "data-testid": "rentbuy-delta",
+    style: {
+      fontSize: 'clamp(36px, 10vw, var(--fs-hero))',
+      lineHeight: 'var(--lh-hero)',
+      marginTop: 4
+    }
+  }, money(Math.abs(result.delta))), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 13,
       color: 'var(--text-secondary)',
       marginTop: 4
     }
-  }, wins === 'even' ? 'The gap is ' + money(Math.abs(result.delta)) + ', inside the ' + money(result.band) + ' margin this model can actually resolve.' : 'By ' + money(Math.abs(result.delta)) + '.'), /*#__PURE__*/React.createElement("div", {
+  }, wins === 'even' ? 'That gap is inside the ' + money(result.band) + ' margin this model can actually resolve.' : 'The gap between what each path is worth if you cashed out after ' + years + ' years.'), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       gap: 'clamp(18px, 4vw, 32px)',
-      marginTop: 18,
+      marginTop: 16,
       flexWrap: 'wrap'
     }
   }, /*#__PURE__*/React.createElement(Big, {
@@ -746,19 +727,13 @@ function Big({
   value
 }) {
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, label), /*#__PURE__*/React.createElement("div", {
-    className: "tabular",
+    "data-testid": "rentbuy-side",
     style: {
-      fontSize: 'clamp(20px, 3.6vw, 26px)',
+      fontSize: 'var(--fs-h2)',
+      lineHeight: 'var(--lh-h2)',
       fontWeight: 600,
-      letterSpacing: '-0.02em',
       marginTop: 2
     }
   }, value));

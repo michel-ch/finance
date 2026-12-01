@@ -7,7 +7,8 @@ var {
   ProgressRing,
   Icon,
   formatMoney,
-  ScreenNudge
+  ScreenNudge,
+  EmptyState
 } = window.FC;
 window.FC.GoalsScreen = function GoalsScreen({
   blurred,
@@ -37,36 +38,16 @@ window.FC.GoalsScreen = function GoalsScreen({
         letterSpacing: '-0.02em'
       }
     }, "Goals"), /*#__PURE__*/React.createElement("div", {
-      className: "fc-card",
-      style: {
-        padding: 48,
-        textAlign: 'center'
+      className: "fc-card"
+    }, /*#__PURE__*/React.createElement(EmptyState, {
+      icon: "target",
+      title: "Set your first savings goal",
+      detail: "Give it a target and a date; this screen tells you whether the monthly amount gets you there.",
+      action: {
+        label: 'New goal',
+        onClick: () => window.dispatchEvent(new CustomEvent('fc:edit-goal'))
       }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 32,
-        marginBottom: 12
-      }
-    }, "\uD83C\uDFAF"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 18,
-        fontWeight: 600,
-        marginBottom: 6,
-        fontFamily: 'var(--font-display)'
-      }
-    }, "Set your first savings goal"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 14,
-        color: 'var(--text-secondary)',
-        marginBottom: 18
-      }
-    }, "The app will tell you if you're on pace."), /*#__PURE__*/React.createElement("button", {
-      className: "fc-btn fc-btn-primary",
-      onClick: () => window.dispatchEvent(new CustomEvent('fc:edit-goal'))
-    }, /*#__PURE__*/React.createElement(Icon, {
-      name: "plus",
-      size: 14
-    }), " New goal")));
+    })));
   }
   const active = goals.find(g => g.id === activeId) || goals[0];
   const activeAnalysis = analyzeGoal(active, data.today);
@@ -125,7 +106,7 @@ window.FC.GoalsScreen = function GoalsScreen({
     style: {
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-      gap: 12
+      gap: 16
     }
   }, data.goals.map(g => /*#__PURE__*/React.createElement("button", {
     key: g.id,
@@ -173,7 +154,7 @@ window.FC.GoalsScreen = function GoalsScreen({
     style: {
       width: 22,
       height: 22,
-      borderRadius: 6,
+      borderRadius: 'var(--r-sm)',
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
@@ -191,7 +172,7 @@ window.FC.GoalsScreen = function GoalsScreen({
     }
   }, g.title), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: 'var(--text-tertiary)',
       marginTop: 2
     }
@@ -211,7 +192,7 @@ window.FC.GoalsScreen = function GoalsScreen({
     style: {
       width: `${Math.min(100, g.current / g.target * 100)}%`,
       height: '100%',
-      background: analyzeGoal(g, data.today).status === 'off-track' ? 'var(--negative)' : analyzeGoal(g, data.today).status === 'slipping' ? 'var(--warning)' : 'var(--accent)',
+      background: 'var(--text-tertiary)',
       transition: 'width 600ms var(--ease)'
     }
   })), /*#__PURE__*/React.createElement("div", {
@@ -228,13 +209,14 @@ window.FC.GoalsScreen = function GoalsScreen({
   }), /*#__PURE__*/React.createElement("span", {
     className: "tabular",
     style: {
-      fontSize: 11,
+      fontSize: 12,
       color: 'var(--text-tertiary)'
     }
   }, "/ ", blurred ? '••••' : formatMoney(g.target, g.currency || baseCurrency))))))), /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
+    "data-testid": "goal-detail",
     style: {
-      padding: 28,
+      padding: 24,
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
       gap: 32
@@ -244,7 +226,7 @@ window.FC.GoalsScreen = function GoalsScreen({
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
-      gap: 14
+      gap: 16
     }
   }, /*#__PURE__*/React.createElement(ProgressRing, {
     value: progress,
@@ -262,7 +244,8 @@ window.FC.GoalsScreen = function GoalsScreen({
     }
   }, active.icon), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 18,
+      fontSize: 'var(--fs-h3)',
+      lineHeight: 'var(--lh-h3)',
       fontWeight: 600,
       marginTop: 4,
       letterSpacing: '-0.01em'
@@ -317,27 +300,36 @@ window.FC.GoalsScreen = function GoalsScreen({
     style: {
       display: 'flex',
       flexDirection: 'column',
-      gap: 18
+      gap: 24
     }
   }, /*#__PURE__*/React.createElement("div", {
+    "data-testid": "goal-pace",
     style: {
       padding: 16,
-      borderRadius: 12,
-      background: activeStatus === 'off-track' ? 'var(--negative-soft)' : activeStatus === 'slipping' ? 'var(--warning-soft)' : 'var(--positive-soft)',
-      color: activeStatus === 'off-track' ? 'var(--negative)' : activeStatus === 'slipping' ? 'var(--warning)' : 'var(--positive)',
+      borderRadius: 'var(--r-card-in-16)',
+      background: 'var(--surface-sunken)',
+      color: 'var(--text-primary)',
       fontSize: 14,
       lineHeight: 1.55
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow",
     style: {
-      fontSize: 11,
-      fontWeight: 700,
-      letterSpacing: '0.6px',
-      textTransform: 'uppercase',
-      marginBottom: 4,
-      opacity: 0.7
+      marginBottom: 4
     }
-  }, "Pace analysis"), !hasContrib ? /*#__PURE__*/React.createElement(React.Fragment, null, "No monthly contribution set yet \u2014 add one to see your projected completion date.") : slipMonths <= 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, "At your current pace of ", /*#__PURE__*/React.createElement("strong", null, formatMoney(active.contribMonthly, activeCurrency), "/month"), ", you'll reach this goal on", ' ', /*#__PURE__*/React.createElement("strong", null, projectedDate.toLocaleDateString('en-US', {
+  }, "Pace analysis"), /*#__PURE__*/React.createElement("div", {
+    "data-testid": "goal-pace-headline",
+    style: {
+      fontSize: 'var(--fs-h3)',
+      lineHeight: 'var(--lh-h3)',
+      fontWeight: 600,
+      marginBottom: 4
+    }
+  }, paceHeadline(activeAnalysis, active, activeCurrency)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: 'var(--text-secondary)'
+    }
+  }, !hasContrib ? /*#__PURE__*/React.createElement(React.Fragment, null, "No monthly contribution set yet \u2014 add one to see your projected completion date.") : slipMonths <= 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, "At your current pace of ", /*#__PURE__*/React.createElement("strong", null, formatMoney(active.contribMonthly, activeCurrency), "/month"), ", you'll reach this goal on", ' ', /*#__PURE__*/React.createElement("strong", null, projectedDate.toLocaleDateString('en-US', {
     month: 'long',
     day: 'numeric',
     year: 'numeric'
@@ -349,31 +341,27 @@ window.FC.GoalsScreen = function GoalsScreen({
     month: 'long',
     day: 'numeric',
     year: 'numeric'
-  }), " deadline."))), hasContrib && isFinite(slipMonths) && slipMonths > 0 && (() => {
+  }), " deadline.")))), hasContrib && isFinite(slipMonths) && slipMonths > 0 && (() => {
     const ccy = activeCurrency;
     const remaining = Math.max(0, active.target - active.current);
     const monthsLeft = Math.max(1, Math.round((deadlineDate - new Date(data.today || Date.now())) / (1000 * 60 * 60 * 24 * 30)));
     const requiredMonthly = Math.ceil(remaining / monthsLeft);
     const extraMonthly = Math.max(0, requiredMonthly - (active.contribMonthly || 0));
     return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+      className: "fc-eyebrow",
       style: {
-        fontSize: 11,
-        color: 'var(--text-tertiary)',
-        fontWeight: 600,
-        letterSpacing: '0.5px',
-        textTransform: 'uppercase',
-        marginBottom: 10
+        marginBottom: 12
       }
     }, "Concrete actions"), /*#__PURE__*/React.createElement("div", {
       style: {
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-        gap: 10
+        gap: 12
       }
     }, /*#__PURE__*/React.createElement(Suggestion, {
       label: `Add ${formatMoney(extraMonthly, ccy)}/month`,
       detail: `Lift to ${formatMoney(requiredMonthly, ccy)}/mo to hit your deadline.`,
-      icon: "\u2197",
+      icon: "arrow-up-right",
       onClick: () => {
         if (!confirm(`Set monthly contribution to ${formatMoney(requiredMonthly, ccy)}?`)) return;
         window.FCStore.update('goals', active.id, {
@@ -384,7 +372,7 @@ window.FC.GoalsScreen = function GoalsScreen({
     }), /*#__PURE__*/React.createElement(Suggestion, {
       label: `Push deadline by ${slipMonths} ${slipMonths === 1 ? 'month' : 'months'}`,
       detail: `Stay at ${formatMoney(active.contribMonthly || 0, ccy)}/mo, slip target.`,
-      icon: "\uD83D\uDCC5",
+      icon: "calendar",
       onClick: () => {
         const newDate = new Date(deadlineDate);
         newDate.setMonth(newDate.getMonth() + slipMonths);
@@ -403,14 +391,14 @@ window.FC.GoalsScreen = function GoalsScreen({
     }), active.linkedAccountId ? /*#__PURE__*/React.createElement(Suggestion, {
       label: "Move money to it",
       detail: `Log a transfer of ${formatMoney(remaining, ccy)} into its account.`,
-      icon: "\u25C6",
+      icon: "arrow",
       onClick: () => {
         window.dispatchEvent(new CustomEvent('fc:add-transaction'));
       }
     }) : /*#__PURE__*/React.createElement(Suggestion, {
       label: "One-time top-up",
       detail: `${formatMoney(remaining, ccy)} lump closes the gap.`,
-      icon: "\u25C6",
+      icon: "coins",
       onClick: () => {
         const raw = prompt(`Top-up amount (${ccy}):`, String(remaining));
         if (!raw) return;
@@ -427,7 +415,7 @@ window.FC.GoalsScreen = function GoalsScreen({
     }), /*#__PURE__*/React.createElement(Suggestion, {
       label: "Redirect spending",
       detail: `Trim variable categories by ${formatMoney(extraMonthly, ccy)}/mo.`,
-      icon: "\u2702",
+      icon: "scissors",
       onClick: () => {
         location.href = 'budgets.html';
       }
@@ -459,18 +447,26 @@ function analyzeGoal(g, today) {
     status
   };
 }
+
+// One line that says where the goal stands in numbers, not a status word.
+function paceHeadline(a, g, ccy) {
+  const per = formatMoney(g.contribMonthly || 0, ccy, {
+    decimals: 0
+  }) + '/month';
+  if ((g.target || 0) - (g.current || 0) <= 0) return 'Target reached';
+  if (!a.hasContrib) return 'No monthly amount, so no finish date';
+  const n = Math.abs(a.slipMonths);
+  const months = n + (n === 1 ? ' month' : ' months');
+  if (a.slipMonths > 0) return months + ' late at ' + per;
+  if (n === 0) return 'Finishes on the deadline at ' + per;
+  return months + ' early at ' + per;
+}
 function KV({
   label,
   value
 }) {
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 10,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, label), /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 2
@@ -496,8 +492,8 @@ function Suggestion({
       transition: 'border-color 150ms var(--ease), background 150ms var(--ease)'
     },
     onMouseEnter: e => {
-      e.currentTarget.style.borderColor = 'var(--accent)';
-      e.currentTarget.style.background = 'var(--accent-tint)';
+      e.currentTarget.style.borderColor = 'var(--border-strong)';
+      e.currentTarget.style.background = 'var(--surface-sunken)';
     },
     onMouseLeave: e => {
       e.currentTarget.style.borderColor = 'var(--border)';
@@ -507,15 +503,18 @@ function Suggestion({
     style: {
       width: 32,
       height: 32,
-      borderRadius: 8,
+      borderRadius: 'var(--r-btn)',
       background: 'var(--surface-sunken)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      fontSize: 16,
-      flex: 'none'
+      flex: 'none',
+      color: 'var(--text-secondary)'
     }
-  }, icon), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: icon,
+    size: 16
+  })), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1
     }
@@ -570,13 +569,9 @@ function ContribHistory({
   const max = Math.max(...vals);
   if (!(max > 0)) return null;
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow",
     style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
-      marginBottom: 10
+      marginBottom: 12
     }
   }, "Contributions, last 7 months"), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -606,14 +601,14 @@ function ContribHistory({
     style: {
       width: '100%',
       height: `${v / max * 100}%`,
-      background: i === vals.length - 1 ? 'var(--accent)' : 'var(--accent-tint)',
-      border: i === vals.length - 1 ? 'none' : `1px solid var(--accent)`,
-      borderRadius: 4,
+      background: 'var(--text-tertiary)',
+      opacity: i === vals.length - 1 ? 1 : 0.45,
+      borderRadius: 'var(--r-xs)',
       transition: 'height 600ms var(--ease)'
     }
   })), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 10,
+      fontSize: 'var(--fs-micro)',
       color: 'var(--text-tertiary)'
     }
   }, months[i])))));

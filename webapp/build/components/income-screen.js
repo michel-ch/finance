@@ -12,7 +12,8 @@
 var {
   Icon,
   formatMoney,
-  MoneyDisplay
+  MoneyDisplay,
+  EmptyState
 } = window.FC;
 window.FC.IncomeScreen = function IncomeScreen({
   data,
@@ -80,34 +81,29 @@ window.FC.IncomeScreen = function IncomeScreen({
     name: "plus",
     size: 14
   }), " Add payslip")), editing && /*#__PURE__*/React.createElement(PayslipForm, {
+    key: editing,
     currency: currency,
     payslip: editing === 'new' ? null : payslips.find(p => p.id === editing),
     onClose: () => setEditing(null)
   }), !latest ? /*#__PURE__*/React.createElement("div", {
-    className: "fc-card",
-    style: {
-      padding: 32,
-      textAlign: 'center'
+    className: "fc-card"
+  }, /*#__PURE__*/React.createElement(EmptyState, {
+    icon: "file",
+    title: "No payslip yet",
+    detail: "Add one by hand, or drop the PDF on the Import page. Five numbers are enough: gross, employee contributions, taxable net, tax at source, net paid. The rest follows.",
+    action: {
+      label: 'Import a payslip PDF',
+      onClick: () => {
+        if (onNav) onNav('import');else location.href = 'import.html';
+      }
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 16,
-      fontWeight: 600,
-      marginBottom: 6
-    }
-  }, "No payslip yet"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 13,
-      color: 'var(--text-secondary)',
-      maxWidth: 520,
-      margin: '0 auto'
-    }
-  }, "Add one by hand, or drop the PDF on the Import page. Five numbers are enough: gross, employee contributions, taxable net, tax at source, net paid. The rest follows.")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Waterfall, {
+  })) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Waterfall, {
     payslip: latest,
     payslips: payslips,
     currency: currency,
     money: money,
     blur: blur,
+    blurred: blurred,
     matched: matched[latest.id]
   }), /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
@@ -116,13 +112,9 @@ window.FC.IncomeScreen = function IncomeScreen({
       overflow: 'auto'
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow",
     style: {
       padding: '14px 18px',
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
       borderBottom: '1px solid var(--border)'
     }
   }, "Payslips"), /*#__PURE__*/React.createElement("table", {
@@ -133,12 +125,7 @@ window.FC.IncomeScreen = function IncomeScreen({
       fontSize: 13
     }
   }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
-    style: {
-      color: 'var(--text-tertiary)',
-      fontSize: 11,
-      textTransform: 'uppercase',
-      letterSpacing: '0.4px'
-    }
+    className: "fc-eyebrow"
   }, ['Period', 'Employer', 'Gross', 'Contributions', 'Taxable net', 'Tax', 'Net paid', 'Bank', ''].map((h, i) => /*#__PURE__*/React.createElement("th", {
     key: h + i,
     style: {
@@ -159,8 +146,7 @@ window.FC.IncomeScreen = function IncomeScreen({
       }
     }, /*#__PURE__*/React.createElement("td", {
       style: {
-        padding: '8px 12px',
-        fontFamily: 'var(--font-mono)'
+        padding: '8px 12px'
       }
     }, p.periodYm), /*#__PURE__*/React.createElement("td", {
       style: {
@@ -182,7 +168,7 @@ window.FC.IncomeScreen = function IncomeScreen({
       style: {
         padding: '8px 12px',
         fontSize: 12,
-        color: m ? 'var(--positive)' : 'var(--text-tertiary)'
+        color: m ? 'var(--positive-ink)' : 'var(--text-tertiary)'
       }
     }, m ? 'seen ' + m.date : 'not seen yet'), /*#__PURE__*/React.createElement("td", {
       style: {
@@ -207,26 +193,31 @@ window.FC.IncomeScreen = function IncomeScreen({
     blur: blur
   }))));
 };
+
+// Net paid is what the month runs on, so it is the figure; the waterfall under
+// it says how gross got there.
 function Waterfall({
   payslip,
   payslips,
   currency,
   money,
   blur,
+  blurred,
   matched
 }) {
   const P = window.FCPayroll;
   const rows = P.waterfall(payslip);
   const cmp = P.compare(payslip, payslips);
   const max = rows.length ? rows[0].amount : 1;
+  const net = P.complete(payslip).netPaid || 0;
   return /*#__PURE__*/React.createElement("div", {
     className: "fc-card",
     "data-testid": "payslip-waterfall",
     style: {
-      padding: 20,
+      padding: 24,
       display: 'flex',
       flexDirection: 'column',
-      gap: 12
+      gap: 16
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -237,24 +228,26 @@ function Waterfall({
       flexWrap: 'wrap'
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
-  }, "Latest payslip \xB7 ", payslip.periodYm, payslip.employer ? ' · ' + payslip.employer : ''), /*#__PURE__*/React.createElement("div", {
+    className: "fc-eyebrow"
+  }, "Latest payslip, net paid \xB7 ", payslip.periodYm, payslip.employer ? ' · ' + payslip.employer : ''), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 12,
-      color: matched ? 'var(--positive)' : 'var(--text-tertiary)'
+      color: matched ? 'var(--positive-ink)' : 'var(--text-tertiary)'
     }
-  }, matched ? 'Landed in the bank on ' + matched.date : 'The bank has not seen this one yet')), cmp && /*#__PURE__*/React.createElement("div", {
+  }, matched ? 'Landed in the bank on ' + matched.date : 'The bank has not seen this one yet')), /*#__PURE__*/React.createElement("div", {
+    "data-testid": "payslip-net"
+  }, /*#__PURE__*/React.createElement(MoneyDisplay, {
+    amount: net,
+    currency: payslip.currency || currency,
+    size: "hero",
+    display: true,
+    blurred: blurred
+  })), cmp && /*#__PURE__*/React.createElement("div", {
     "data-testid": "payslip-compare",
     style: {
       fontSize: 15,
       fontWeight: 600,
-      color: cmp.tone === 'warn' ? 'var(--warning)' : 'var(--positive)'
+      color: cmp.tone === 'warn' ? 'var(--warning-ink)' : 'var(--positive-ink)'
     }
   }, cmp.title, " ", /*#__PURE__*/React.createElement("span", {
     style: {
@@ -263,6 +256,7 @@ function Waterfall({
       fontSize: 13
     }
   }, cmp.detail)), /*#__PURE__*/React.createElement("div", {
+    "data-testid": "payslip-rows",
     style: {
       display: 'flex',
       flexDirection: 'column',
@@ -294,7 +288,7 @@ function Waterfall({
       width: Math.abs(r.amount) / max * 100 + '%',
       height: '100%',
       borderRadius: 4,
-      background: r.kind === 'minus' ? 'var(--negative)' : r.key === 'netPaid' ? 'var(--positive)' : 'var(--accent)',
+      background: r.kind === 'minus' ? 'var(--negative)' : r.key === 'netPaid' ? 'var(--positive)' : 'var(--text-tertiary)',
       opacity: r.kind === 'minus' ? 0.7 : 1
     }
   })), /*#__PURE__*/React.createElement("span", {
@@ -327,13 +321,7 @@ function YearBlock({
       gap: 2
     }
   }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
-      color: 'var(--text-tertiary)'
-    }
+    className: "fc-eyebrow"
   }, label), /*#__PURE__*/React.createElement("span", {
     className: "tabular",
     style: {
@@ -350,19 +338,13 @@ function YearBlock({
     className: "fc-card",
     "data-testid": 'income-year-' + year,
     style: {
-      padding: 20,
+      padding: 24,
       display: 'flex',
       flexDirection: 'column',
-      gap: 12
+      gap: 16
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: 'var(--text-tertiary)',
-      fontWeight: 600,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase'
-    }
+    className: "fc-eyebrow"
   }, year, " \xB7 ", y.months, " payslip", y.months === 1 ? '' : 's'), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
@@ -395,6 +377,8 @@ function PayslipForm({
     employerContrib: ''
   });
   const [err, setErr] = R.useState('');
+  // Delete is two steps, inline: no native confirm() to block the page.
+  const [confirming, setConfirming] = R.useState(false);
   const set = k => e => setForm(f => Object.assign({}, f, {
     [k]: e.target.value
   }));
@@ -456,13 +440,7 @@ function PayslipForm({
       color: 'var(--text-secondary)'
     }
   }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
-      color: 'var(--text-tertiary)'
-    }
+    className: "fc-eyebrow"
   }, label), /*#__PURE__*/React.createElement("input", {
     className: "fc-input",
     type: type || 'number',
@@ -479,11 +457,10 @@ function PayslipForm({
     className: "fc-card",
     "data-testid": "payslip-form",
     style: {
-      padding: 20,
+      padding: 24,
       display: 'flex',
       flexDirection: 'column',
-      gap: 14,
-      borderColor: 'var(--accent)'
+      gap: 16
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -504,12 +481,14 @@ function PayslipForm({
   }, preview.gross > 0 && preview.netPaid > 0 ? 'Reads as: gross ' + Math.round(preview.gross) + ' → taxable ' + Math.round(preview.netTaxable || 0) + ' → net paid ' + Math.round(preview.netPaid) + ' (' + Math.round(preview.netPaid / preview.gross * 100) + '% kept).' : 'Gross and net paid are enough; contributions and tax are derived when one of them is missing.'), err && /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 13,
-      color: 'var(--negative)'
+      color: 'var(--negative-ink)'
     }
   }, err), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
-      gap: 8
+      gap: 8,
+      alignItems: 'center',
+      flexWrap: 'wrap'
     }
   }, /*#__PURE__*/React.createElement("button", {
     className: "fc-btn fc-btn-primary",
@@ -521,11 +500,34 @@ function PayslipForm({
     style: {
       flex: 1
     }
-  }), payslip && /*#__PURE__*/React.createElement("button", {
+  }), payslip && !confirming && /*#__PURE__*/React.createElement("button", {
     className: "fc-btn fc-btn-ghost",
     style: {
-      color: 'var(--negative)'
+      color: 'var(--negative-ink)'
+    },
+    onClick: () => setConfirming(true)
+  }, "Delete"), payslip && confirming && /*#__PURE__*/React.createElement("div", {
+    "data-testid": "payslip-delete-confirm",
+    className: "fc-rise",
+    style: {
+      display: 'flex',
+      gap: 8,
+      alignItems: 'center',
+      flexWrap: 'wrap'
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13,
+      color: 'var(--text-secondary)'
+    }
+  }, "Delete the ", payslip.periodYm, " payslip? This cannot be undone."), /*#__PURE__*/React.createElement("button", {
+    className: "fc-btn fc-btn-secondary",
+    style: {
+      color: 'var(--negative-ink)'
     },
     onClick: remove
-  }, "Delete")));
+  }, "Delete payslip"), /*#__PURE__*/React.createElement("button", {
+    className: "fc-btn fc-btn-ghost",
+    onClick: () => setConfirming(false)
+  }, "Keep it"))));
 }

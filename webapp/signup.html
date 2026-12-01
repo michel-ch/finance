@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-accent="teal">
+<html lang="en" data-style="glass" data-theme="dark" data-accent="teal">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,7 +21,8 @@
   .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;font:inherit;font-weight:500;border:1px solid transparent;cursor:pointer}
   .btn-primary{background:var(--accent);color:var(--accent-fg);width:100%;margin-top:18px}
-  .btn-primary:hover{filter:brightness(1.08)}
+  .btn-primary:hover:not(:disabled){filter:brightness(1.08)}
+  .btn:disabled,.btn[aria-busy="true"]{opacity:0.55;cursor:progress}
   .err{color:var(--negative);font-size:13px;margin-top:12px;min-height:18px}
   .alt{margin-top:20px;text-align:center;font-size:13px;color:var(--text-secondary)}
   .alt a{color:var(--accent);text-decoration:none}
@@ -29,13 +30,14 @@
   .chip{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface-sunken);font-size:12px;font-weight:600;cursor:pointer;user-select:none}
   .chip[aria-pressed="true"]{background:var(--accent-tint);border-color:var(--accent);color:var(--accent)}
 </style>
+<script src="auth.js"></script>
 </head>
 <body>
 <div class="wrap">
   <div class="card">
     <div class="brand"><div class="mark">ƒ</div><div class="brand-name">Finch</div></div>
     <h1>Set up your cabinet</h1>
-    <p class="sub">Local-first. Your data never leaves this machine.</p>
+    <p class="sub" id="sub"></p>
     <form id="form">
       <label for="name">Name</label>
       <input id="name" type="text" autocomplete="name" required>
@@ -44,7 +46,7 @@
       <div class="row">
         <div>
           <label for="password">Password</label>
-          <input id="password" type="password" autocomplete="new-password" minlength="6" required>
+          <input id="password" type="password" autocomplete="new-password" required>
         </div>
         <div>
           <label for="baseCurrency">Base currency</label>
@@ -65,27 +67,37 @@
         <button type="button" class="chip" data-c="CHF" aria-pressed="false">CHF</button>
         <button type="button" class="chip" data-c="JPY" aria-pressed="false">JPY</button>
       </div>
-      <button class="btn btn-primary" type="submit">Create account</button>
+      <button class="btn btn-primary" type="submit" id="submit">Create account</button>
       <div class="err" id="err"></div>
     </form>
     <div class="alt">Already have one? <a href="login.html">Sign in</a></div>
   </div>
 </div>
-<script src="auth.js"></script>
 <script>
+  document.getElementById('sub').textContent = FCAuth.copy.signup;
+  document.getElementById('password').minLength = FCAuth.copy.passwordMin;
   document.querySelectorAll('#currs .chip').forEach(function (c) {
     c.addEventListener('click', function () {
       var p = c.getAttribute('aria-pressed') === 'true';
       c.setAttribute('aria-pressed', String(!p));
     });
   });
+  // One account per click: the button stays disabled until signup settles.
+  var submit = document.getElementById('submit');
+  function busy(on) {
+    submit.disabled = on;
+    submit.setAttribute('aria-busy', String(on));
+    submit.innerHTML = on ? '<span class="fc-spinner" aria-hidden="true"></span>Creating account…' : 'Create account';
+  }
   document.getElementById('form').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (submit.disabled) return;
     var err = document.getElementById('err');
     err.textContent = '';
     var actives = Array.from(document.querySelectorAll('#currs .chip[aria-pressed="true"]')).map(function (c) { return c.dataset.c; });
     var base = document.getElementById('baseCurrency').value;
     if (actives.indexOf(base) < 0) actives.unshift(base);
+    busy(true);
     FCAuth.signup({
       name: document.getElementById('name').value.trim(),
       email: document.getElementById('email').value.trim(),
@@ -94,7 +106,7 @@
       activeCurrencies: actives,
     }).then(function () {
       location.replace('desktop/onboarding.html');
-    }).catch(function (ex) { err.textContent = ex.message; });
+    }).catch(function (ex) { busy(false); err.textContent = ex.message; });
   });
 </script>
 </body>

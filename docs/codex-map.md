@@ -16,6 +16,11 @@ smallest useful context window before opening code.
 | `webapp/market.js` | `window.FCMarket`: dated, sourced mortgage rates and return outlooks | Refreshing market assumptions, projection rates |
 | `webapp/payroll.js` | `window.FCPayroll`: payslips, gross-to-net waterfall, usual/compare, ledger match, yearly block, payslip PDF parser | Income screen, payslip import |
 | `webapp/annotate.js` | `window.FCAnnotate`: statement annotation rules (`importRules`), the PDF statement parser, and `similarTransactions` for the Edit Transaction modal's "apply to similar" | Import labelling, PDF statements, merchant stems, retro-categorizing the ledger |
+| `webapp/tokens.css` | Design tokens: Glass / Vault / Mono x light / dark x accents, keyed by `data-style` / `data-theme` / `data-accent`; handoff names aliased onto the existing ones | Any color, radius, shadow, font or style question |
+| `tests/build-web.mjs` | Builds `web/dist/` (offline static bundle, CDN libraries vendored) and mirrors it into `android/app/src/main/assets/www/` | Packaging, hosting, the APK's web assets |
+| `web/`, `android/` | Packaging targets for the one `webapp/` source: static bundle; Gradle/Kotlin WebView shell that builds `FN-<version>-debug.apk` | Web deployment, Android build, `docs/platforms.md` |
+| `online/src/auth.js` | The one file the **online** build swaps in for `webapp/auth.js`: server-backed `FCAuth` + `FCCloud` (write queue, hydrate, conflict banner) | Online login, sync, anything that touches `fc.cloud.*` keys |
+| `server/` | Backend of the online version: Express API (`src/app.js`), migrations, PGlite/Postgres driver, API tests, Docker/Caddy deploy | Server/API/deploy work, `docs/server-plan.md` |
 | `webapp/insights.js` | `window.FCInsights`: retrospective + the nudge helpers every screen uses | Insights, nudges, pace/ETA, compounding work |
 | `webapp/rentbuy.js` | `window.FCRentBuy`: rent-vs-buy simulation, generic + France presets | Rent-vs-buy work only |
 | `webapp/components/` | Shared React screen components (JSX source) | Screen UI or shared rendering work |
@@ -35,9 +40,12 @@ smallest useful context window before opening code.
 | Auth, signup, PIN, onboarding | `docs/auth.md` |
 | Store, schema, seed, recompute | `docs/data-model.md` |
 | Components and screens | `docs/components.md` |
+| Design rules (next pass, proposal) | `docs/design-principles.md` |
 | New desktop/mobile page | `docs/adding-a-page.md` |
 | Production vs demo behavior | `docs/demo-vs-production.md` |
 | Tests and verification | `docs/testing.md`, `docs/verification-matrix.md` |
+| Online version / server backend | `docs/server-plan.md` |
+| Trying the API by hand, or against a deployment | `docs/postman/README.md` (Postman collection, `npm run test:api`) |
 | Exact source scope | `docs/context-scopes.md` |
 | Agent working rules | `docs/codex-workflows.md` |
 
